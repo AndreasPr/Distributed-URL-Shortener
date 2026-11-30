@@ -213,7 +213,9 @@ def test_members_can_only_delete_their_own_links(
 
 def test_last_owner_and_pending_invites(client, db_session, user_context):
     path = f"/workspaces/{DEFAULT_WORKSPACE_ID}/members"
-    assert client.delete(path + f"/{user_context.user_id}").status_code == 409
+    response = client.delete(path + f"/{user_context.user_id}")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Cannot remove or demote the last owner"
     assert (
         client.patch(
             path, json={"user_id": user_context.user_id, "role": "admin"}
@@ -426,3 +428,36 @@ def test_url_default_limit_is_twenty(client, db_session, tenants):
         db_session.add(URL(short_code=f"limit{i}", long_url="https://example.com", workspace_id=DEFAULT_WORKSPACE_ID))
     db_session.commit()
     assert len(client.get("/urls").json()) == 20
+
+
+@pytest.mark.parametrize("role", ["owner", "admin", "member", "viewer"])
+def test_member_identity_fields_are_permission_gated(
+    client, db_session, user_context, role
+):
+    user = db_session.get(User, user_context.user_id)
+    user.display_name = "Workspace owner"
+    db_session.commit()
+    principal = replace(user_context, role=role)
+    client.app.dependency_overrides[get_principal] = lambda: principal
+    response = client.get(f"/workspaces/{DEFAULT_WORKSPACE_ID}/members")
+    assert response.status_code == 200
+    row = response.json()["members"][0]
+    assert row["user_id"] == user.id and row["created_at"]
+    assert row["email"] == (user.email if role in {"owner", "admin"} else None)
+    assert row["display_name"] == (
+        "Workspace owner" if role in {"owner", "admin"} else None
+    )
+    assert client.get(f"/workspaces/{uuid4()}/members").status_code == 404
+
+
+def test_key_scope_also_restricts_member_identity(client, db_session, user_context):
+    principal = Principal(
+        workspace_id=DEFAULT_WORKSPACE_ID,
+        api_key_id=1,
+        role="admin",
+        scopes=frozenset({"read"}),
+        auth_method="api_key",
+    )
+    client.app.dependency_overrides[get_principal] = lambda: principal
+    row = client.get(f"/workspaces/{DEFAULT_WORKSPACE_ID}/members").json()["members"][0]
+    assert row["email"] is None and row["display_name"] is None

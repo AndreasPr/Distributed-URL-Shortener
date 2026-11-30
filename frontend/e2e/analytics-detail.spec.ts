@@ -33,6 +33,9 @@ test('detail not found, viewer read-only and confirmed deletion',async({page})=>
  viewer=false;await page.reload();const remove=page.getByRole('button',{name:'Delete link',exact:true});await remove.click();await page.keyboard.press('Escape');await expect(remove).toBeFocused();
  await page.route(`${origin}/urls/one`,route=>route.fulfill({json:{success:true}}));await remove.click();await page.getByRole('button',{name:'Confirm delete'}).click();await expect(page).toHaveURL(/dashboard$/);
  await page.route(`${origin}/urls/one/status`,route=>route.fulfill({status:404,json:{detail:'Not found'}}));await page.goto('/links/one');await expect(page.getByRole('heading',{name:'Link not found'})).toBeVisible();
+ // The missing-link view can render before the shell's /me mock finishes.
+ // Drain callbacks before teardown closes their page; retain all assertions.
+ await page.unrouteAll({behavior:'wait'});
 });
 test('demo detail navigation and deletion stay in memory',async({page,context})=>{
  await context.grantPermissions(['clipboard-read','clipboard-write']);
