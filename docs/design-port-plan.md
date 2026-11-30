@@ -39,15 +39,15 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/app/LinksPage.tsx` | /dashboard | exists-differs | GET /urls, POST /shorten, DELETE /urls/{code}; edit/bulk/tags unavailable |
 | `pages/app/McpPage.tsx` | MCP docs/UI | new-UI-only | Existing separate MCP server via HTTP API; no hosted MCP registration API |
 | `pages/app/settings/AccountPage.tsx` | /account | exists-differs (implemented 15.12g) | Trusted shared /me; profile, export, confirmed global sign-out and existing typed DELETE gate; no fabricated fields |
-| `pages/app/settings/AuditPage.tsx` | workspace audit UI | new-UI-only | GET /workspaces/{workspace_id}/audit; admin permission required |
+| `pages/app/settings/AuditPage.tsx` | /app/settings/audit | exists-differs (implemented 15.12h) | Existing workspace audit, owner/admin; labels and latest-100 limit, no fabricated history |
 | `pages/app/settings/BillingPage.tsx` | none | out-of-scope | No paid plans, invoices or payment provider |
 | `pages/app/settings/KeysPage.tsx` | /app/keys, /api-keys | exists-differs (implemented 15.12g) | Real list/create/revoke; UTC metadata, role explanation and workspace-local one-time secret dialog |
-| `pages/app/settings/MembersPage.tsx` | workspace UI extension | new-UI-only | GET/POST /workspaces/{workspace_id}/members; PATCH/DELETE member; pending invitations only, no sending |
-| `pages/app/settings/SettingsLayout.tsx` | SettingsNav on /settings, /account, /app/keys | exists-differs (implemented 15.12g) | Appearance/Account/API keys only; demo Appearance only; existing auth guards retained |
+| `pages/app/settings/MembersPage.tsx` | /app/settings/members, /app/members | exists-differs (implemented 15.12h) | Real members, owner confirmations, pending invitations only; nullable role-gated identity fields |
+| `pages/app/settings/SettingsLayout.tsx` | SettingsNav on /settings, /account, /app/keys and /app/settings/{members,audit} | exists-differs (implemented 15.12g/h) | Appearance/Account/API keys/Members/Audit; demo Appearance only; existing auth guards retained |
 | `pages/app/settings/UsagePage.tsx` | usage UI | exists-differs | GET /admin/usage is PLATFORM ADMIN ONLY; tenant usage endpoint needed for ordinary users |
 | `pages/app/settings/WebhooksPage.tsx` | none | new-needs-backend | No webhook subscriptions/delivery logs/retry API |
 | `pages/auth/LoginPage.tsx` | /login | exists-differs | Supabase SSR/PKCE; /me, not prototype mock login |
-| `pages/auth/OnboardingPage.tsx` | existing onboarding checklist | exists-differs | GET /me, GET/POST /workspaces; do not invent completed setup |
+| `pages/auth/OnboardingPage.tsx` | existing onboarding checklist | exists-differs (implemented 15.12h) | GET /me, GET/POST /workspaces; do not invent completed setup |
 | `pages/legal/AupPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/legal/CookiesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/legal/DpaPage.tsx` | none | out-of-scope | No signed DPA or compliance commitment |
@@ -150,7 +150,7 @@ Every reusable source is inventoried below. No component is approved for wholesa
 | `components/navigation/MarketingHeader.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/navigation/Sidebar.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/navigation/Topbar.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
-| `components/navigation/WorkspaceSwitcher.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
+| `components/navigation/WorkspaceSwitcher.tsx` | exists-restyle (implemented 15.12h) | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/showcase/AdminPreview.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
 | `components/showcase/AppShellSlot.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
 | `components/showcase/ComponentShowcase.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
@@ -222,7 +222,7 @@ All exports are in `mock/index.ts`; schemas in `mock/types.ts`. They are fabrica
 | Link-in-bio, public handles, uploaded avatars | Profile/ordered-link tables, handle moderation, per-plan link/asset caps, published endpoint | Impersonation, tracking, malicious destinations; storage/CDN costs; no external avatars by default |
 | Billing/invoices/upgrades/refunds | Payment contracts, subscription/invoice tables and entitlements absent | Paid services excluded; remove purchase controls, not simulated successful checkout |
 | CRM, workspace bans, admin flag editor | Global authorization and audited control APIs absent; user suspension is narrower than workspace ban | Tenant data exposure and accidental global shutdown; no client-side authority |
-| Member invitation cancellation and mail | Pending invite exists; mail sending/cancel API must be separately checked/designed | Spam, account enumeration; current no-email promise retained |
+| Member invitation acceptance, cancellation and mail (future) | Pending invite exists; no accept/cancel endpoint or sending implementation; each needs a separate design | Spam, account enumeration; current no-email promise retained |
 | QR and UTM helpers | Local-only implementation can use existing shortened URL; no new persistence needed | Do not leak destinations to a remote QR API; labels must not imply dynamic QR tracking |
 
 Free plan is currently 20 links/user/day and 200/workspace by configurable defaults, not the prototype tiers. Preserve verified human or verified-owner-key creation, scopes and last-owner protections. New features must have their own ADR/tests before expanding the backend.
@@ -290,3 +290,23 @@ Changelog uses selected actual merge PRs #70, #72–77, #79–83 and their origi
 **Implemented account and keys:** each page's main and new Radix dialog portals use v2 tokens and the existing local font. SettingsNav links existing Appearance, Account and API keys routes, with aria-current and wrapping phone layout; demo shows Appearance only and retains the static keys note. Profile, data export, sessions and deletion preserve real contracts, trusted verification, LocalAuth behavior and the 30-day purge wording.
 
 Keys display metadata only outside their one-time secret dialog. Create/revoke are confirmed flows; roles come from shared identity, server 403 is explanatory, and secrets are cleared on dismiss, workspace change or page unmount. Scope mapping is unchanged. No backend, dependency, OAuth/CSP, billing, members, audit, usage or plan feature was added. See [verification](design-account-keys-verification.md) and [ADR 0053](adr/0053-settings-and-key-secret-lifecycle.md).
+
+
+## Step 15.12h status (2026-11-28)
+
+**Implemented workspace, members and audit:** SettingsNav adds Members and Audit only
+outside demo. The new signed-in pages opt their own main and dialog portals into
+v2/local fonts. Members have owner-only confirmation controls, pending invites with
+an explicit no-email/no-acceptance notice, self-removal recovery and shared identity
+refresh. Audit is owner/admin-only, resolves current member names, preserves unknown
+actions, uses UTC and a 25/50/100 limit. The sole backend change adds permission-gated
+nullable email/display_name to member rows. Existing members() signature is retained.
+
+**Implemented switcher and onboarding:** owner-only workspace creation validates and
+suggests slugs, then uses the existing workspace switch path. Lists refresh after
+self-removal. The checklist remains tab-memory-only, resets on workspace change and
+explains the viewer restriction. Demo routes and client are unchanged; demo SettingsNav
+still contains only Appearance. No new dependency, storage, CSP or auth behavior.
+See [verification](design-members-audit-verification.md) and
+[ADR 0054](adr/0054-member-identity-fields.md). Invite acceptance, cancellation and email
+delivery remain future work, not working UI actions.

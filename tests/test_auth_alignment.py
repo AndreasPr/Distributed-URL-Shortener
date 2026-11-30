@@ -310,6 +310,8 @@ def test_key_removal_demotion_and_one_time_secret(client, db_session):
         == 204
     )
     assert client.get("/api-keys").json()[0]["revoked_at"] is not None
+    remaining = client.get(f"/workspaces/{DEFAULT_WORKSPACE_ID}/members").json()
+    assert admin.user_id not in {row["user_id"] for row in remaining["members"]}
     assert authenticate(db_session, secret) is None
 
 

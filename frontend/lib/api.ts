@@ -80,6 +80,15 @@ export interface Workspace {
   name: string;
   slug: string;
 }
+export type MemberRole = "viewer" | "member" | "admin" | "owner";
+export interface WorkspaceMember {
+  user_id: string; role: MemberRole; created_at: string;
+  email: string | null; display_name: string | null;
+}
+export interface PendingInvite { email: string; role: MemberRole; created_at: string }
+export interface MembersResponse { members: WorkspaceMember[]; pending_invites: PendingInvite[] }
+export interface WorkspaceAudit { id: number; action: string; actor_id: string | null; target: string | null; created_at: string }
+export interface CreatedWorkspace extends Workspace { plan: string; created_at: string }
 export interface ProgrammaticKey {
   created_at: string;
   last_used_at: string | null;
@@ -257,6 +266,21 @@ export class APIClient {
   }
   members(id: string): Promise<unknown> {
     return this.request(`/workspaces/${encodeURIComponent(id)}/members`);
+  }
+  createWorkspace(name: string, slug: string): Promise<CreatedWorkspace> {
+    return this.request("/workspaces", { method: "POST", body: JSON.stringify({ name, slug }) });
+  }
+  inviteMember(id: string, email: string, role: Exclude<MemberRole, "owner">): Promise<{email: string; role: MemberRole; status: "pending"}> {
+    return this.request(`/workspaces/${encodeURIComponent(id)}/members`, { method: "POST", body: JSON.stringify({ email, role }) });
+  }
+  changeMemberRole(id: string, user: string, role: MemberRole): Promise<void> {
+    return this.request(`/workspaces/${encodeURIComponent(id)}/members/${encodeURIComponent(user)}`, { method: "PATCH", body: JSON.stringify({ role }) });
+  }
+  removeMember(id: string, user: string): Promise<void> {
+    return this.request(`/workspaces/${encodeURIComponent(id)}/members/${encodeURIComponent(user)}`, { method: "DELETE" });
+  }
+  workspaceAudit(id: string, limit: 25 | 50 | 100 = 50): Promise<WorkspaceAudit[]> {
+    return this.request(`/workspaces/${encodeURIComponent(id)}/audit?limit=${limit}`);
   }
   keys(): Promise<ProgrammaticKey[]> {
     return this.request("/api-keys");

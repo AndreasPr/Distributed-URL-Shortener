@@ -158,10 +158,10 @@ def members(
     db: Session = Depends(get_db),
 ):
     workspace_for(db, principal, workspace_id)
-    rows = db.scalars(
-        select(WorkspaceMember).where(
-            WorkspaceMember.workspace_id == principal.workspace_id
-        )
+    rows = db.execute(
+        select(WorkspaceMember, User)
+        .outerjoin(User, User.id == WorkspaceMember.user_id)
+        .where(WorkspaceMember.workspace_id == principal.workspace_id)
     )
     invites = db.scalars(
         select(WorkspaceInvite).where(
@@ -170,8 +170,20 @@ def members(
     )
     return {
         "members": [
-            {"user_id": row.user_id, "role": row.role, "created_at": row.created_at}
-            for row in rows
+            {
+                "user_id": row.user_id,
+                "role": row.role,
+                "created_at": row.created_at,
+                "email": (
+                    user.email if user and principal.allows("keys:manage") else None
+                ),
+                "display_name": (
+                    user.display_name
+                    if user and principal.allows("keys:manage")
+                    else None
+                ),
+            }
+            for row, user in rows
         ],
         "pending_invites": [
             {"email": row.email, "role": row.role, "created_at": row.created_at}
