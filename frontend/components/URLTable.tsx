@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { apiClient, APIError, type URLEntry } from '../lib/api';
 import { useDemoMode } from '../lib/auth/demo-route';
+import { QrDialog } from './QrDialog';
 import { shortLink } from '../lib/short-link';
 import { expiryState, formatDate } from '../lib/link-dates';
 import { designFont } from '../lib/design-font';
@@ -52,7 +53,7 @@ export default function URLTable({ entries, loading, error, reload }: Props) {
           <td className="block p-3 md:table-cell"><span className="text-xs text-muted-foreground md:hidden">Clicks: </span>{entry.click_count}</td>
           <td className="block p-3 text-sm md:table-cell"><span className="block text-xs text-muted-foreground md:hidden">Created</span>{formatDate(entry.created_at)}</td>
           <td className="block break-words p-3 text-sm md:table-cell"><Badge variant="secondary" className="whitespace-normal">{expiryState(entry.expires_at) === 'expired' ? 'Expired' : expiryState(entry.expires_at) === 'none' ? 'No expiry' : expiryState(entry.expires_at) === 'invalid' ? 'Expiry unavailable' : `Expires ${formatDate(entry.expires_at)}`}</Badge></td>
-          <td className="block p-3 md:table-cell">{canDelete && <Button variant="outline" size="sm" aria-label={`Delete ${entry.short_code}`} onClick={event => { trigger.current = event.currentTarget; setFailure(''); setSelected(entry); }}>Delete</Button>}</td>
+          <td className="block p-3 md:table-cell"><QrDialog code={entry.short_code} />{canDelete && <Button variant="outline" size="sm" aria-label={`Delete ${entry.short_code}`} onClick={event => { trigger.current = event.currentTarget; setFailure(''); setSelected(entry); }}>Delete</Button>}</td>
         </tr>)}</tbody>
       </table>}
     <Dialog open={!!selected} onOpenChange={open => { if (!open && !busy) setSelected(null); }}>

@@ -23,7 +23,7 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/LandingPage.tsx` | / | exists-restyle | No new API; preserve sign-in state and /demo entry |
 | `pages/LinkInBioPublicPage.tsx` | none | new-needs-backend | Public handle lookup/moderation needed; fixture not published |
 | `pages/PricingPage.tsx` | free limits documentation | exists-differs | No billing API; use actual free caps from config |
-| `pages/QrCodesPage.tsx` | future local QR UI | new-UI-only | Generate locally from real short URL; no external QR service |
+| `pages/QrCodesPage.tsx` | QR dialog on table/detail | implemented subset; marketing page out-of-scope | Browser-only static QR; no scan analytics or plan counters |
 | `pages/ReportPage.tsx` | /report/[code] | exists-differs (implemented 15.12i) | POST /reports requires Turnstile; never mock submission success |
 | `pages/SecurityPage.tsx` | /abuse and security docs | exists-differs | No PGP endpoint, no unverified compliance guarantees |
 | `pages/StatusPage.tsx` | /health | exists-differs (implemented 15.12f) | GET /health, /status; dependency words and controls only; no totals, historical incidents or uptime SLA feed |
@@ -143,7 +143,7 @@ Every reusable source is inventoried below. No component is approved for wholesa
 | `components/common/PageStateSimulator.tsx` | new-UI-only | Development /design only; never override actual request errors |
 | `components/links/CreateEditLinkModal.tsx` | new-needs-backend | Create exists, but edit/tags/rules/bulk do not; see feature gaps below |
 | `components/links/CsvImportModal.tsx` | new-needs-backend | Create exists, but edit/tags/rules/bulk do not; see feature gaps below |
-| `components/links/QrCodeModal.tsx` | new-UI-only | Local generation/URL builder only; preserve destination validation and do not contact external renderers |
+| `components/links/QrCodeModal.tsx` | implemented: QrDialog | Real local encoder, SVG/PNG exports, fixed quiet zone, demo.invalid samples; prototype grid not reused |
 | `components/links/UtmBuilderModal.tsx` | new-UI-only | Local generation/URL builder only; preserve destination validation and do not contact external renderers |
 | `components/navigation/CommandPalette.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/navigation/MarketingFooter.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
@@ -223,7 +223,7 @@ All exports are in `mock/index.ts`; schemas in `mock/types.ts`. They are fabrica
 | Billing/invoices/upgrades/refunds | Payment contracts, subscription/invoice tables and entitlements absent | Paid services excluded; remove purchase controls, not simulated successful checkout |
 | CRM, workspace bans, admin flag editor | Global authorization and audited control APIs absent; user suspension is narrower than workspace ban | Tenant data exposure and accidental global shutdown; no client-side authority |
 | Member invitation acceptance, cancellation and mail (future) | Pending invite exists; no accept/cancel endpoint or sending implementation; each needs a separate design | Spam, account enumeration; current no-email promise retained |
-| QR and UTM helpers | Local-only implementation can use existing shortened URL; no new persistence needed | Do not leak destinations to a remote QR API; labels must not imply dynamic QR tracking |
+| QR and UTM helpers | Static QR implemented in 15.13a; UTM helper remains future | No remote service, persistence, QR counters or separate scan analytics; see design-qr-verification.md |
 
 Free plan is currently 20 links/user/day and 200/workspace by configurable defaults, not the prototype tiers. Preserve verified human or verified-owner-key creation, scopes and last-owner protections. New features must have their own ADR/tests before expanding the backend.
 
@@ -248,7 +248,7 @@ Replace Unsplash avatars/photos with owned/licensed local assets or initials; re
 5. Analytics/status presentation using actual fields. Run API client unit tests and reliability.spec.ts; show unavailable rather than fabricated metrics.
 6. Account/keys/workspace/member/audit UI in separate small PRs. Run auth.spec.ts and backend authorization matrix/tenant-isolation/last-owner tests; preserve copy-once and export/deletion.
 7. Review/report/warning and legal templates. Run trust.spec.ts, CAPTCHA and cross-tenant platform-admin tests, axe on public pages.
-8. Optional QR/UTM local helpers only after scope approval. Unit tests for URL encoding, no network, and accessibility. Any remaining backend feature gets a separate design decision before implementation.
+8. Static QR completed in 15.13a: browser encoder, SVG/PNG exports, independent decoder and no-request/accessibility tests. UTM helpers remain future and need scope approval. No QR entitlements or scan-specific analytics; remaining backend features get a separate design decision.
 
 Each PR: npm run lint, tsc --noEmit, npm test, npm run build and affected Playwright tests. Backend changes additionally require make check and PostgreSQL integration tests. Never replace passing real-provider-contract fixtures with mocks copied from the prototype.
 
