@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 390]) {
     await page.addInitScript(theme => localStorage.setItem('relaymark-theme', theme), theme);
     for (const route of ['/demo', '/privacy']) {
       await page.goto(route);
-      await expect(page.locator('[data-design="v2"]')).toHaveCount(0);
+      await expect(page.locator('[data-design="v2"]')).toHaveCount(route === "/privacy" ? 1 : 0);
       await expect(page.locator('html')).toHaveClass(new RegExp(theme));
       // Freeze dynamic health status only; body/layout/typography remain in the snapshot.
       await expect(page).toHaveScreenshot(`${route.slice(1)}-${theme}-${width}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.01, mask: [page.getByRole('complementary', { name: 'Service status' })] });

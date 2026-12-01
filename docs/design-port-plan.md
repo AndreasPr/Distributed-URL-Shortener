@@ -24,12 +24,12 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/LinkInBioPublicPage.tsx` | none | new-needs-backend | Public handle lookup/moderation needed; fixture not published |
 | `pages/PricingPage.tsx` | free limits documentation | exists-differs | No billing API; use actual free caps from config |
 | `pages/QrCodesPage.tsx` | future local QR UI | new-UI-only | Generate locally from real short URL; no external QR service |
-| `pages/ReportPage.tsx` | /report/[code] | exists-differs | POST /reports requires Turnstile; never mock submission success |
+| `pages/ReportPage.tsx` | /report/[code] | exists-differs (implemented 15.12i) | POST /reports requires Turnstile; never mock submission success |
 | `pages/SecurityPage.tsx` | /abuse and security docs | exists-differs | No PGP endpoint, no unverified compliance guarantees |
 | `pages/StatusPage.tsx` | /health | exists-differs (implemented 15.12f) | GET /health, /status; dependency words and controls only; no totals, historical incidents or uptime SLA feed |
 | `pages/UseCasesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/admin/AdminCustomersPage.tsx` | none | out-of-scope | No customer CRM/list/support-note API; do not expose user data |
-| `pages/admin/AdminFlaggedPage.tsx` | /flagged | exists-differs | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
+| `pages/admin/AdminFlaggedPage.tsx` | /flagged | exists-differs (implemented 15.12i) | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
 | `pages/admin/AdminFlagsPage.tsx` | none | out-of-scope | GET /status exposes effective flags; no toggle API, configure env on host |
 | `pages/admin/AdminOverviewPage.tsx` | future admin overview | new-needs-backend | /admin/usage and /admin/activity/{code} partial only; no cluster/customer aggregates |
 | `pages/app/AnalyticsPage.tsx` | /analytics | exists-differs (implemented 15.12f) | Timestamp-only GET /analytics/{short_code}, latest-100 selector, local calendar chart/table; no visitor dimensions |
@@ -52,17 +52,17 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/legal/CookiesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/legal/DpaPage.tsx` | none | out-of-scope | No signed DPA or compliance commitment |
 | `pages/legal/LegalDocumentLayout.tsx` | shared layout | exists-restyle | Next layout/components only; preserve auth guards |
-| `pages/legal/PrivacyPage.tsx` | /privacy | exists-restyle | Keep actual processors/retention and template label |
+| `pages/legal/PrivacyPage.tsx` | /privacy | exists-restyle (implemented 15.12i) | Keep actual processors/retention and template label |
 | `pages/legal/RefundsPage.tsx` | none | out-of-scope | No payments or refund service |
 | `pages/legal/SubprocessorsPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/legal/TermsPage.tsx` | /terms | exists-restyle | Keep legal template disclaimer |
+| `pages/legal/TermsPage.tsx` | /terms | exists-restyle (implemented 15.12i) | Keep legal template disclaimer |
 | `pages/system/BlockedLinkPage.tsx` | /warn/[code] and blocked response | exists-differs | Malicious HTTP451; warning continuation rechecks policy |
 | `pages/system/EmailVerificationPage.tsx` | verification UI | exists-differs | /me email_verified from trusted backend; not metadata |
 | `pages/system/ExpiredLinkPage.tsx` | redirect error UI | exists-differs | Existing HTTP 410 on expired links |
 | `pages/system/MaintenancePage.tsx` | ReliabilityBanner | exists-differs | GET /status and /health; preserve cold-start retry window |
-| `pages/system/NotFoundPage.tsx` | Next not-found | exists-differs | Real 404 response, not a cosmetic route |
+| `pages/system/NotFoundPage.tsx` | Next not-found | exists-differs (implemented 15.12i) | Real 404 response, not a cosmetic route |
 | `pages/system/RateLimitedPage.tsx` | existing rate-limit feedback | exists-differs | 429 and Retry-After; do not simulate success |
-| `pages/system/ServerErrorPage.tsx` | error boundary | exists-differs | Preserve real error status, no stack traces |
+| `pages/system/ServerErrorPage.tsx` | error boundary | exists-differs (implemented 15.12i) | Preserve real error status, no stack traces |
 
 ### Exact route inventory (including redirects and layout routes)
 
@@ -310,3 +310,39 @@ still contains only Appearance. No new dependency, storage, CSP or auth behavior
 See [verification](design-members-audit-verification.md) and
 [ADR 0054](adr/0054-member-identity-fields.md). Invite acceptance, cancellation and email
 delivery remain future work, not working UI actions.
+
+## Step 15.12i status (2026-11-30)
+
+**Implemented trust, legal and system UI:** real and demo review queues use v2,
+per-row pending decisions, named confirmations, real pagination and platform-admin
+explanations. Report keeps real Turnstile/token reset and HTTP outcomes; warning
+keeps explicit validated continuation, host-only disclosure and readable reasons.
+Terms/privacy/abuse share a v2 LegalPage with all existing text and template labels
+verbatim. Next 404/error/global-error pages use fixed safe copy and the bundled font.
+The short-link proxy negotiates fixed HTML error documents without changing status,
+redirects or headers. See [verification](design-trust-system-verification.md) and
+[ADR 0055](adr/0055-redirect-error-pages.md), including the approved page-owned 404
+marker and initial-request guards. Only four privacy snapshots change.
+
+## Design port complete
+
+The approved port covers design tokens/primitives, public marketing pages, signed-in
+shell/navigation, links/dashboard, analytics/detail/health, account/API keys,
+workspaces/members/audit/onboarding, review/report/warning, legal templates and
+system/error pages. Existing Supabase sessions, auth forms, Turnstile, demo memory
+mode, workspace boundaries, data export/deletion and reliability behavior are kept.
+Auth forms and legacy public header are retained, not claimed as newly restyled here.
+
+Deliberately left out:
+
+- Prototype-only billing, customers, webhook, SDK, network/latency claims and fake
+  assets: need separate scope and evidence; functional additions need backend and
+  security/cost design before implementation.
+- Denylist, report history and user suspension UI: backend endpoints already exist;
+  these require a separately scoped UI, not invented endpoints in this port.
+- Invitation acceptance, cancellation and email sending: backend flows are missing
+  and must be designed/implemented first. Pending invite recording is all that works.
+- Direct API-origin HTML errors: out of scope; the frontend proxy alone negotiates HTML.
+
+“Complete” refers to this approved design port, not every feature in the prototype,
+a live deployment verification, or a claim of production readiness.

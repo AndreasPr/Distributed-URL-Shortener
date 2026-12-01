@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Turnstile } from "./Turnstile";
+import { Input } from "./ui/input";
+import { designFont } from "../lib/design-font";
 
 const base = process.env.NEXT_PUBLIC_API_URL || "";
 const reasons: Record<string, string> = {
@@ -23,6 +25,14 @@ const reasons: Record<string, string> = {
   many_digits: "The destination contains many digits.",
   many_specials: "The destination contains many special characters.",
 };
+class PublicError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+function warningError(cause: unknown): string {
+  if (cause instanceof PublicError && cause.status === 451) return "This link is blocked. You cannot continue.";
+  if (cause instanceof PublicError && cause.status === 410) return "This link has expired. You cannot continue.";
+  return "This link is unavailable. Please go back or report the link.";
+}
 async function publicRequest(path: string, body?: unknown) {
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
@@ -33,10 +43,10 @@ async function publicRequest(path: string, body?: unknown) {
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) {
-    if (response.status === 429) throw new Error(`Too many requests. Retry after ${response.headers.get("Retry-After") || "60"} seconds.`);
-    if (response.status === 451) throw new Error("This link is blocked. You cannot continue.");
-    if (response.status === 404 || response.status === 410) throw new Error("This link is unavailable or expired.");
-    throw new Error("Unable to complete this request. Please retry the security check.");
+    if (response.status === 429) throw new PublicError(`Too many requests. Retry after ${response.headers.get("Retry-After") || "60"} seconds.`, response.status);
+    if (response.status === 451) throw new PublicError("This link is blocked. You cannot continue.", response.status);
+    if (response.status === 404 || response.status === 410) throw new PublicError("This link is unavailable or expired.", response.status);
+    throw new PublicError("Unable to complete this request. Please retry the security check.", response.status);
   }
   return response.json();
 }
@@ -46,7 +56,7 @@ export function WarningPage({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    publicRequest(`/warnings/${encodeURIComponent(code)}`).then(value => { if (active) setData(value); }).catch(() => { if (active) setError("This link is unavailable, expired or blocked."); });
+    publicRequest(`/warnings/${encodeURIComponent(code)}`).then(value => { if (active) setData(value); }).catch(cause => { if (active) setError(warningError(cause)); });
     return () => { active = false; };
   }, [code]);
   async function proceed() {
@@ -57,18 +67,18 @@ export function WarningPage({ code }: { code: string }) {
       if (!["https:", "http:"].includes(destination.protocol) || destination.username || destination.password) throw new Error("Invalid destination");
       window.location.assign(destination.href);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to continue");
+      setError(warningError(cause));
       setBusy(false);
     }
   }
-  return <main className="mx-auto max-w-xl space-y-4 p-8">
-    <h1 className="text-2xl font-bold">Review this destination</h1>
+  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-2xl space-y-5 p-4 sm:p-8`}>
+    <h1 className="text-3xl font-semibold">Review this destination</h1>
     <p>This link is suspicious and may be unsafe. A warning is not a claim that the destination is safe.</p>
     {error && <p role="alert">{error}</p>}
-    {data && <><p>Destination host: <strong className="break-all">{data.host}</strong></p>
+    {data && <><p>Destination host: <code className="mt-2 block break-all rounded-lg border bg-muted p-4">{data.host}</code></p>
       <ul className="list-disc pl-6">{data.reasons.map(reason => <li key={reason}>{reasons[reason] || "Automated checks could not establish confidence in this destination."}</li>)}</ul>
-      <Button disabled={busy || !!error} onClick={proceed}>Continue</Button></>}
-    <Link href="/" className="ml-4 underline">Go back</Link>
+      <Button className="min-h-11" disabled={busy || !!error} onClick={proceed}>Continue</Button></>}
+    <Link href="/" className="ml-4 inline-flex min-h-11 items-center underline">Go back</Link>
     <p><Link href={`/report/${encodeURIComponent(code)}`} className="underline">Report this link</Link></p>
   </main>;
 }
@@ -79,7 +89,8 @@ export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [widget, setWidget] = useState(0);
-  return <main className="mx-auto max-w-xl space-y-4 p-8"><h1 className="text-2xl font-bold">Report a link</h1>
+  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-2xl space-y-5 p-4 sm:p-8`}><h1 className="text-3xl font-semibold">Report a link</h1>
+    <p className="break-all">Reporting short code: <code>{code}</code></p>
     <p>No account is required. Do not submit passwords or personal information.</p>
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault(); setBusy(true); setMessage("");
@@ -87,11 +98,17 @@ export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
       catch (cause) { setMessage(cause instanceof Error ? cause.message : "Report failed"); }
       finally { setBusy(false); setToken(""); setWidget(value => value + 1); }
     }}>
-      <label className="block">Reason<select className="ml-3 rounded border p-2" value={category} onChange={event => setCategory(event.target.value)}>
+      <label className="block">Reason<select aria-describedby="category-help" className="ml-3 min-h-11 rounded border bg-background p-2" value={category} onChange={event => setCategory(event.target.value)}>
         <option value="phishing">Phishing</option><option value="malware">Malware</option><option value="spam">Spam</option><option value="other">Other abuse</option>
       </select></label>
+      <ul id="category-help" className="space-y-2 text-sm text-muted-foreground">
+        <li>Phishing: attempts to steal credentials or impersonate a trusted service.</li>
+        <li>Malware: harmful downloads or software.</li>
+        <li>Spam: unsolicited or repetitive content.</li>
+        <li>Other abuse: a concern that does not fit the categories above.</li>
+      </ul>
       <Turnstile key={widget} nonce={nonce} onToken={onToken} action="report" />
-      <Button type="submit" disabled={!token || busy}>Submit report</Button>
+      <Button className="min-h-11" type="submit" disabled={!token || busy}>Submit report</Button>
     </form><p role="status">{message}</p><Link className="underline" href="/abuse">Abuse contact and policy</Link>
   </main>;
 }
@@ -99,8 +116,8 @@ export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
 export function ReportEntry() {
   const router = useRouter();
   const [code, setCode] = useState("");
-  return <form className="flex flex-wrap gap-3" onSubmit={event => {
+  return <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
     event.preventDefault();
     if (/^[A-Za-z0-9_-]{1,32}$/.test(code)) router.push(`/report/${encodeURIComponent(code)}`);
-  }}><label>Short code <input className="rounded border p-2" required pattern="[A-Za-z0-9_-]{1,32}" maxLength={32} value={code} onChange={event => setCode(event.target.value)} /></label><Button type="submit">Report a link</Button></form>;
+  }}><label className="min-w-0 flex-1 space-y-2">Short code <Input className="min-h-11" required pattern="[A-Za-z0-9_-]{1,32}" maxLength={32} value={code} onChange={event => setCode(event.target.value)} /></label><Button className="min-h-11" type="submit">Report a link</Button></form>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { hasNotFoundPage } from "../lib/system-page";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { realClient, Workspace } from "../lib/api";
@@ -17,6 +18,7 @@ export function WorkspaceSwitcher() {
   const [edited, setEdited] = useState(false), [createError, setCreateError] = useState("");
   const createButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    if (hasNotFoundPage()) return;
     let active = true;
     const load = () => realClient.workspaces().then(rows => { if (active) { setRows(rows); setError(""); } })
       .catch(error => { if (active) setError(error.message); });
