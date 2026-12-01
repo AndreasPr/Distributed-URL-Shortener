@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { apiClient, type Analytics, type UrlStatus, type URLEntry } from '../lib/api';
 import { useDemoMode } from '../lib/auth/demo-route';
 import { designFont } from '../lib/design-font';
+import { QrDialog } from './QrDialog';
 import { shortLink } from '../lib/short-link';
 import { formatDate } from '../lib/link-dates';
 import { useWorkspaceIdentity } from './WorkspaceIdentity';
@@ -37,7 +38,7 @@ export default function LinkDetail({code}: {code: string}) {
     <h1 className="text-3xl font-semibold">Link detail</h1>
     {loading ? <p role="status">Loading link…</p> : missing ? <section><h2 className="text-xl">Link not found</h2><p>This link is unavailable in your workspace.</p></section> : error ? <div role="alert"><p>{error}</p><Button onClick={retry}>Retry</Button></div> : result && <>
       <div className="rounded-xl border bg-card p-4 space-y-3">
-        <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button>
+        <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button><QrDialog code={code} />
         {demo && <p>This is not a working redirect link.</p>}
         <p>Status: <Badge variant="secondary">{result.status.status}</Badge></p>
         <p>Expiry: {result.status.expires_at ? formatDate(result.status.expires_at) : 'No expiry'}</p>
