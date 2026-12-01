@@ -4,13 +4,28 @@ export function shortLink(code: string): string {
   return base ? `${base.replace(/\/$/, "")}/${encodeURIComponent(code)}` : code;
 }
 
-export async function proxyShort(code: string): Promise<Response> {
-  if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) return new Response(null, { status: 404 });
+const errorCopy: Record<number, [string, string]> = {
+  404: ["Link not found", "This short link is unavailable. Check the address and try again."],
+  410: ["Link expired", "This short link has expired and can no longer be opened."],
+  451: ["Link blocked", "This link has been blocked by abuse controls."],
+  503: ["Temporarily unavailable", "The service is temporarily unavailable. Please try again later."],
+};
+function proxyResponse(status: number, request?: Request, headers = new Headers()): Response {
+  headers.set("Cache-Control", "no-store");
+  const copy = errorCopy[status];
+  if (copy && request?.headers.get("Accept")?.toLowerCase().includes("text/html")) {
+    headers.set("Content-Type", "text/html; charset=utf-8");
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${copy[0]} · Relaymark</title></head><body><main><h1>${copy[0]}</h1><p>${copy[1]}</p><a href="/">Home</a></main></body></html>`, { status, headers });
+  }
+  return new Response(null, { status, headers });
+}
+export async function proxyShort(code: string, request?: Request): Promise<Response> {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) return proxyResponse(404, request);
   try {
     const origin = new URL(process.env.API_ORIGIN || "");
     if (origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash ||
         (origin.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && origin.protocol === "http:"))) {
-      return new Response(null, { status: 503 });
+      return proxyResponse(503, request);
     }
     const upstream = await fetch(`${origin.origin}/${encodeURIComponent(code)}`, {
       redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(10000),
@@ -22,8 +37,8 @@ export async function proxyShort(code: string): Promise<Response> {
     const retry = upstream.headers.get("Retry-After");
     if (retry) headers.set("Retry-After", retry);
     await upstream.body?.cancel();
-    return new Response(null, { status: upstream.status, headers });
+    return proxyResponse(upstream.status, request, headers);
   } catch {
-    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return proxyResponse(503, request);
   }
 }

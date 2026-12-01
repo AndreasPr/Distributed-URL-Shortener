@@ -1,4 +1,5 @@
 "use client";
+import { hasNotFoundPage } from "../lib/system-page";
 import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from "react";
 import { realClient, type Identity } from "../lib/api";
 
@@ -22,6 +23,7 @@ export function WorkspaceIdentityProvider({ children }: { children: ReactNode })
     }
   }
   useEffect(() => {
+    if (hasNotFoundPage()) return;
     let active = true;
     initial.current ??= realClient.me();
     initial.current.then(me => {

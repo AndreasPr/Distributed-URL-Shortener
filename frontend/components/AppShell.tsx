@@ -42,6 +42,7 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { WorkspaceIdentityProvider, useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { ShellAccountMenu } from "./ShellAccountMenu";
 import { designFont } from "../lib/design-font";
+import { hasNotFoundPage } from "../lib/system-page";
 const pages = [
   { href: "/dashboard", label: "Links", icon: Link2 },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
@@ -54,8 +55,17 @@ const pages = [
 const isLegacy = (path: string) => ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(path) || path.startsWith('/warn/') || path.startsWith('/report/');
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const [notFound, setNotFound] = useState(false);
+  useEffect(() => {
+    const update = () => setNotFound(hasNotFoundPage());
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   const realShell = !publicPaths.includes(path) && !isLegacy(path) && path !== '/demo' && !path.startsWith('/demo/');
   const shell = <Shell>{children}</Shell>;
+  if (notFound) return <>{children}</>;
   return realShell ? <WorkspaceIdentityProvider>{shell}</WorkspaceIdentityProvider> : shell;
 }
 function Shell({ children }: { children: React.ReactNode }) {

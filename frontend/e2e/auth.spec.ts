@@ -44,7 +44,7 @@ test("cookie login, workspace switch, forbidden role and rate limit message", as
   ).toContainText("7");
   await page.goto("/flagged");
   await expect(
-    page.getByText("You do not have permission", { exact: false }),
+    page.getByText("This page is for platform administrators", { exact: true }),
   ).toBeVisible();
   expect(
     (await context.cookies()).some((c) => c.name.includes("auth-token")),
