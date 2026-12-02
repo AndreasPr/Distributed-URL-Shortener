@@ -30,7 +30,7 @@ from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.observability.metrics import record_redirect
 from app.repositories.url_repository import AliasTakenError
-from app.schemas.url_schema import URLCreate, URLResponse
+from app.schemas.url_schema import URLCreate, URLPatch, URLResponse, normalize_tag
 from app.services.activity_signals import signals
 from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
@@ -104,11 +104,28 @@ def analytics(
 @router.get("/urls", summary="List recent links, excluding soft-deleted entries")
 def list_urls(
     limit: int = Query(default=20, ge=1, le=100),
+    q: str | None = Query(default=None, max_length=100),
+    tag: str | None = Query(default=None),
+    status: Literal["active", "archived", "all"] = Query(default="active"),
+    offset: int = Query(default=0, ge=0),
     key: Principal = Depends(require_read),
     db: Session = Depends(get_db),
 ):
+    if tag is not None:
+        try:
+            tag = normalize_tag(tag)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     try:
-        return service.list_recent_urls(db, limit=limit, workspace_id=key.workspace_id)
+        return service.list_recent_urls(
+            db,
+            limit=limit,
+            workspace_id=key.workspace_id,
+            q=q,
+            tag=tag,
+            status=status,
+            offset=offset,
+        )
     except Exception as exc:
         logger.exception("Failed to list URLs")
         raise HTTPException(status_code=503, detail="URL listing unavailable") from exc
@@ -210,6 +227,30 @@ def redis_health():
     except Exception:
         logger.exception("Redis health check failed")
         raise HTTPException(status_code=503, detail="Redis unavailable")
+
+
+@router.get("/urls/{code}", summary="Read a link in the current workspace")
+def get_url(
+    code: str, key: Principal = Depends(require_read), db: Session = Depends(get_db)
+):
+    rows = service.repo.list_recent(
+        db, limit=1, workspace_id=key.workspace_id, status="all", code=code
+    )
+    if not rows:
+        raise HTTPException(404, "Not found")
+    return rows[0]
+
+
+@router.patch("/urls/{code}", summary="Edit metadata, expiry or paused state")
+def update_url(
+    code: str,
+    patch: URLPatch,
+    key: Principal = Depends(require_edit),
+    db: Session = Depends(get_db),
+):
+    if not service.update(db, code, patch, key):
+        raise HTTPException(404, "Not found")
+    return get_url(code, key, db)
 
 
 @router.delete(
@@ -337,6 +378,8 @@ def url_status(
     state = "active"
     if row.deleted_at is not None:
         state = "deleted"
+    elif row.archived_at is not None:
+        state = "archived"
     elif row.expires_at and row.expires_at.replace(tzinfo=timezone.utc) <= datetime.now(
         timezone.utc
     ):

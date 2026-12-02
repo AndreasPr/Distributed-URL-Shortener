@@ -10,12 +10,14 @@ from pydantic import HttpUrl
 from sqlalchemy.orm import Session
 
 from app.abuse.persistence import enforce, enqueue_created
+from app.api.principal import Principal
 from app.cache.redis_client import acquire_lock, get_cache
 from app.cache.redis_client import invalidate_cache as delete_cache
 from app.cache.redis_client import release_lock, set_cache
 from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
 from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.url import LinkTag
 from app.observability.metrics import (
     cache_fallback_total,
     cache_lock_wait_total,
@@ -24,6 +26,7 @@ from app.observability.metrics import (
     track_shorten_latency,
 )
 from app.repositories.url_repository import URLRepository
+from app.schemas.url_schema import URLPatch
 from app.services.code_generator import CodeGenerator
 
 logger = logging.getLogger(__name__)
@@ -161,7 +164,7 @@ class URLService:
             return entry
         # Positive hits retain Step 1.3's fail-closed deletion guarantee.
         lifecycle = self.repo.get_public_lifecycle(db, code)
-        if lifecycle is None or lifecycle[0] is not None:
+        if lifecycle is None or lifecycle[0] is not None or lifecycle[2] is not None:
             delete_cache(code)
             return Destination(None)
         return Destination(entry.long_url, lifecycle[1])
@@ -190,7 +193,7 @@ class URLService:
                 if cached is not None:
                     return cached
             row = self.repo.get_public_by_code(db, code)
-            if row is None or row.deleted_at is not None:
+            if row is None or row.deleted_at is not None or row.archived_at is not None:
                 result = Destination(None)
                 if token is not None:
                     set_cache(
@@ -264,6 +267,71 @@ class URLService:
         delete_cache(code)
         return True
 
+    def update(
+        self, db: Session, code: str, patch: URLPatch, principal: Principal
+    ) -> bool:
+        from app.services.trust import audit
+
+        row = self.repo.get_for_edit(
+            db,
+            code,
+            workspace_id=principal.workspace_id,
+            user_id=principal.user_id if not principal.allows("links:manage") else None,
+            api_key_id=(
+                principal.api_key_id
+                if not principal.allows("links:manage") and principal.user_id is None
+                else None
+            ),
+        )
+        if row is None:
+            return False
+        fields = patch.model_fields_set
+        if "title" in fields:
+            row.title = patch.title
+        if "expires_at" in fields:
+            row.expires_at = (
+                patch.expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+                if patch.expires_at
+                else None
+            )
+        if "tags" in fields:
+            db.query(LinkTag).filter(
+                LinkTag.url_id == row.id, LinkTag.workspace_id == principal.workspace_id
+            ).delete(synchronize_session=False)
+            db.add_all(
+                [
+                    LinkTag(url_id=row.id, workspace_id=principal.workspace_id, tag=tag)
+                    for tag in patch.tags
+                ]
+            )
+        if fields - {"archived"}:
+            audit(
+                db,
+                principal.workspace_id,
+                "link.updated",
+                str(principal.id),
+                code,
+                row.created_by_user_id,
+            )
+        if "archived" in fields and patch.archived != (row.archived_at is not None):
+            row.archived_at = (
+                datetime.now(timezone.utc).replace(tzinfo=None)
+                if patch.archived
+                else None
+            )
+            audit(
+                db,
+                principal.workspace_id,
+                "link.archived" if patch.archived else "link.restored",
+                str(principal.id),
+                code,
+                row.created_by_user_id,
+            )
+        db.commit()
+        loads.invalidate(code)
+        delete_cache(code)
+        return True
+
     def _record_click(self, short_code: str) -> None:
         """Publish a click event best-effort without blocking redirects."""
         try:
@@ -272,7 +340,23 @@ class URLService:
             logger.exception("Failed to record click for short_code=%s", short_code)
 
     def list_recent_urls(
-        self, db: Session, limit: int = 20, *, workspace_id: str = DEFAULT_WORKSPACE_ID
+        self,
+        db: Session,
+        limit: int = 20,
+        *,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+        q: str | None = None,
+        tag: str | None = None,
+        status: str = "active",
+        offset: int = 0,
     ):
         """List recent URLs with click counts for dashboard views."""
-        return self.repo.list_recent(db, limit=limit, workspace_id=workspace_id)
+        return self.repo.list_recent(
+            db,
+            limit=limit,
+            workspace_id=workspace_id,
+            q=q,
+            tag=tag,
+            status=status,
+            offset=offset,
+        )

@@ -14,6 +14,7 @@ async function login(page:Page) {
  await page.route('https://challenges.cloudflare.com/**',route=>route.fulfill({contentType:'application/javascript',body:'window.turnstile={render:(el,o)=>{o.callback("fixture");return "test"},remove:()=>{}}'}));
  await page.route(`${origin}/me`,async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),role:'viewer'}})});
  await page.route(`${origin}/urls`,route=>route.fulfill({json:[{short_code:'one',long_url:'https://example.com/private-destination',created_at:'2030-01-01T00:00:00Z',click_count:0,expires_at:null}]}));
+ await page.route(`${origin}/urls/one`,route=>route.fulfill({json:{short_code:'one',long_url:'https://example.com/private-destination',created_at:'2030-01-01T00:00:00Z',click_count:0,expires_at:null}}));
  await page.route(`${origin}/urls/one/status`,route=>route.fulfill({json:{short_code:'one',status:'active',verdict:'clean',expires_at:null}}));
  await page.route(`${origin}/analytics/one`,route=>route.fulfill({json:{short_code:'one',total_clicks:0,timestamps:[]}}));
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill('test-password-only');await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/dashboard$/);await expect(page.getByLabel('Workspace',{exact:true})).toBeEnabled();await expect(page.getByRole('button',{name:'QR code for one',exact:true})).toBeVisible();

@@ -8,6 +8,7 @@ async function login(page:Page) {
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill('test-password-only');await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/dashboard$/);
 }
 async function fixture(page:Page,status='active',rows:typeof link[]=[link]) {
+ await page.route(`${origin}/urls/one`,route=>route.fulfill({json:link}));
  await page.route(`${origin}/urls?limit=100`,route=>route.fulfill({json:rows}));
  await page.route(`${origin}/urls/one/status`,route=>route.fulfill({json:{short_code:'one',status,expires_at:status==='expired'?'2000-01-01T00:00:00Z':null,verdict:status==='blocked'?'malicious':'clean'}}));
  await page.route(`${origin}/analytics/*`,route=>route.fulfill({json:analytics}));
@@ -20,10 +21,9 @@ test('analytics selector, query, manual search, table, empty and retry',async({p
  let fail=true;await page.route(`${origin}/analytics/empty`,route=>route.fulfill(fail?{status:503,json:{detail:'offline'}}:{json:{short_code:'empty',total_clicks:0,timestamps:[]}}));
  await page.getByRole('textbox',{name:'Short code'}).fill('empty');await page.getByRole('button',{name:'Search',exact:true}).click();await expect(page.locator('main [role="alert"]')).toContainText('temporarily unavailable');fail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('No clicks recorded',{exact:true})).toBeVisible();
 });
-for(const status of ['active','expired','blocked']) test(`detail ${status}, missing latest-list destination, no outgoing destination link`,async({page})=>{
+for(const status of ['active','expired','blocked']) test(`detail ${status}, direct destination lookup beyond latest list, no outgoing destination link`,async({page})=>{
  await fixture(page,status,status==='active'?[]:[link]);await login(page);await page.goto('/links/one');await expect(page.getByText(status,{exact:true})).toBeVisible();
- if(status==='active') await expect(page.getByText('Destination not shown (not among your latest 100 links)')).toBeVisible();
- else {await expect(page.getByText('Destination: https://example.com/plain-text')).toBeVisible();await expect(page.locator('a[href="https://example.com/plain-text"]')).toHaveCount(0);}
+ await expect(page.getByText('Destination: https://example.com/plain-text')).toBeVisible();await expect(page.locator('a[href="https://example.com/plain-text"]')).toHaveCount(0);
  if(status==='blocked') await expect(page.getByText('This link is blocked by abuse review.',{exact:false})).toBeVisible();
 });
 test('detail not found, viewer read-only and confirmed deletion',async({page})=>{

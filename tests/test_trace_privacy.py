@@ -24,7 +24,7 @@ def test_url_spans_only_include_origin(monkeypatch, cached):
     service.repo = Mock()
     service.repo.create_with_code.return_value = "abc"
     service.repo.get_public_by_code.return_value = SimpleNamespace(
-        deleted_at=None, expires_at=None, long_url=destination
+        deleted_at=None, expires_at=None, archived_at=None, long_url=destination
     )
     try:
         assert service.shorten(Mock(), destination) == "abc"

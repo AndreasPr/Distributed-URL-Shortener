@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { apiClient, type Analytics, type UrlStatus, type URLEntry } from '../lib/api';
 import { useDemoMode } from '../lib/auth/demo-route';
 import { designFont } from '../lib/design-font';
+import { EditLinkDialog, ArchiveLinkDialog } from './EditLinkDialog';
 import { QrDialog } from './QrDialog';
 import { shortLink } from '../lib/short-link';
 import { formatDate } from '../lib/link-dates';
@@ -16,12 +17,12 @@ import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
 export default function LinkDetail({code}: {code: string}) {
   const demo = useDemoMode(), router = useRouter(), shared = useWorkspaceIdentity();
-  const [result,setResult] = useState<{status:UrlStatus; analytics:Analytics; link?:URLEntry} | null>(null);
+  const [result,setResult] = useState<{status:UrlStatus; analytics:Analytics; link:URLEntry} | null>(null);
   const [error,setError] = useState(''), [missing,setMissing] = useState(false), [loading,setLoading] = useState(true), [attempt,setAttempt] = useState(0);
   const [confirm,setConfirm] = useState(false), [busy,setBusy] = useState(false), [deleteError,setDeleteError] = useState('');
   useEffect(() => {
     let active = true;
-    Promise.all([apiClient.getUrlStatus(code),apiClient.getAnalytics(code),apiClient.listUrls(100)]).then(([status,analytics,links]) => { if(active) setResult({status,analytics,link:links.find(link => link.short_code===code)}); }).catch(cause => {
+    Promise.all([apiClient.getUrlStatus(code),apiClient.getAnalytics(code),apiClient.getUrl(code)]).then(([status,analytics,link]) => { if(active) setResult({status,analytics,link}); }).catch(cause => {
       if(active) { setMissing(cause?.status===404); setError(cause instanceof Error ? cause.message : 'Could not load link.'); }
     }).finally(() => { if(active) setLoading(false); });
     return () => { active=false; };
@@ -40,13 +41,16 @@ export default function LinkDetail({code}: {code: string}) {
       <div className="rounded-xl border bg-card p-4 space-y-3">
         <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button><QrDialog code={code} />
         {demo && <p>This is not a working redirect link.</p>}
+        <h2 className="text-xl break-words">{result.link.title || code}</h2><div className="flex flex-wrap gap-2">{result.link.tags?.map(tag=><Badge key={tag} variant="secondary">{tag}</Badge>)}</div>
+        {result.status.status==='archived' && <p>Archived: redirects are paused. This link still counts toward your workspace cap; delete to free capacity.</p>}
         <p>Status: <Badge variant="secondary">{result.status.status}</Badge></p>
         <p>Expiry: {result.status.expires_at ? formatDate(result.status.expires_at) : 'No expiry'}</p>
         <p>Safety review: {result.status.verdict ?? 'Not available'}</p>
-        {result.link ? <><p className="break-all">Destination: {result.link.long_url}</p><p>Created: {formatDate(result.link.created_at)}</p></> : <p>Destination not shown (not among your latest 100 links)</p>}
+        <><p className="break-all">Destination: {result.link.long_url}</p><p>Created: {formatDate(result.link.created_at)}</p></>
         {result.status.status==='blocked' && <p>This link is blocked by abuse review. <Link className="underline" href="/abuse">About abuse reporting</Link></p>}
       </div>
       <AnalyticsResults data={result.analytics} />
+      {(demo || (shared?.identity && shared.identity.role!=='viewer')) && <div className="flex flex-wrap gap-2"><EditLinkDialog link={result.link} onSaved={retry}/><ArchiveLinkDialog link={result.link} onSaved={retry}/></div>}
       {(demo || (shared?.identity && shared.identity.role!=='viewer')) && <Dialog open={confirm} onOpenChange={open => { if(!busy) setConfirm(open); }}>
         <DialogTrigger asChild><Button variant="outline" onClick={() => setDeleteError('')}>Delete link</Button></DialogTrigger>
         <DialogContent data-design="v2" className={designFont.variable}><DialogTitle>Delete link?</DialogTitle><DialogDescription>It will stop redirecting. This cannot be undone here.</DialogDescription>

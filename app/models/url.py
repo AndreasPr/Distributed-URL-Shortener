@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import TIMESTAMP, Integer, String, Text, func
+from sqlalchemy import TIMESTAMP, ForeignKey, Index, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -19,6 +19,21 @@ class URL(TenantRecord, Base):
         TIMESTAMP, server_default=func.now(), nullable=True
     )
 
+    title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     created_by: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class LinkTag(Base):
+    __tablename__ = "link_tags"
+    __table_args__ = (Index("ix_link_tags_workspace_tag", "workspace_id", "tag"),)
+
+    url_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("urls.id", ondelete="CASCADE"), primary_key=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("workspaces.id"), nullable=False
+    )
+    tag: Mapped[str] = mapped_column(String(32), primary_key=True)

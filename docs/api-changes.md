@@ -200,3 +200,31 @@ field is added; expiry is not a claim about abuse/review status.
 - GET /health no longer returns `total_urls` or performs a global URL count. Its existing 200/503 status policy, `status`, `db`, `redis`, and optional `workers`/`migrations` remain. The separate `/health/redis` endpoint is unchanged and is not used by the status UI.
 - GET /urls defaults to 20; `limit` must be an integer from 1 through 100. Zero, negative and over-100 values now return 422. Workspace filtering and newest-first ordering are unchanged.
 - Analytics and URL status responses are unchanged. The frontend detail page looks up destination/created date only within the latest 100 links and reports when absent. Analytics timestamps remain unbounded.
+
+## Step 15.13b — link management
+
+- Migration 0010 adds nullable `urls.title` (120 characters), `urls.archived_at`
+  (naive UTC storage), and tenant-scoped `link_tags`.
+- GET `/urls` remains a plain array, default limit 20, maximum 100. Each item adds
+  `title` (string/null), `tags` (normalized sorted strings) and `archived_at` (ISO
+  UTC/null). Existing fields remain. Deleted links remain excluded.
+- Optional `q` (<=100 characters) literally matches code/title/destination,
+  case-insensitively; `%`, `_` and `!` are escaped bound values. `tag` selects one
+  normalized tag; `status=active|archived|all` defaults to active (non-archived,
+  including expired/blocked). `offset>=0` paginates stable created_at/id desc order.
+- GET `/urls/{code}` requires links:read and returns the same item shape, including
+  archived links; deleted/cross-workspace/missing returns 404.
+- PATCH `/urls/{code}` requires the same edit ownership permission as DELETE.
+  Optional fields: title (trimmed string/null), tags (replacement list, <=10 unique
+  normalized tags), archived (boolean), expires_at (future aware timestamp/null).
+  Only supplied fields change. Empty/unknown/invalid fields return 422. Viewers
+  and insufficient scope return 403; missing/deleted/other tenant or non-owned
+  member/write-key target returns 404. Success returns the updated item (200).
+- Destination PATCH is deliberately **not supported** (long_url returns 422).
+  See ADR 0057 for the stale-classification race requiring an abuse-pipeline change.
+- Status precedence: deleted, archived, expired, blocked, active. Public archived
+  redirects return 404, including warm cache hits; restored links resume normal
+  expiry/abuse checks. No new public redirect status code. Analytics are retained;
+  archived rows still count toward workspace capacity.
+- Audit action names: link.updated, link.archived, link.restored; target is the code,
+  details are empty (no title/destination).
