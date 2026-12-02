@@ -346,3 +346,13 @@ Deliberately left out:
 
 “Complete” refers to this approved design port, not every feature in the prototype,
 a live deployment verification, or a claim of production readiness.
+
+## Step 15.13b — link management (verification in progress)
+
+Implemented server search/filter/offset, direct detail, title/tags, expiry editing
+and archive/restore. This supersedes the historical latest-100 detail limitation.
+Backend and PostgreSQL/Redis tests pass; new browser tests are not yet run.
+Destination editing is deferred because safe reclassification requires an abuse
+pipeline revision contract. Bulk/CSV/UTM/password remain out of scope.
+See [verification](design-link-management-verification.md) and
+[ADR 0057](adr/0057-link-management.md). Do not claim the full UI is verified yet.

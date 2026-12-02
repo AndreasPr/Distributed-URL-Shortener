@@ -13,6 +13,7 @@ export function memberLabel(member: WorkspaceMember): string {
   return member.display_name || member.email || `Member ${member.user_id.slice(0, 8)}`;
 }
 const labels: Record<string, string> = {
+  "link.updated": "Link updated", "link.archived": "Link archived", "link.restored": "Link restored",
   "key.created": "API key created", "key.revoked": "API key revoked",
   "link.allowed": "Link allowed", "link.disabled": "Link disabled",
   "member.removed": "Member removed", "member.role_changed": "Member role changed",

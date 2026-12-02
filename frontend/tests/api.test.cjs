@@ -6,6 +6,11 @@ const vm = require('node:vm')
 const ts = require('typescript')
 
 // Execute the actual TypeScript client with an isolated network fake.
+function management() {
+ const context={exports:{},URLSearchParams};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../lib/link-management.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,context);
+ return context.exports;
+}
 function clientUnderTest(env = {}, response = null) {
   const requests = []
   const source = fs.readFileSync(path.join(__dirname, '../lib/api.ts'), 'utf8')
@@ -13,7 +18,7 @@ function clientUnderTest(env = {}, response = null) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const context = {
-    require: (name) => { if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
+    require: (name) => { if(name==='./link-management') return management(); if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
     AbortSignal, exports: {}, process: { env },
     fetch: async (url, options = {}) => {
       requests.push({ url, options })
@@ -124,4 +129,17 @@ test('bounded list, encoded status and public controls use the intended contract
 test('key listing retains a typed 403 without changing the user-facing message', async () => {
   const {client}=clientUnderTest({}, {ok:false,status:403,json:async()=>({detail:'Forbidden'})});
   await assert.rejects(client.keys(),error=>error.status===403 && error.message==='You do not have permission to perform this action.');
+});
+
+for (const [path, method, detail] of [
+  ['/workspaces', 'POST', 'Workspace slug already exists'],
+  ['/workspaces/one/members/owner', 'DELETE', 'Cannot remove or demote the last owner'],
+  ['/workspaces/one/members/owner', 'PATCH', 'Cannot remove or demote the last owner'],
+]) test(`workspace conflict retains its explanation: ${method} ${path}`, async () => {
+  const {client}=clientUnderTest({}, {ok:false,status:409,json:async()=>({detail})});
+  await assert.rejects(client.request(path,{method}),error=>error.message===detail);
+});
+for (const status of [409,422]) test(`link edit retains its safe ${status} message`, async () => {
+  const {client}=clientUnderTest({}, {ok:false,status,json:async()=>({detail:'private internal detail'})});
+  await assert.rejects(client.updateUrl('one',{title:'Changed'}),error=>error.status===status && !error.message.includes('private internal detail'));
 });

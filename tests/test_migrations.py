@@ -42,7 +42,7 @@ def test_migrations_on_empty_sqlite():
             assert_matches_models(connection)
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0009"
+                == "0010"
             )
     finally:
         engine.dispose()
@@ -167,3 +167,19 @@ def test_trust_tables_upgrade_and_downgrade_preserve_prior_schema():
             assert set(inspect(connection).get_table_names()) == previous
     finally:
         engine.dispose()
+
+
+def test_link_management_migration_preserves_existing_rows():
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        cfg = config(connection)
+        command.upgrade(cfg, "0009")
+        connection.execute(text("INSERT INTO urls (short_code, long_url) VALUES ('kept', 'https://example.com')"))
+        command.upgrade(cfg, "0010")
+        assert connection.execute(text("SELECT title, archived_at FROM urls WHERE short_code='kept'")).one() == (None, None)
+        command.downgrade(cfg, "0009")
+        assert connection.scalar(text("SELECT long_url FROM urls WHERE short_code='kept'")) == "https://example.com"
+        assert "link_tags" not in inspect(connection).get_table_names()
+        command.upgrade(cfg, "head")
+        assert_matches_models(connection)
+    engine.dispose()

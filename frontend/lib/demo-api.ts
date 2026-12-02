@@ -1,3 +1,4 @@
+import { parseTags, normalizeTag, validatePatch, type LinkSearch, type LinkPatch } from './link-management';
 import type { URLClient, URLEntry, FlaggedURL, Analytics, UrlStatus } from './api'
 
 // Per-tab module memory only: no storage, network, real keys or real destinations.
@@ -7,7 +8,7 @@ export class DemoAPIClient implements URLClient {
   private rows: URLEntry[] = Array.from({ length: 30 }, (_, i) => ({
     short_code: `sample${String(i + 1).padStart(2, '0')}`,
     long_url: `https://example.com/${['articles', 'guides', 'events', 'projects', 'news'][i % 5]}/${i + 1}`,
-    expires_at: null, created_at: '2026-01-01T12:00:00Z', click_count: (i * 17 + 12) % 100,
+    title: null, tags: [], archived_at: null, expires_at: null, created_at: '2026-01-01T12:00:00Z', click_count: (i * 17 + 12) % 100,
   }))
   private flagged: FlaggedURL[] = this.rows.slice(0, 3).map((row, i) => ({
     ...row, verdict: i === 2 ? 'malicious' : 'suspicious', score: 0.6 + i * 0.15,
@@ -26,11 +27,32 @@ export class DemoAPIClient implements URLClient {
     if (expiresAt && (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) throw new Error('Expiry must be in the future.')
     const code = customAlias || `demo${++this.sequence}`
     if (this.rows.some(row => row.short_code === code)) throw new Error('Alias is already taken in this tab.')
-    const row = { expires_at: expiresAt || null, short_code: code, long_url: url.href, created_at: new Date().toISOString(), click_count: 0 }
+    const row = { title: null, tags: [], archived_at: null, expires_at: expiresAt || null, short_code: code, long_url: url.href, created_at: new Date().toISOString(), click_count: 0 }
     this.rows.unshift(row)
     return { ...row }
   }
-  async listUrls(limit = 20) { if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Limit must be 1–100."); return this.rows.slice(0, limit).map(row => ({ ...row })) }
+  async listUrls(limit = 20) { return this.searchUrls({limit}); }
+  async searchUrls({q='',tag='',status='active',limit=20,offset=0}: LinkSearch = {}) {
+    if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Limit must be 1–100.');
+    if(!Number.isInteger(offset)||offset<0||q.length>100||!['active','archived','all'].includes(status))throw new Error('Invalid search.');
+    const normalized=tag ? normalizeTag(tag) : '';
+    return this.rows.filter(row=>(status==='all'||!!row.archived_at===(status==='archived')) && (!normalized||row.tags?.includes(normalized)) && [row.short_code,row.long_url,row.title||''].some(value=>value.toLowerCase().includes(q.toLowerCase())))
+      .slice(offset,offset+limit).map(row=>({...row,tags:[...(row.tags||[])]}));
+  }
+  async getUrl(code: string) {
+    const row=this.rows.find(row=>row.short_code===code);
+    if(!row)throw Object.assign(new Error('This link is gone or not in your workspace.'),{status:404});
+    return {...row,tags:[...(row.tags||[])]};
+  }
+  async updateUrl(code: string, patch: LinkPatch) {
+    const clean=validatePatch(patch);await this.getUrl(code);
+    const row=this.rows.find(row=>row.short_code===code)!;
+    if('title' in clean)row.title=clean.title;
+    if('tags' in clean)row.tags=parseTags(clean.tags!);
+    if('expires_at' in clean)row.expires_at=clean.expires_at!;
+    if('archived' in clean)row.archived_at=clean.archived ? row.archived_at||new Date().toISOString() : null;
+    return this.getUrl(code);
+  }
   async getAnalytics(code: string): Promise<Analytics> {
     const row = this.rows.find(row => row.short_code === code)
     if (!row) throw new Error('Sample code not found. Try sample01.')
@@ -54,6 +76,6 @@ export class DemoAPIClient implements URLClient {
     if (!row) throw Object.assign(new Error('Sample code not found.'), {status:404})
     const verdict = this.flagged.find(row => row.short_code === code)?.verdict ?? 'clean'
     const blocked = this.reviews.get(code) === 'block' || (verdict === 'malicious' && this.reviews.get(code) !== 'allow')
-    return {short_code:code, status:this.deleted.has(code) ? 'deleted' : row.expires_at && Date.parse(row.expires_at) <= Date.now() ? 'expired' : blocked ? 'blocked' : 'active', expires_at:row.expires_at, verdict}
+    return {short_code:code, status:this.deleted.has(code) ? 'deleted' : row.archived_at ? 'archived' : row.expires_at && Date.parse(row.expires_at) <= Date.now() ? 'expired' : blocked ? 'blocked' : 'active', expires_at:row.expires_at, verdict}
   }
 }

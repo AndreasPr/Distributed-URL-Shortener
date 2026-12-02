@@ -1,3 +1,4 @@
+import { linkQuery, type LinkSearch, type LinkPatch } from './link-management';
 import { readiness, unavailableMessage, probeHealth, type Controls } from "./reliability";
 import { DemoAPIClient } from "./demo-api";
 import { accessToken, signOut } from "./auth/browser";
@@ -10,7 +11,7 @@ export function isDemoRoute() {
 }
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 function timedFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  return fetch(url, { ...options, signal: AbortSignal.timeout(10000) });
+  return fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) });
 }
 export interface ShortenRequest {
   long_url: string;
@@ -44,12 +45,15 @@ export class APIError extends Error {
 
 export interface UrlStatus {
   short_code: string;
-  status: "active" | "expired" | "blocked" | "deleted";
+  status: "active" | "expired" | "blocked" | "deleted" | "archived";
   expires_at: string | null;
   verdict: string | null;
 }
 
 export interface URLEntry {
+  title?: string | null;
+  tags?: string[];
+  archived_at?: string | null;
   expires_at: string | null;
   short_code: string;
   long_url: string;
@@ -164,7 +168,8 @@ export class APIClient {
         ...(authenticated ? await this.authHeaders() : {}),
         ...options.headers,
       },
-    }).catch(async () => {
+    }).catch(async (cause) => {
+      if (options.signal?.aborted) throw cause;
       if (!skipReadiness && typeof window !== "undefined") {
         readiness(this.baseUrl).reset();
         await readiness(this.baseUrl).ensure(this.baseUrl);
@@ -211,6 +216,8 @@ export class APIClient {
         throw new Error(
           "The service is temporarily unavailable. Please retry.",
         );
+      if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 409) throw new APIError("The link changed or conflicts with another request. Refresh and retry.", 409);
+      if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 422) throw new APIError("Check the title, tags and future expiry, then retry.", 422);
       throw new Error(
         typeof body?.detail === "string"
           ? body.detail
@@ -255,6 +262,11 @@ export class APIClient {
   }
   getControls(): Promise<Controls> { return this.request("/status", {}, false, true); }
   getUrlStatus(code: string): Promise<UrlStatus> { return this.request(`/urls/${encodeURIComponent(code)}/status`); }
+  getUrl(code: string): Promise<URLEntry> { return this.request(`/urls/${encodeURIComponent(code)}`); }
+  updateUrl(code: string, patch: LinkPatch): Promise<URLEntry> { return this.request(`/urls/${encodeURIComponent(code)}`, {method:'PATCH',body:JSON.stringify(patch)}); }
+  searchUrls(filters: LinkSearch, signal?: AbortSignal): Promise<URLEntry[]> {
+    const query=linkQuery(filters);return this.request(`/urls${query ? '?' + query : ''}`, {signal});
+  }
   listUrls(limit?: number): Promise<URLEntry[]> {
     return this.request(limit === undefined ? "/urls" : `/urls?limit=${limit}`);
   }
@@ -314,6 +326,9 @@ export type URLClient = Pick<
   | "reviewFlagged"
   | "getHealth"
   | "listUrls"
+  | "getUrl"
+  | "updateUrl"
+  | "searchUrls"
   | "getUrlStatus"
   | "getControls"
 >;

@@ -24,7 +24,7 @@ from app.observability.metrics import (
 
 def row():
     return SimpleNamespace(
-        long_url="https://example.com/", deleted_at=None, expires_at=None
+        long_url="https://example.com/", deleted_at=None, expires_at=None, archived_at=None
     )
 
 
@@ -175,7 +175,7 @@ def test_cross_process_lock_wait_rechecks_cache(monkeypatch):
         return row()
 
     svc.repo.get_public_by_code.side_effect = load
-    svc.repo.get_public_lifecycle.return_value = (None, None)
+    svc.repo.get_public_lifecycle.return_value = (None, None, None)
     # Calling _load directly models separate process-local single-flight maps.
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(svc._load, Mock(), "same")
@@ -280,7 +280,7 @@ def test_singleflight_timeout_and_exception_cleanup():
 def test_positive_cache_still_checks_deletion_and_database_failure(monkeypatch):
     svc = service.URLService()
     svc.repo.get_public_by_code = Mock(return_value=row())
-    svc.repo.get_public_lifecycle = Mock(return_value=(None, None))
+    svc.repo.get_public_lifecycle = Mock(return_value=(None, None, None))
     monkeypatch.setattr(service, "publish_click_event", Mock())
     assert svc.resolve(Mock(), "abc") == "https://example.com/"
     assert svc.resolve(Mock(), "abc") == "https://example.com/"
@@ -290,7 +290,7 @@ def test_positive_cache_still_checks_deletion_and_database_failure(monkeypatch):
     with pytest.raises(RuntimeError, match="database unavailable"):
         svc.resolve(Mock(), "abc")
     svc.repo.get_public_lifecycle.side_effect = None
-    svc.repo.get_public_lifecycle.return_value = (datetime.now(timezone.utc), None)
+    svc.repo.get_public_lifecycle.return_value = (datetime.now(timezone.utc), None, None)
     assert svc.resolve(Mock(), "abc") is None
 
 

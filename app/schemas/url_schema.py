@@ -3,7 +3,7 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
 RESERVED_CODES = frozenset(
     {
@@ -142,3 +142,56 @@ class URLCreate(BaseModel):
 
 class URLResponse(BaseModel):
     short_code: str
+
+
+def normalize_tag(value: str) -> str:
+    value = value.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", value):
+        raise ValueError(
+            "Tags must be 1–32 lowercase letters, digits, hyphens or underscores"
+        )
+    return value
+
+
+class URLPatch(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    archived: bool = False
+    expires_at: datetime | None = None
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
+            raise ValueError("Title must not contain control characters")
+        value = value.strip()
+        if len(value) > 120:
+            raise ValueError("Title must not exceed 120 characters")
+        return value or None
+
+    @field_validator("tags")
+    @classmethod
+    def valid_tags(cls, values: list[str]) -> list[str]:
+        tags = sorted({normalize_tag(tag) for tag in values})
+        if len(tags) > 10:
+            raise ValueError("At most 10 tags per link")
+        return tags
+
+    @field_validator("expires_at", mode="before")
+    @classmethod
+    def iso_expiry(cls, value):
+        return URLCreate.iso_expiry(value)
+
+    @field_validator("expires_at")
+    @classmethod
+    def future_expiry(cls, value):
+        return URLCreate.future_expiry(value)
+
+    @model_validator(mode="after")
+    def nonempty(self):
+        if not self.model_fields_set:
+            raise ValueError("Send at least one editable field")
+        return self

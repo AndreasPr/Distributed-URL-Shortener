@@ -32,7 +32,7 @@ def test_resolve_returns_cached_value_and_records_click(monkeypatch):
     fake_repo = MagicMock()
     service.repo = fake_repo
     fake_repo.get_public_by_code.return_value = SimpleNamespace(
-        deleted_at=None, expires_at=None, long_url="https://cached.example.com"
+        deleted_at=None, expires_at=None, archived_at=None, long_url="https://cached.example.com"
     )
     publish_mock = MagicMock()
     monkeypatch.setattr(url_service_module, "publish_click_event", publish_mock)
@@ -53,7 +53,7 @@ def test_resolve_caches_database_value_on_miss(monkeypatch):
     service = URLService()
     fake_repo = MagicMock()
     fake_repo.get_public_by_code.return_value = SimpleNamespace(
-        deleted_at=None, expires_at=None, long_url="https://example.com"
+        deleted_at=None, expires_at=None, archived_at=None, long_url="https://example.com"
     )
     service.repo = fake_repo
     publish_mock = MagicMock()
