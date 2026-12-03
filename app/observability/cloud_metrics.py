@@ -16,8 +16,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
 
-# At most 41 route values including "other", five status classes, no method label.
-MAX_ROUTES = 40
+# At most 42 route values including "other", five status classes, no method label.
+MAX_ROUTES = 41
 BOUNDS = (0.025, 0.1, 0.25, 0.5, 2.0)
 # Histogram buckets (+Inf included), sum/count and request counter, plus gauges.
 SERIES_BUDGET = (MAX_ROUTES + 1) * 5 * (len(BOUNDS) + 4) + 32

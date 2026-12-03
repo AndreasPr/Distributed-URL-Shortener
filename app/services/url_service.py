@@ -17,7 +17,6 @@ from app.cache.redis_client import release_lock, set_cache
 from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
 from app.models.identity import DEFAULT_WORKSPACE_ID
-from app.models.url import LinkTag
 from app.observability.metrics import (
     cache_fallback_total,
     cache_lock_wait_total,
@@ -295,14 +294,8 @@ class URLService:
                 else None
             )
         if "tags" in fields:
-            db.query(LinkTag).filter(
-                LinkTag.url_id == row.id, LinkTag.workspace_id == principal.workspace_id
-            ).delete(synchronize_session=False)
-            db.add_all(
-                [
-                    LinkTag(url_id=row.id, workspace_id=principal.workspace_id, tag=tag)
-                    for tag in patch.tags
-                ]
+            self.repo.replace_tags(
+                db, row.id, patch.tags, workspace_id=principal.workspace_id
             )
         if fields - {"archived"}:
             audit(

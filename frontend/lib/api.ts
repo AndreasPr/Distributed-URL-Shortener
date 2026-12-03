@@ -1,3 +1,4 @@
+import type {BulkRow, BulkPreview, RowResult} from "./csv";
 import { linkQuery, type LinkSearch, type LinkPatch } from './link-management';
 import { readiness, unavailableMessage, probeHealth, type Controls } from "./reliability";
 import { DemoAPIClient } from "./demo-api";
@@ -192,6 +193,10 @@ export class APIClient {
         throw new Error("Your session expired. Please sign in again.");
       }
       const body = await response.json().catch(() => null);
+      if (path === '/urls/bulk' || path === '/urls/bulk/validate') {
+        if(response.status===413)throw new Error('Import is too large; reduce the batch.');
+        if(response.status===422||response.status===409)throw new APIError('Import rejected. Check every row with the server again; no links were created.',response.status);
+      }
       if (response.status === 402)
         throw new Error("Your plan limit has been reached.");
       if (response.status === 403)
@@ -226,6 +231,8 @@ export class APIClient {
     }
     return response.status === 204 ? (undefined as T) : response.json();
   }
+  bulkValidate(rows:BulkRow[]):Promise<BulkPreview>{return this.request('/urls/bulk/validate',{method:'POST',body:JSON.stringify({rows})});}
+  bulkCreate(rows:BulkRow[]):Promise<{rows:RowResult[]}>{return this.request('/urls/bulk',{method:'POST',body:JSON.stringify({rows})});}
   shorten(
     longUrl: string,
     customAlias?: string,
@@ -319,6 +326,8 @@ export class APIClient {
 export type URLClient = Pick<
   APIClient,
   | "setApiKey"
+  | "bulkValidate"
+  | "bulkCreate"
   | "shorten"
   | "getAnalytics"
   | "deleteUrl"

@@ -102,3 +102,21 @@ no anonymous per-visitor rate limiting, resource exhaustion from public traffic,
 CAPTCHA farming, and identity buckets distributed across changing proxy peers.
 This does not claim protection against all denial-of-service attacks. Local/kind
 retain default trusted-proxy behavior. [Decision](adr/0044-explicit-peer-ip-mode.md).
+
+## Bulk import and UTM
+
+CSV files remain in browser memory; only bounded JSON rows reach the API. Both bulk
+routes retain write permissions and verified-owner checks. The commit revalidates
+all rows, product/denylist destinations and global aliases; user/workspace locks
+prevent quota bypass across concurrent single and bulk creation. Preview cannot
+reserve capacity. Dedicated rate buckets bound expensive dry runs. A failed batch
+rolls back links, tags, abuse outbox, quota and audit together.
+
+Every CSV export quotes cells and prefixes formula-leading characters. UTF-8 errors,
+binary input, excessive bytes and row counts are rejected rather than truncated.
+Preview renders cells as React text, never HTML. Cells can contain sensitive URLs;
+no cells are included in error responses, telemetry or the aggregate audit event.
+Downloads remain the user's responsibility. UTM is not a security sanitizer: the
+server applies normal public-host rules to the final URL. No pages are fetched.
+Hostnames can still resolve to private addresses in visitors' browsers. A lost
+commit response is ambiguous; the frontend never automatically retries writes.

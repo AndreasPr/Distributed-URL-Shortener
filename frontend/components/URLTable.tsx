@@ -1,4 +1,5 @@
 "use client";
+import { ImportLinksDialog } from './ImportLinksDialog';
 import Link from "next/link";
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -18,6 +19,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dial
 
 type Props = { entries: URLEntry[]; loading?: boolean; error?: string | null; reload: () => void; onTag?: (tag:string) => void; filtered?: boolean; clearFilters?: () => void };
 export default function URLTable({ entries, loading, error, reload, onTag, filtered, clearFilters }: Props) {
+  const importTrigger=useRef<HTMLButtonElement|null>(null);
+  const [importOpen,setImportOpen]=useState(false);
   const demo = useDemoMode();
   const shared = useWorkspaceIdentity();
   const canDelete = demo || (!!shared?.identity && shared.identity.role !== 'viewer');
@@ -42,6 +45,8 @@ export default function URLTable({ entries, loading, error, reload, onTag, filte
     catch { toast.error('Copy unavailable; select the link to copy it manually.'); }
   }
   return <section aria-label="Recent links" className="space-y-4">
+    {canDelete&&<Button ref={importTrigger} className="min-h-11" variant="outline" onClick={()=>setImportOpen(true)}>Import CSV</Button>}
+    {importOpen&&<ImportLinksDialog returnFocus={()=>importTrigger.current?.focus()} onClose={()=>setImportOpen(false)} onCreated={reload}/>}
     <p ref={heading} tabIndex={-1} className="text-sm text-muted-foreground">Showing {entries.length} links</p>
     {loading ? <div role="status" aria-label="Loading links" className="space-y-3"><span className="sr-only">Loading recent URLs...</span>{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>
       : error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" onClick={reload}>Retry</Button></div>

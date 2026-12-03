@@ -62,6 +62,16 @@ class URLRepository:
                 raise AliasTakenError("Alias is already taken")
         raise CodeGenerationExhausted("Short-code allocation attempts exhausted")
 
+    def replace_tags(
+        self, db: Session, url_id: int, tags: list[str], *, workspace_id: str
+    ) -> None:
+        db.query(LinkTag).filter(
+            LinkTag.url_id == url_id, LinkTag.workspace_id == workspace_id
+        ).delete(synchronize_session=False)
+        db.add_all(
+            [LinkTag(url_id=url_id, workspace_id=workspace_id, tag=tag) for tag in tags]
+        )
+
     def get_by_code(self, db: Session, code: str, *, workspace_id: str):
         return (
             db.query(URL)

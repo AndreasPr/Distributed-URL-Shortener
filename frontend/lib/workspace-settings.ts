@@ -13,6 +13,7 @@ export function memberLabel(member: WorkspaceMember): string {
   return member.display_name || member.email || `Member ${member.user_id.slice(0, 8)}`;
 }
 const labels: Record<string, string> = {
+  "link.bulk_created": "Links imported",
   "link.updated": "Link updated", "link.archived": "Link archived", "link.restored": "Link restored",
   "key.created": "API key created", "key.revoked": "API key revoked",
   "link.allowed": "Link allowed", "link.disabled": "Link disabled",
@@ -25,6 +26,7 @@ export function auditPerson(id: string | null, members: WorkspaceMember[]): stri
   return member ? memberLabel(member) : `Unknown or former member${id ? ` (${id.slice(0, 8)})` : ""}`;
 }
 export function auditTarget(action: string, id: string | null, members: WorkspaceMember[]): string {
+  if (action === "link.bulk_created") return id ?? "Links imported";
   if (action.startsWith("key.")) return `API key ${id ?? "unavailable"}`;
   if (action.startsWith("link.")) return `Link ${id ?? "unavailable"}`;
   if (action.startsWith("member.") || action === "user.suspended" || action === "account.deleted") return auditPerson(id, members);

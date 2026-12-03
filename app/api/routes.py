@@ -30,10 +30,17 @@ from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.observability.metrics import record_redirect
 from app.repositories.url_repository import AliasTakenError
-from app.schemas.url_schema import URLCreate, URLPatch, URLResponse, normalize_tag
+from app.schemas.url_schema import (
+    BulkRequest,
+    URLCreate,
+    URLPatch,
+    URLResponse,
+    normalize_tag,
+)
 from app.services.activity_signals import signals
 from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
+from app.services.bulk_links import run_bulk
 from app.services.url_service import LinkExpiredError, URLService
 from app.services.usage import require_usage_admin, usage_snapshot
 
@@ -82,6 +89,24 @@ def create_short_url(
     except AliasTakenError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"short_code": code}
+
+
+@router.post("/urls/bulk/validate", summary="Preview bulk rows without consuming quota")
+def bulk_validate(
+    req: BulkRequest,
+    key: Principal = Depends(require_write),
+    db: Session = Depends(get_db),
+):
+    return run_bulk(db, key, req.rows)
+
+
+@router.post("/urls/bulk", summary="Create all rows in one transaction")
+def bulk_create(
+    req: BulkRequest,
+    key: Principal = Depends(require_write),
+    db: Session = Depends(get_db),
+):
+    return run_bulk(db, key, req.rows, commit=True)
 
 
 @router.get("/analytics/{short_code}")

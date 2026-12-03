@@ -47,6 +47,18 @@ def validate_production_redis_url(value: str) -> None:
 
 
 class Settings:
+    BULK_IMPORT_ENABLED = os.getenv("BULK_IMPORT_ENABLED", "true").lower() == "true"
+    BULK_IMPORT_MAX_ROWS = int(os.getenv("BULK_IMPORT_MAX_ROWS", "100"))
+    BULK_RATE_CAPACITY = int(os.getenv("BULK_RATE_CAPACITY", "3"))
+    BULK_RATE_REFILL = float(os.getenv("BULK_RATE_REFILL", "0.05"))
+    BULK_BODY_BYTES = 512 * 1024
+    if (
+        not 1 <= BULK_IMPORT_MAX_ROWS <= 100
+        or BULK_RATE_CAPACITY < 1
+        or not math.isfinite(BULK_RATE_REFILL)
+        or BULK_RATE_REFILL <= 0
+    ):
+        raise ValueError("Invalid bulk import limits")
     FREE_DAILY_LINKS = int(os.getenv("FREE_DAILY_LINKS", "20"))
     FREE_WORKSPACE_LINKS = int(os.getenv("FREE_WORKSPACE_LINKS", "200"))
     TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
