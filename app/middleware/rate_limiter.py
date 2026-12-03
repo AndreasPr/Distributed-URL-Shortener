@@ -140,8 +140,12 @@ def client_ip(request: Request) -> str:
 
 
 def limit_write(request: Request, identity: str) -> None:
+    bulk = request.scope["route"].path in {"/urls/bulk", "/urls/bulk/validate"}
     limit_principal(
-        request, identity, settings.WRITE_RATE_CAPACITY, settings.WRITE_RATE_REFILL
+        request,
+        identity,
+        settings.BULK_RATE_CAPACITY if bulk else settings.WRITE_RATE_CAPACITY,
+        settings.BULK_RATE_REFILL if bulk else settings.WRITE_RATE_REFILL,
     )
 
 

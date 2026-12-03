@@ -20,6 +20,14 @@ class BodyLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        from app.core.config import settings
+
+        limit = (
+            settings.BULK_BODY_BYTES
+            if scope.get("path", "").rstrip("/")
+            in {"/urls/bulk", "/urls/bulk/validate"}
+            else self.limit
+        )
         # Check actual bytes too: Content-Length is untrusted and can be absent.
         body = bytearray()
         try:
@@ -29,7 +37,7 @@ class BodyLimitMiddleware:
                     if message["type"] == "http.disconnect":
                         return
                     chunk = message.get("body", b"")
-                    if len(body) + len(chunk) > self.limit:
+                    if len(body) + len(chunk) > limit:
                         await JSONResponse(
                             {"detail": "Request body too large"}, status_code=413
                         )(scope, receive, send)
@@ -57,6 +65,19 @@ class BodyLimitMiddleware:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
+        if request.url.path.rstrip("/") in {"/urls/bulk", "/urls/bulk/validate"}:
+            return JSONResponse(
+                {
+                    "detail": {
+                        "code": "invalid_bulk_request",
+                        "message": (
+                            "Use a rows array within the configured limit "
+                            "and no extra fields."
+                        ),
+                    }
+                },
+                status_code=422,
+            )
         # Pydantic's input/ctx can contain credentials and submitted payloads.
         return JSONResponse(
             {

@@ -356,3 +356,13 @@ Destination editing is deferred because safe reclassification requires an abuse
 pipeline revision contract. Bulk/CSV/UTM/password remain out of scope.
 See [verification](design-link-management-verification.md) and
 [ADR 0057](adr/0057-link-management.md). Do not claim the full UI is verified yet.
+
+## Step 15.13c: UTM and CSV import
+
+Implemented creation-only UTM helper and browser UTF-8 CSV import with preview,
+server validation, quota-aware confirmation and an atomic backend transaction.
+The demo supports tab-memory import. No plans, password links, destination edits
+or webhooks are added. See [verification](design-bulk-import-verification.md) and
+[ADR 0058](adr/0058-bulk-link-creation.md). The historical 15.13b NOT RUN note above
+is superseded by its appended verification and this step's baseline: 134 browser
+tests passed, one opt-in system-error test skipped. Next advisory remains unresolved.

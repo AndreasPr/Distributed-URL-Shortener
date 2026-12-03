@@ -228,3 +228,34 @@ field is added; expiry is not a claim about abuse/review status.
   archived rows still count toward workspace capacity.
 - Audit action names: link.updated, link.archived, link.restored; target is the code,
   details are empty (no title/destination).
+
+## Step 15.13c: UTM and bulk creation
+
+UTM is browser-only; POST /shorten is unchanged. New authenticated write routes:
+
+- `POST /urls/bulk/validate`: `{rows:[{long_url,alias?,title?,tags?,expires_at?}]}`.
+  Returns 200 `{max_rows,remaining_daily,remaining_workspace,rows}`. Each result
+  contains `row` (1-based submitted-array ordinal), `status` valid/invalid and,
+  for an invalid row, `error:{code,message}`. It writes no import data, consumes
+  no quota and holds no creation row locks. Browser maps ordinals to CSV line numbers.
+- `POST /urls/bulk`: same input, revalidated independently. Returns 200
+  `{rows:[{row,status:"created",short_code}]}` after one transaction commits.
+  Invalid rows return 422 `detail:{max_rows,remaining_daily,remaining_workspace,rows}`;
+  an alias race returns 409 with a safe per-row error. No partial success.
+
+Codes: `invalid_url`, `destination_denied`, `alias_reserved`,
+`alias_duplicate_in_batch`, `alias_taken`, `invalid_alias`, `invalid_title`,
+`invalid_tags`, `invalid_expiry`, `invalid_row`. Messages are fixed and never echo
+cells. Structural errors use 422 `invalid_bulk_request`; oversized JSON uses 413.
+Disabled bulk uses 403 `bulk_disabled`; failed transactions use 503 `bulk_failed`.
+Existing 401 authentication, 403 permission/verified-owner, 429 daily allowance
+(with Retry-After), 402 workspace cap, and rate-limit 429 contracts apply.
+Creation disabled uses the existing 503 `link_creation_disabled` response,
+including on validate. READ_ONLY_MODE also retains its existing behavior.
+
+Settings: `BULK_IMPORT_ENABLED=true`, `BULK_IMPORT_MAX_ROWS=100` (1–100),
+`BULK_RATE_CAPACITY=3`, `BULK_RATE_REFILL=0.05`. JSON body limit 512 KiB on these two
+routes only; CSV files 256 KiB. Free defaults remain 20 links/user/UTC day and 200
+non-deleted links/workspace, including archived links. Preview is not a reservation.
+No destination URLs, titles or submitted aliases are returned in errors. Successful
+custom aliases are necessarily returned as their public short_code.

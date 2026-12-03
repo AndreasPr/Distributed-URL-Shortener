@@ -42,6 +42,15 @@ class ReliabilityControls:
             "DELETE",
         }:
             path = scope["path"].rstrip("/")
+            from starlette.routing import Match
+
+            template = None
+            routed_scope = {**scope, "path": path}
+            for route in getattr(scope.get("app"), "routes", []):
+                match, _ = route.matches(routed_scope)
+                if match == Match.FULL:
+                    template = getattr(route, "path", None)
+                    break
             code = None
             if (
                 settings.READ_ONLY_MODE
@@ -49,7 +58,9 @@ class ReliabilityControls:
                 and not re.fullmatch(r"/warnings/[A-Za-z0-9_-]{1,32}/continue", path)
             ):
                 code = "read_only_mode"
-            elif path == "/shorten" and not settings.LINK_CREATION_ENABLED:
+            elif (
+                template in {"/shorten", "/urls/bulk", "/urls/bulk/validate"}
+            ) and not settings.LINK_CREATION_ENABLED:
                 code = "link_creation_disabled"
             if code:
                 await JSONResponse(

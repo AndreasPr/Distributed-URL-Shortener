@@ -72,3 +72,9 @@ results do not establish durable delivery on Render Free.
 | Dependency health and opt-in monitoring / quota issues | PARTIAL | `scripts/hosted_monitor.py`, uptime/quota workflows, `tests/test_free_tier_reliability.py`; provider billing-only limits remain manual; no uptime guarantee. |
 | Encrypted logical backup and disposable PostgreSQL restore | PARTIAL | `scripts/backup.py`, `scripts/backup_restore_drill.sh`, [drill results](backup-restore-verification.md). Local synthetic recovery is distinct from hosted Supabase restoration. |
 | Admission kill switches preserve redirects | PARTIAL | `app/services/reliability.py`, classifier/provider guards and tests; Supabase signup configuration is separately manual. |
+
+## Bulk import and UTM (step 15.13c)
+
+| Claim | Status | Evidence and reproduction | Limits |
+|---|---|---|---|
+| Atomic, quota-aware bulk link creation with browser CSV preview and creation-only UTM | PARTIAL | tests/test_bulk_links.py, tests/integration/test_bulk_links.py, tests/test_trace_privacy.py; make check and make test-integration. frontend/tests/bulk-import.test.cjs and frontend/e2e/bulk-import.spec.ts; make frontend-check and npm run test:e2e. [Verification](design-bulk-import-verification.md), [ADR 0058](adr/0058-bulk-link-creation.md). | Bulk tests pass with fake browser API and disposable PostgreSQL/Redis; no live import claim. Latest full browser gate has an existing analytics resize failure. Next security advisory unresolved despite a successful build retry. Preview can become stale; ambiguous commits are not automatically retried. |

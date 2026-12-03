@@ -195,3 +195,46 @@ class URLPatch(BaseModel):
         if not self.model_fields_set:
             raise ValueError("Send at least one editable field")
         return self
+
+
+class BulkRow(URLCreate):
+    """Shared creation and metadata validators; alias is the CSV/API name."""
+
+    model_config = {"extra": "forbid"}
+    custom_alias: str | None = Field(
+        default=None,
+        alias="alias",
+        min_length=3,
+        max_length=32,
+        pattern=r"^[A-Za-z0-9_-]+$",
+    )
+    title: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, value):
+        return URLPatch.valid_title(value)
+
+    @field_validator("tags")
+    @classmethod
+    def valid_tags(cls, value):
+        return URLPatch.valid_tags(value)
+
+
+class BulkRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    # Raw rows let the service collect safe errors for every row, never Pydantic inputs.
+    rows: list[dict[str, object]]
+
+    @field_validator("rows", mode="before")
+    @classmethod
+    def bounded_rows(cls, value):
+        from app.core.config import settings
+
+        if (
+            not isinstance(value, list)
+            or not 1 <= len(value) <= settings.BULK_IMPORT_MAX_ROWS
+        ):
+            raise ValueError("Invalid bulk row count")
+        return value

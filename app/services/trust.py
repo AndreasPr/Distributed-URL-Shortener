@@ -49,7 +49,7 @@ def audit(
     )
 
 
-def creation_user(db: Session, principal: Principal) -> User:
+def creation_user(db: Session, principal: Principal, *, lock: bool = True) -> User:
     owner = principal.user_id
     if principal.api_key_id is not None:
         key = db.scalar(
@@ -59,16 +59,12 @@ def creation_user(db: Session, principal: Principal) -> User:
             )
         )
         owner = key.created_by_user_id if key else None
-    user = (
-        db.scalar(
-            select(User)
-            .where(User.id == owner)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        if owner
-        else None
+    statement = (
+        select(User).where(User.id == owner).execution_options(populate_existing=True)
     )
+    if lock:
+        statement = statement.with_for_update()
+    user = db.scalar(statement) if owner else None
     if user is None or user.suspended_at or user.deleted_at:
         raise HTTPException(
             403,
@@ -89,6 +85,12 @@ def creation_user(db: Session, principal: Principal) -> User:
 
 
 def consume_creation(db: Session, user: User, workspace_id: str) -> None:
+    consume_creations(db, user, workspace_id, 1)
+
+
+def consume_creations(db: Session, user: User, workspace_id: str, count: int) -> None:
+    if count < 1:
+        raise ValueError("Creation count must be positive")
     # Caller holds user row lock, then workspace lock. Count and INSERT commit together.
     workspace = db.scalar(
         select(Workspace).where(Workspace.id == workspace_id).with_for_update()
@@ -101,7 +103,7 @@ def consume_creation(db: Session, user: User, workspace_id: str) -> None:
     plan = plans().get(workspace.plan, plans()["free"])
     today = utcnow().date()
     usage = db.get(DailyCreation, (user.id, today))
-    if usage and usage.count >= plan.daily:
+    if (usage.count if usage else 0) + count > plan.daily:
         raise HTTPException(
             429,
             detail={
@@ -134,7 +136,7 @@ def consume_creation(db: Session, user: User, workspace_id: str) -> None:
         )
         or 0
     )
-    if total >= plan.total:
+    if total + count > plan.total:
         raise HTTPException(
             402,
             detail={
@@ -144,9 +146,9 @@ def consume_creation(db: Session, user: User, workspace_id: str) -> None:
             },
         )
     if usage is None:
-        db.add(DailyCreation(user_id=user.id, day=today, count=1))
+        db.add(DailyCreation(user_id=user.id, day=today, count=count))
     else:
-        usage.count += 1
+        usage.count += count
 
 
 def destination_denied(db: Session, url: str) -> bool:

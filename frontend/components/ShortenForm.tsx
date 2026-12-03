@@ -1,5 +1,7 @@
 "use client"
 
+import { buildUTM, type UTMValues } from '../lib/utm'
+import { UTMFields } from './UTMFields'
 import { useDemoMode } from '../lib/auth/demo-route'
 import React, { useState } from 'react'
 import { shortLink } from '../lib/short-link'
@@ -11,8 +13,13 @@ import { Input } from './ui/input'
 export default function ShortenForm() {
   const demo = useDemoMode()
   const shared = useWorkspaceIdentity()
-  const [copied, setCopied] = useState(false)
   const [url, setUrl] = useState('')
+  const [utm,setUtm]=useState<UTMValues>({})
+  const [replace,setReplace]=useState(false)
+  const hasUTM=Object.values(utm).some(Boolean)
+  let preview=url, utmError='', kept:string[]=[]
+  if(hasUTM){try{const result=buildUTM(url,utm,replace);preview=result.url;kept=result.kept}catch(error){utmError=error instanceof Error?error.message:'Invalid UTM values.'}}
+  const [copied, setCopied] = useState(false)
   const [alias, setAlias] = useState('')
   const [expiry, setExpiry] = useState('')
   const [short, setShort] = useState<string | null>(null)
@@ -22,12 +29,13 @@ export default function ShortenForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now())) { setError('Expiry must be in the future.'); return }
+    if(utmError){setError(utmError);return}
     setLoading(true)
     setError(null)
     setShort(null)
     setCopied(false)
     try {
-      const result = await apiClient.shorten(url, alias || undefined, expiry ? new Date(expiry).toISOString() : undefined)
+      const result = await apiClient.shorten(preview, alias || undefined, expiry ? new Date(expiry).toISOString() : undefined)
       setShort(result.short_code)
       window.dispatchEvent(new CustomEvent('onboarding', { detail: 'create' }))
       window.dispatchEvent(new Event('links-changed'))
@@ -67,6 +75,8 @@ export default function ShortenForm() {
         <label htmlFor="expires-at" className="block text-sm font-medium mb-2">Expires at (optional, your local time)</label>
         <Input id="expires-at" type="datetime-local" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
       </div>
+      <UTMFields values={utm} onChange={setUtm} replace={replace} onReplace={setReplace}/>
+      {hasUTM&&<div><label>Final URL preview<Input readOnly value={preview}/></label><p>{preview.length}/2048 characters</p>{kept.length>0&&<p>Keeping existing values: {kept.join(', ')}. Select Replace to change them.</p>}{utmError&&<p role="alert">{utmError}</p>}</div>}
       <div>
         <Button type="submit" disabled={loading}>
           {loading ? 'Shortening…' : 'Shorten'}

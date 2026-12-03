@@ -1,9 +1,28 @@
+import type {BulkRow,BulkPreview,RowResult} from "./csv";
 import { parseTags, normalizeTag, validatePatch, type LinkSearch, type LinkPatch } from './link-management';
 import type { URLClient, URLEntry, FlaggedURL, Analytics, UrlStatus } from './api'
+
+// Local lexical guard only; real imports always use server URLCreate validation.
+function publicHost(host:string):boolean {
+ if(!host||host==='localhost'||host.endsWith('.localhost')||host.endsWith('.local'))return false;
+ if(/^\d+(?:\.\d+){3}$/.test(host)){
+  const [a,b,c]=host.split('.').map(Number);
+  return !(a===0||a===10||a===127||a>=224||(a===100&&b>=64&&b<=127)||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&(b===168||(b===0&&(c===0||c===2))))||(a===198&&(b===18||b===19||(b===51&&c===100)))||(a===203&&b===0&&c===113));
+ }
+ if(host.startsWith('[')){
+  const text=host.slice(1,-1),parts=text.split('::'),left=parts[0]?parts[0].split(':'):[],right=parts[1]?parts[1].split(':'):[];
+  const words=(parts.length===2?[...left,...Array(8-left.length-right.length).fill('0'),...right]:left).map(x=>parseInt(x,16));
+  if(words.length!==8)return false;
+  if(words.slice(0,5).every(x=>x===0)&&words[5]===65535)return publicHost([words[6]>>8,words[6]&255,words[7]>>8,words[7]&255].join('.'));
+  return !((words.slice(0,7).every(x=>x===0)&&words[7]<=1)||(words[0]&0xfe00)===0xfc00||(words[0]&0xffc0)===0xfe80||(words[0]&0xff00)===0xff00||(words[0]===0x2001&&words[1]===0xdb8)||(words[0]===0x100&&words.slice(1,4).every(x=>x===0)));
+ }
+ return host.split('.').every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
 
 // Per-tab module memory only: no storage, network, real keys or real destinations.
 export class DemoAPIClient implements URLClient {
   private deleted = new Map<string, URLEntry>()
+  private daily = {day:new Date().toISOString().slice(0,10),count:0}
   private sequence = 30
   private rows: URLEntry[] = Array.from({ length: 30 }, (_, i) => ({
     short_code: `sample${String(i + 1).padStart(2, '0')}`,
@@ -25,11 +44,47 @@ export class DemoAPIClient implements URLClient {
     if (customAlias && (!/^[A-Za-z0-9_-]{3,32}$/.test(customAlias) || ['api', 'health', 'metrics', 'docs', 'admin'].includes(customAlias.toLowerCase())))
       throw new Error('Alias must be 3–32 letters, digits, hyphens or underscores, and not reserved.')
     if (expiresAt && (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) throw new Error('Expiry must be in the future.')
-    const code = customAlias || `demo${++this.sequence}`
+    const today=new Date().toISOString().slice(0,10);if(this.daily.day!==today)this.daily={day:today,count:0};
+    if(this.daily.count>=20||this.rows.length>=200)throw new Error('Demo creation allowance reached.');
+    let code=customAlias;
+    while(!code){const candidate=`demo${++this.sequence}`;if(!this.rows.some(r=>r.short_code===candidate)&&!this.deleted.has(candidate))code=candidate;}
     if (this.rows.some(row => row.short_code === code)) throw new Error('Alias is already taken in this tab.')
     const row = { title: null, tags: [], archived_at: null, expires_at: expiresAt || null, short_code: code, long_url: url.href, created_at: new Date().toISOString(), click_count: 0 }
     this.rows.unshift(row)
+    this.daily.count++
     return { ...row }
+  }
+  async bulkValidate(rows:BulkRow[]):Promise<BulkPreview> {
+    if(!rows.length||rows.length>100)throw new Error('Use 1–100 rows.');
+    const today=new Date().toISOString().slice(0,10);if(this.daily.day!==today)this.daily={day:today,count:0};
+    const seen=new Set<string>();
+    const results:RowResult[]=rows.map((row,i)=>{
+      let code=Object.keys(row).some(key=>!['long_url','alias','title','tags','expires_at'].includes(key))?'invalid_row':'';
+      try{
+        const url=new URL(row.long_url),host=url.hostname.toLowerCase().replace(/\.$/,'');
+        if(!['http:','https:'].includes(url.protocol)||url.username||url.password||row.long_url.length>2048||/[\x00-\x20\x7f\\]/.test(row.long_url)||!publicHost(host))code='invalid_url';
+      }catch{code='invalid_url';}
+      if(!code&&row.alias){
+        if(['api','health','status','auth','metrics','docs','admin','shorten','urls','analytics','livez','redoc','openapi','me','workspaces','api-keys','warnings','warn','reports','report','abuse','terms','privacy'].includes(row.alias.toLowerCase()))code='alias_reserved';
+        else if(!/^[A-Za-z0-9_-]{3,32}$/.test(row.alias))code='invalid_alias';
+        else if(seen.has(row.alias))code='alias_duplicate_in_batch';
+        else if(this.rows.some(r=>r.short_code===row.alias)||this.deleted.has(row.alias))code='alias_taken';
+        seen.add(row.alias);
+      }
+      for(const [field,value] of Object.entries({title:row.title??null,tags:row.tags??[],expires_at:row.expires_at??null})){if(code)break;try{validatePatch({[field]:value});}catch{code=field==='expires_at'?'invalid_expiry':`invalid_${field}`;}}
+      return code?{row:i+1,status:'invalid',error:{code,message:'Correct this row before importing.'}}:{row:i+1,status:'valid'};
+    });
+    return {max_rows:100,remaining_daily:Math.max(0,20-this.daily.count),remaining_workspace:Math.max(0,200-this.rows.length),rows:results};
+  }
+  async bulkCreate(rows:BulkRow[]):Promise<{rows:RowResult[]}> {
+    const preview=await this.bulkValidate(rows);
+    if(preview.rows.some(r=>r.status!=='valid')||rows.some(r=>r.alias&&(this.rows.some(existing=>existing.short_code===r.alias)||this.deleted.has(r.alias)))||rows.length>Math.min(20-this.daily.count,200-this.rows.length))throw new Error('Batch is invalid or exceeds the remaining allowance.');
+    // No await during the mutation: one atomic tab-memory operation.
+    const reserved=new Set([...this.rows.map(r=>r.short_code),...this.deleted.keys(),...rows.flatMap(r=>r.alias?[r.alias]:[])]);
+    const nextCode=()=>{let code='';do{code=`demo${++this.sequence}`}while(reserved.has(code));reserved.add(code);return code;};
+    const added=rows.map(row=>({short_code:row.alias||nextCode(),long_url:row.long_url,title:row.title?.trim()||null,tags:parseTags(row.tags||[]),expires_at:row.expires_at||null,archived_at:null,created_at:new Date().toISOString(),click_count:0}));
+    this.rows.unshift(...added);this.daily.count+=added.length;
+    return {rows:added.map((row,i)=>({row:i+1,status:'created',short_code:row.short_code}))};
   }
   async listUrls(limit = 20) { return this.searchUrls({limit}); }
   async searchUrls({q='',tag='',status='active',limit=20,offset=0}: LinkSearch = {}) {

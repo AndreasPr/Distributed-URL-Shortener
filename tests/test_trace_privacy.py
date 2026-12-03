@@ -55,8 +55,8 @@ def test_url_spans_only_include_origin(monkeypatch, cached):
 
 def test_auto_instrumented_redis_does_not_export_cached_url(monkeypatch):
     import redis
-
     from opentelemetry.instrumentation.redis import RedisInstrumentor
+
     from app.observability.tracing import _redact_redis_arguments
 
     exporter = InMemorySpanExporter()
@@ -81,8 +81,8 @@ def test_auto_instrumented_redis_does_not_export_cached_url(monkeypatch):
 
 def test_auto_instrumented_http_does_not_export_path_or_query(monkeypatch):
     import requests
-
     from opentelemetry.instrumentation.requests import RequestsInstrumentor
+
     from app.observability.tracing import _redact_http_url
 
     exporter = InMemorySpanExporter()
@@ -111,6 +111,7 @@ def test_auto_instrumented_http_does_not_export_path_or_query(monkeypatch):
 
 def test_privacy_hooks_redact_instrumentation_attributes():
     from requests import Request
+
     from app.observability.tracing import _redact_http_url, _redact_redis_arguments
 
     exporter = InMemorySpanExporter()
@@ -132,5 +133,82 @@ def test_privacy_hooks_redact_instrumentation_attributes():
             "url.scheme": "https",
             "url.host": "example.com",
         }
+    finally:
+        provider.shutdown()
+
+
+@pytest.mark.parametrize("commit", [False, True])
+def test_bulk_does_not_export_cells(db_session, caplog, monkeypatch, commit):
+    from datetime import timedelta
+    from uuid import uuid4
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+    from app.api.auth import get_principal
+    from app.api.principal import Principal
+    from app.api.routes import router
+    from app.db.database import get_db
+    from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
+    from app.models.trust import AuditLog
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services.api_keys import utcnow
+
+    user = User(
+        id=str(uuid4()),
+        email="fixture@example.test",
+        email_verified=True,
+        created_at=utcnow() - timedelta(days=2),
+    )
+    db_session.add(user)
+    db_session.add(
+        WorkspaceMember(
+            user_id=user.id, workspace_id=DEFAULT_WORKSPACE_ID, role="owner"
+        )
+    )
+    db_session.commit()
+    monkeypatch.setattr("app.services.bulk_links.delete_cache", lambda *a: None)
+    provider = TracerProvider()
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    principal = Principal(
+        DEFAULT_WORKSPACE_ID,
+        "owner",
+        frozenset(),
+        "user",
+        user_id=user.id,
+        email_verified=True,
+    )
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_principal] = lambda: principal
+    monkeypatch.setattr("app.api.auth.limit_write", lambda *a: None)
+    FastAPIInstrumentor.instrument_app(app, tracer_provider=provider)
+    try:
+        response = TestClient(app).post(
+            "/urls/bulk" + ("" if commit else "/validate"),
+            json={
+                "rows": [
+                    {
+                        "long_url": "https://example.com/private?token=secret",
+                        "alias": "private-alias",
+                        "title": "private-title",
+                    }
+                ]
+            },
+        )
+        assert response.status_code == 200
+        assert exporter.get_finished_spans()
+        output = (
+            str([dict(s.attributes) for s in exporter.get_finished_spans()])
+            + caplog.text
+        )
+        output += str(
+            [(a.action, a.target, a.details) for a in db_session.query(AuditLog)]
+        )
+        for secret in ["private-alias", "private-title", "token=secret", "/private"]:
+            assert secret not in output
     finally:
         provider.shutdown()
