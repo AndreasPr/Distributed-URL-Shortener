@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.abuse.heuristics import analyze
@@ -23,11 +24,18 @@ from app.models.identity import User
 from app.models.trust import AbuseReport, AuditLog, DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
+from app.schemas.url_schema import PasswordInput
+from app.services import link_passwords as passwords
 from app.services.api_keys import utcnow
 from app.services.data_rights import disable_user_links, export_user
 from app.services.trust import audit, destination_denied
 from app.services.turnstile import verify_captcha
-from app.services.url_service import LinkExpiredError, URLService
+from app.services.url_service import (
+    LinkExpiredError,
+    LinkPasswordRequired,
+    LinkReviewRequired,
+    URLService,
+)
 
 router = APIRouter()
 
@@ -48,8 +56,13 @@ def public_limit(request: Request) -> None:
 
 
 def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
-    row = db.scalar(select(URL).where(URL.short_code == code))
-    if not row or row.deleted_at:
+    row = db.scalar(
+        select(URL)
+        .where(URL.short_code == code)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    if not row or row.deleted_at or row.archived_at or row.password_hash is not None:
         raise HTTPException(404, "Link not found")
     if row.expires_at and row.expires_at <= utcnow():
         raise HTTPException(410, "Link expired")
@@ -77,10 +90,12 @@ def warning(code: str, db: Session = Depends(get_db)):
 
 @router.post("/warnings/{code}/continue")
 def continue_warning(code: str, request: Request, db: Session = Depends(get_db)):
-    public_limit(request)
     warning_row(db, code)
+    public_limit(request)
     try:
         destination = URLService().resolve(db, code, acknowledged=True)
+    except LinkPasswordRequired:
+        raise HTTPException(404, "Link not found") from None
     except LinkBlockedError:
         raise HTTPException(451, "Link blocked") from None
     except LinkExpiredError:
@@ -274,3 +289,85 @@ def export(
         raise HTTPException(403, "Human sign-in required")
     response.headers["Cache-Control"] = "no-store"
     return export_user(db, key.user_id)
+
+
+@router.post("/unlock/{code}")
+def unlock(
+    code: str, payload: PasswordInput, request: Request, db: Session = Depends(get_db)
+):
+    try:
+        result = _unlock(code, payload.password, request, db)
+    except SQLAlchemyError:
+        db.rollback()
+        passwords.unlock_attempts.labels("unavailable").inc()
+        raise passwords.unavailable() from None
+    except HTTPException as exc:
+        outcome = {
+            401: "wrong",
+            404: "missing",
+            410: "expired",
+            451: "blocked",
+            429: "limited",
+        }.get(exc.status_code, "unavailable")
+        passwords.unlock_attempts.labels(outcome).inc()
+        exc.headers = {**(exc.headers or {}), **passwords.HEADERS}
+        raise
+    passwords.unlock_attempts.labels("success").inc()
+    return result
+
+
+def _unlock(code: str, password: str, request: Request, db: Session):
+    # Bound arbitrary lookup/key inputs. No destination or existence in this error.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code):
+        code = ""
+    public_limit(request)
+    row = db.scalar(
+        select(URL)
+        .where(URL.short_code == code)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    encoded = row.password_hash if row is not None else None
+    passwords.attempts.admit(code, encoded)
+    if (
+        row is None
+        or row.deleted_at is not None
+        or row.archived_at is not None
+        or encoded is None
+    ):
+        passwords.verify_password(password, None)
+        passwords.attempts.failed(code, encoded)
+        raise HTTPException(404, "Link not found", headers=passwords.HEADERS)
+    if row.expires_at and row.expires_at <= utcnow():
+        raise passwords.error(410, "expired", "This link has expired.")
+    from app.abuse.persistence import LinkWarningError, enforce
+
+    try:
+        if destination_denied(db, row.long_url):
+            raise LinkBlockedError()
+        enforce(db, code, acknowledged=True)
+    except LinkBlockedError:
+        raise passwords.error(451, "blocked", "This link is blocked.") from None
+    if not passwords.verify_password(password, encoded):
+        delay = passwords.attempts.failed(code, encoded)
+        if delay:
+            raise passwords.error(
+                429, "unlock_limited", "Please wait before trying again.", delay
+            )
+        raise passwords.error(401, "wrong_password", "Incorrect password.")
+    passwords.attempts.clear(code, encoded)
+    try:
+        destination = URLService().resolve(db, code, password_verified=True)
+    except LinkExpiredError:
+        raise passwords.error(410, "expired", "This link has expired.") from None
+    except (LinkReviewRequired, LinkWarningError):
+        raise passwords.error(
+            451, "review_required", "This protected link is held for admin review."
+        ) from None
+    except LinkBlockedError:
+        raise passwords.error(451, "blocked", "This link is blocked.") from None
+    if destination is None:
+        raise HTTPException(404, "Link not found", headers=passwords.HEADERS)
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse({"redirect_url": destination}, headers=passwords.HEADERS)

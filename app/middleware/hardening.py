@@ -65,6 +65,20 @@ class BodyLimitMiddleware:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/unlock/"):
+            return JSONResponse(
+                {
+                    "detail": {
+                        "code": "invalid_password_request",
+                        "message": (
+                            "Provide only a password of 6–128 characters "
+                            "(at most 512 UTF-8 bytes)."
+                        ),
+                    }
+                },
+                status_code=422,
+                headers={"Cache-Control": "no-store"},
+            )
         if request.url.path.rstrip("/") in {"/urls/bulk", "/urls/bulk/validate"}:
             return JSONResponse(
                 {
@@ -77,6 +91,18 @@ def install_error_handlers(app: FastAPI) -> None:
                     }
                 },
                 status_code=422,
+            )
+        if isinstance(exc.body, dict) and "password" in exc.body:
+            # Extra field names can themselves contain the submitted secret.
+            return JSONResponse(
+                {
+                    "detail": {
+                        "code": "invalid_link_request",
+                        "message": "Check link fields and password length.",
+                    }
+                },
+                status_code=422,
+                headers={"Cache-Control": "no-store"},
             )
         # Pydantic's input/ctx can contain credentials and submitted payloads.
         return JSONResponse(

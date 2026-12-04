@@ -120,3 +120,30 @@ Downloads remain the user's responsibility. UTM is not a security sanitizer: the
 server applies normal public-host rules to the final URL. No pages are fetched.
 Hostnames can still resolve to private addresses in visitors' browsers. A lost
 commit response is ambiguous; the frontend never automatically retries writes.
+
+## Password-link boundary (15.13d)
+
+Password protection gates anonymous destination disclosure, not authorized workspace
+readers or recipients who can share the revealed destination. Versioned scrypt with
+random salts and constant-time digest comparison slows offline guessing. A bounded,
+nonqueued KDF semaphore limits memory exhaustion. Public attempts require Redis:
+per-code escalating lockouts, a global verification cap and optional trusted-IP
+bucket. Peer-only hosted mode never treats a shared proxy address as visitor proof.
+Redis loss fails unlock closed; ordinary unprotected redirects retain DB fallback.
+
+Every resolver caller, including single-flight waiters, rechecks lifecycle/protection.
+Warning host/continue endpoints conceal protected destinations. Blocked/expired
+links cannot be unlocked; suspicious protected links require admin allow (451
+review_required). Browser navigation accepts only HTTP(S), without credentials.
+Password values and hashes never enter event payloads, cache entries, audit bodies,
+exported telemetry or public/owner API serializers; 422 responses use safe messages.
+The only hash persistence is the protected database column and its database backups.
+
+Residual risks: deliberate temporary lockout, shared global-cap denial, fixed-minute
+boundary bursts, Redis restart resetting counters, network timing differences, and
+recipients disclosing the destination. Per-process KDF bounds multiply with replicas.
+No cookie or reusable unlock token is issued. Changing/removing a password resets
+its counter generation; unprotected destinations learned earlier cannot be recalled.
+Future preview/AI summary/audio endpoints must not expose protected destinations.
+See [ADR 0059](adr/0059-password-protected-links.md) and
+[verification](design-password-links-verification.md).

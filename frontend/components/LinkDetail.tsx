@@ -39,10 +39,11 @@ export default function LinkDetail({code}: {code: string}) {
     <h1 className="text-3xl font-semibold">Link detail</h1>
     {loading ? <p role="status">Loading link…</p> : missing ? <section><h2 className="text-xl">Link not found</h2><p>This link is unavailable in your workspace.</p></section> : error ? <div role="alert"><p>{error}</p><Button onClick={retry}>Retry</Button></div> : result && <>
       <div className="rounded-xl border bg-card p-4 space-y-3">
-        <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button><QrDialog code={code} />
+        <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button><QrDialog code={code} passwordProtected={result.link.password_protected} />
         {demo && <p>This is not a working redirect link.</p>}
         <h2 className="text-xl break-words">{result.link.title || code}</h2><div className="flex flex-wrap gap-2">{result.link.tags?.map(tag=><Badge key={tag} variant="secondary">{tag}</Badge>)}</div>
         {result.status.status==='archived' && <p>Archived: redirects are paused. This link still counts toward your workspace cap; delete to free capacity.</p>}
+        {result.link.password_protected && <Badge variant="secondary">Password protected</Badge>}
         <p>Status: <Badge variant="secondary">{result.status.status}</Badge></p>
         <p>Expiry: {result.status.expires_at ? formatDate(result.status.expires_at) : 'No expiry'}</p>
         <p>Safety review: {result.status.verdict ?? 'Not available'}</p>

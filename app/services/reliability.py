@@ -56,6 +56,7 @@ class ReliabilityControls:
                 settings.READ_ONLY_MODE
                 and path != "/auth/dev-login"
                 and not re.fullmatch(r"/warnings/[A-Za-z0-9_-]{1,32}/continue", path)
+                and not (scope["method"] == "POST" and template == "/unlock/{code}")
             ):
                 code = "read_only_mode"
             elif (

@@ -36,7 +36,8 @@ export class DemoAPIClient implements URLClient {
   }))
   private reviews = new Map<string, 'allow' | 'block'>()
   setApiKey(_key: string): void { /* Demo never stores credentials. */ }
-  async shorten(longUrl: string, customAlias?: string, expiresAt?: string) {
+  async shorten(longUrl: string, customAlias?: string, expiresAt?: string, password?: string) {
+    if(password !== undefined)throw new Error("Password protection needs a real workspace.")
     let url: URL
     try { url = new URL(longUrl) } catch { throw new Error('Enter a valid HTTP or HTTPS URL.') }
     if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password || longUrl.length > 2048)

@@ -400,7 +400,7 @@ def test_url_list_expiry_is_additive_and_tenant_scoped(client, db_session, tenan
     _, raw, _, _ = tenants
     client.headers["X-API-Key"] = raw
     row = client.get("/urls").json()[0]
-    assert set(row) == {"short_code", "long_url", "created_at", "click_count", "expires_at", "title", "tags", "archived_at"}
+    assert set(row) == {"short_code", "long_url", "created_at", "click_count", "expires_at", "title", "tags", "archived_at", "password_protected"}
     assert row["expires_at"] is None
     ours = db_session.query(URL).filter_by(short_code="ours").one()
     ours.expires_at = datetime(2030, 3, 10, 7)

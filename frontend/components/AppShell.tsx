@@ -52,7 +52,7 @@ const pages = [
   { href: "/health", label: "Health", icon: Activity },
   { href: "/design", label: "Design system", icon: Palette },
 ];
-const isLegacy = (path: string) => ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(path) || path.startsWith('/warn/') || path.startsWith('/report/');
+const isLegacy = (path: string) => ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(path) || path.startsWith('/unlock/') || path.startsWith('/warn/') || path.startsWith('/report/');
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [notFound, setNotFound] = useState(false);
@@ -72,7 +72,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const demo = pathname === '/demo' || pathname.startsWith('/demo/');
-  const publicPage = pathname === '/' || ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(pathname) || pathname.startsWith('/warn/') || pathname.startsWith('/report/');
+  const publicPage = pathname === '/' || ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(pathname) || pathname.startsWith('/unlock/') || pathname.startsWith('/warn/') || pathname.startsWith('/report/');
   const pathFor = (href: string) => demo ? '/demo' + (href === '/' ? '' : href) : href;
   const shared = useWorkspaceIdentity();
   const visiblePages = pages.filter(page => page.href !== '/flagged' || demo || shared?.identity?.platform_admin === true);

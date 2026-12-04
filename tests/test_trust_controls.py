@@ -369,6 +369,9 @@ def test_warning_expiry_and_public_rate_store_failure(
     db_session.commit()
     assert client.get("/warnings/" + code).status_code == 410
     monkeypatch.setattr("app.api.trust.check_bucket", Mock(side_effect=RuntimeError))
+    assert client.post("/warnings/" + code + "/continue").status_code == 410
+    row.expires_at = None
+    db_session.commit()
     assert client.post("/warnings/" + code + "/continue").status_code == 503
 
 

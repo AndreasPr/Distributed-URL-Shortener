@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from opentelemetry.context import Context
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
-from opentelemetry.sdk.metrics.view import View, ExplicitBucketHistogramAggregation
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -228,6 +228,8 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
                             else 1
                         )
         assert series + 32 == cm.SERIES_BUDGET < 2000
+        assert cm.MAX_ROUTES == 42
+        assert cm.SERIES_BUDGET == 1967
         from app.main import app
 
         routes = {getattr(r, "path", "other") for r in app.routes}
@@ -307,6 +309,7 @@ def test_metrics_export_setup_disabled_and_enabled(monkeypatch):
 def test_real_instrumentation_sampling_health_exclusion_and_error_summary(monkeypatch):
     from opentelemetry import trace
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
     from app.observability import tracing
 
     exporter = InMemorySpanExporter()

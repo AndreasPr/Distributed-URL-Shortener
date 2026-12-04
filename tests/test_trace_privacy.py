@@ -22,6 +22,7 @@ def test_url_spans_only_include_origin(monkeypatch, cached):
     monkeypatch.setattr(module, "publish_click_event", Mock())
     service = module.URLService()
     service.repo = Mock()
+    service.repo.get_public_lifecycle.return_value = (None, None, None, False)
     service.repo.create_with_code.return_value = "abc"
     service.repo.get_public_by_code.return_value = SimpleNamespace(
         deleted_at=None, expires_at=None, archived_at=None, long_url=destination
@@ -210,5 +211,69 @@ def test_bulk_does_not_export_cells(db_session, caplog, monkeypatch, commit):
         )
         for secret in ["private-alias", "private-title", "token=secret", "/private"]:
             assert secret not in output
+    finally:
+        provider.shutdown()
+
+
+# Reuse the real route fixture; counters are isolated and no live Redis is used.
+from test_link_passwords import counters as counters
+from test_link_passwords import protected_client as protected_client
+
+
+def test_password_routes_never_export_secret(
+    protected_client, db_session, monkeypatch, caplog
+):
+    from prometheus_client import generate_latest
+    from test_link_passwords import PASSWORD
+
+    from app.models.url import URL
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services import link_passwords as passwords
+
+    client, user, identity, click = protected_client
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    monkeypatch.setattr(module, "tracer", provider.get_tracer("password-test"))
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+    FastAPIInstrumentor.instrument_app(client.app, tracer_provider=provider)
+    try:
+        result = client.post(
+            "/shorten", json={"long_url": "https://example.com/", "password": PASSWORD}
+        )
+        assert result.status_code == 200
+        code = result.json()["short_code"]
+        encoded = db_session.query(URL).filter_by(short_code=code).one().password_hash
+        response = client.post("/unlock/" + code, json={"password": PASSWORD})
+        assert response.status_code == 200
+        spans = exporter.get_finished_spans()
+        assert spans
+        assert any(
+            (span.attributes or {}).get("http.route") == "/unlock/{code}"
+            for span in spans
+        )
+        outputs = (
+            str([(s.name, dict(s.attributes or {}), s.events) for s in spans])
+            + caplog.text
+            + generate_latest().decode()
+            + response.text
+        )
+        for secret in [PASSWORD, encoded]:
+            assert secret not in outputs
+        labels = {
+            sample.labels["result"]
+            for metric in passwords.unlock_attempts.collect()
+            for sample in metric.samples
+        }
+        assert labels <= {
+            "success",
+            "wrong",
+            "missing",
+            "expired",
+            "blocked",
+            "limited",
+            "unavailable",
+        }
     finally:
         provider.shutdown()
