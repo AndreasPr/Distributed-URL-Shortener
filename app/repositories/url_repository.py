@@ -84,13 +84,20 @@ class URLRepository:
     def get_public_lifecycle(self, db: Session, code: str):
         """Read only mutable lifecycle fields, holding the same deletion lock."""
         row = (
-            db.query(URL.deleted_at, URL.expires_at, URL.archived_at)
+            db.query(
+                URL.deleted_at,
+                URL.expires_at,
+                URL.archived_at,
+                URL.password_hash.is_not(None).label("protected"),
+            )
             .filter(URL.short_code == code)
             .with_for_update(read=True)
             .first()
         )
         return (
-            None if row is None else (row.deleted_at, row.expires_at, row.archived_at)
+            None
+            if row is None
+            else (row.deleted_at, row.expires_at, row.archived_at, row.protected)
         )
 
     def get_for_edit(
@@ -229,6 +236,7 @@ class URLRepository:
                 "expires_at": iso(row.expires_at),
                 "click_count": int(count or 0),
                 "title": row.title,
+                "password_protected": row.password_hash is not None,
                 "tags": tags[row.id],
                 "archived_at": iso(row.archived_at),
             }

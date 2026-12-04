@@ -24,7 +24,10 @@ from app.observability.metrics import (
 
 def row():
     return SimpleNamespace(
-        long_url="https://example.com/", deleted_at=None, expires_at=None, archived_at=None
+        long_url="https://example.com/",
+        deleted_at=None,
+        expires_at=None,
+        archived_at=None,
     )
 
 
@@ -138,6 +141,7 @@ def test_many_cold_requests_share_one_database_read(
         return row()
 
     repo = Mock()
+    repo.get_public_lifecycle.return_value = (None, None, None, False)
     repo.get_public_by_code.side_effect = load
     svc = service.URLService()
     svc.repo = repo
@@ -175,7 +179,7 @@ def test_cross_process_lock_wait_rechecks_cache(monkeypatch):
         return row()
 
     svc.repo.get_public_by_code.side_effect = load
-    svc.repo.get_public_lifecycle.return_value = (None, None, None)
+    svc.repo.get_public_lifecycle.return_value = (None, None, None, False)
     # Calling _load directly models separate process-local single-flight maps.
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(svc._load, Mock(), "same")
@@ -248,6 +252,7 @@ def test_redis_down_falls_back_and_counts_metric(isolated_cache, monkeypatch):
     isolated_cache.down = True
     svc = service.URLService()
     svc.repo.get_public_by_code = Mock(return_value=row())
+    svc.repo.get_public_lifecycle = Mock(return_value=(None, None, None, False))
     monkeypatch.setattr(service, "publish_click_event", Mock())
     before = cache_fallback_total._value.get()
     for _ in range(10):
@@ -280,25 +285,31 @@ def test_singleflight_timeout_and_exception_cleanup():
 def test_positive_cache_still_checks_deletion_and_database_failure(monkeypatch):
     svc = service.URLService()
     svc.repo.get_public_by_code = Mock(return_value=row())
-    svc.repo.get_public_lifecycle = Mock(return_value=(None, None, None))
+    svc.repo.get_public_lifecycle = Mock(return_value=(None, None, None, False))
     monkeypatch.setattr(service, "publish_click_event", Mock())
     assert svc.resolve(Mock(), "abc") == "https://example.com/"
     assert svc.resolve(Mock(), "abc") == "https://example.com/"
     assert svc.repo.get_public_by_code.call_count == 1
-    assert svc.repo.get_public_lifecycle.call_count == 1
+    assert svc.repo.get_public_lifecycle.call_count == 3
     svc.repo.get_public_lifecycle.side_effect = RuntimeError("database unavailable")
     with pytest.raises(RuntimeError, match="database unavailable"):
         svc.resolve(Mock(), "abc")
     svc.repo.get_public_lifecycle.side_effect = None
-    svc.repo.get_public_lifecycle.return_value = (datetime.now(timezone.utc), None, None)
+    svc.repo.get_public_lifecycle.return_value = (
+        datetime.now(timezone.utc),
+        None,
+        None,
+    )
     assert svc.resolve(Mock(), "abc") is None
 
 
 @pytest.mark.docker
 def test_postgresql_stampede_executes_one_select(postgres, monkeypatch):
     from pathlib import Path
+
     from sqlalchemy import event
     from sqlalchemy.orm import Session
+
     from alembic import command
     from alembic.config import Config
     from app.repositories.url_repository import URLRepository
@@ -348,7 +359,9 @@ def test_postgresql_stampede_executes_one_select(postgres, monkeypatch):
             assert [future.result(timeout=5) for future in futures] == [
                 "https://example.com/"
             ] * 12
-        assert len(selects) == 1
+        # One destination load; each waiter must independently recheck lifecycle.
+        assert sum("urls.long_url" in sql for sql in selects) == 1
+        assert sum("urls.password_hash IS NOT NULL" in sql for sql in selects) == 12
     finally:
         event.remove(postgres, "before_cursor_execute", track)
 

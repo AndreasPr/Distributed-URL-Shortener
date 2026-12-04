@@ -366,3 +366,14 @@ or webhooks are added. See [verification](design-bulk-import-verification.md) an
 [ADR 0058](adr/0058-bulk-link-creation.md). The historical 15.13b NOT RUN note above
 is superseded by its appended verification and this step's baseline: 134 browser
 tests passed, one opt-in system-error test skipped. Next advisory remains unresolved.
+
+## Step 15.13d — password-protected links (2026-12-03)
+
+Implemented optional real-workspace protection on create/edit, list/detail badges,
+QR password note, and public v2 /unlock/[code]. Demo explicitly says a real workspace
+is needed and sends no unlock requests. No dependency, storage, CSP or plan change.
+Unlike a generic prototype password modal, this flow refuses warning bypasses,
+uses Redis fail-closed attempt controls, and holds suspicious protected links for
+admin review. Preview/AI summaries/audio remain future and must preserve the same
+non-public destination boundary. See [ADR 0059](adr/0059-password-protected-links.md)
+and [verification](design-password-links-verification.md).

@@ -1,6 +1,8 @@
 "use client"
 
 import { buildUTM, type UTMValues } from '../lib/utm'
+import { passwordError } from '../lib/link-password'
+import { PasswordField } from './PasswordField'
 import { UTMFields } from './UTMFields'
 import { useDemoMode } from '../lib/auth/demo-route'
 import React, { useState } from 'react'
@@ -14,6 +16,7 @@ export default function ShortenForm() {
   const demo = useDemoMode()
   const shared = useWorkspaceIdentity()
   const [url, setUrl] = useState('')
+  const [password, setPassword] = useState('')
   const [utm,setUtm]=useState<UTMValues>({})
   const [replace,setReplace]=useState(false)
   const hasUTM=Object.values(utm).some(Boolean)
@@ -29,19 +32,21 @@ export default function ShortenForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now())) { setError('Expiry must be in the future.'); return }
+    if(password && passwordError(password)){setError(passwordError(password));return}
     if(utmError){setError(utmError);return}
     setLoading(true)
     setError(null)
     setShort(null)
     setCopied(false)
     try {
-      const result = await apiClient.shorten(preview, alias || undefined, expiry ? new Date(expiry).toISOString() : undefined)
+      const result = await apiClient.shorten(preview, alias || undefined, expiry ? new Date(expiry).toISOString() : undefined, password || undefined)
       setShort(result.short_code)
       window.dispatchEvent(new CustomEvent('onboarding', { detail: 'create' }))
       window.dispatchEvent(new Event('links-changed'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to shorten URL')
     } finally {
+      setPassword('')
       setLoading(false)
     }
   }
@@ -75,6 +80,7 @@ export default function ShortenForm() {
         <label htmlFor="expires-at" className="block text-sm font-medium mb-2">Expires at (optional, your local time)</label>
         <Input id="expires-at" type="datetime-local" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
       </div>
+      {demo ? <p className="text-sm text-muted-foreground">Password protection needs a real workspace.</p> : <details><summary className="cursor-pointer py-2">Password protect this link</summary><PasswordField value={password} onChange={setPassword} label="Link password (optional)" newPassword/><p className="text-sm">Use 6–128 characters. Anyone with the password can open the link.</p></details>}
       <UTMFields values={utm} onChange={setUtm} replace={replace} onReplace={setReplace}/>
       {hasUTM&&<div><label>Final URL preview<Input readOnly value={preview}/></label><p>{preview.length}/2048 characters</p>{kept.length>0&&<p>Keeping existing values: {kept.join(', ')}. Select Replace to change them.</p>}{utmError&&<p role="alert">{utmError}</p>}</div>}
       <div>

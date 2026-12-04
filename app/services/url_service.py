@@ -44,6 +44,14 @@ def _record_url_origin(span: trace.Span, url: str) -> None:
         span.set_attribute("url.host", host)
 
 
+class LinkPasswordRequired(ValueError):
+    """A destination must not be disclosed before password verification."""
+
+
+class LinkReviewRequired(ValueError):
+    """Protected suspicious links require an explicit admin allow decision."""
+
+
 class LinkExpiredError(ValueError):
     """The destination is no longer available because it expired."""
 
@@ -98,8 +106,15 @@ class URLService:
         *,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         created_by_user_id: str | None = None,
+        password: str | None = None,
     ) -> str:
         """Create a short URL and return the code."""
+        from app.services.link_passwords import hash_password, require_enabled
+
+        encoded = None
+        if password is not None:
+            require_enabled()
+            encoded = hash_password(password)
         with tracer.start_as_current_span("url.shorten") as span:
             _record_url_origin(span, str(long_url))
             long_url_str = str(long_url)
@@ -118,6 +133,22 @@ class URLService:
                     workspace_id=workspace_id,
                     created_by_user_id=created_by_user_id,
                 )
+                if encoded is not None:
+                    from app.services.trust import audit
+
+                    row = self.repo.get_for_edit(db, code, workspace_id=workspace_id)
+                    row.password_hash = encoded
+                    row.password_set_at = datetime.now(timezone.utc).replace(
+                        tzinfo=None
+                    )
+                    audit(
+                        db,
+                        workspace_id,
+                        "link.password_set",
+                        created_by,
+                        code,
+                        created_by_user_id,
+                    )
                 enqueue_created(
                     db,
                     code,
@@ -138,22 +169,45 @@ class URLService:
                 return code
 
     def resolve(
-        self, db: Session, code: str, *, acknowledged: bool = False
+        self,
+        db: Session,
+        code: str,
+        *,
+        acknowledged: bool = False,
+        password_verified: bool = False,
     ) -> str | None:
         """Coalesce overlapping requests without retaining an in-process cache."""
         with tracer.start_as_current_span("url.resolve") as span:
             destination = loads.run(code, lambda: self._load(db, code))
             if destination.long_url is None:
                 return None
-            self._check_expiry(destination.expires_at)
-            from app.abuse.persistence import LinkBlockedError
+            lifecycle = self.repo.get_public_lifecycle(db, code)
+            if (
+                lifecycle is None
+                or lifecycle[0] is not None
+                or lifecycle[2] is not None
+            ):
+                return None
+            self._check_expiry(lifecycle[1])
+            protected = lifecycle[3]
+            from app.abuse.persistence import LinkBlockedError, LinkWarningError
             from app.services.trust import destination_denied
 
             if destination_denied(db, destination.long_url):
                 raise LinkBlockedError("Destination blocked")
-            enforce(db, code, acknowledged=acknowledged)
+            try:
+                enforce(db, code, acknowledged=acknowledged and not protected)
+            except LinkWarningError:
+                if protected:
+                    if not password_verified:
+                        raise LinkPasswordRequired() from None
+                    raise LinkReviewRequired() from None
+                raise
+            if protected and not password_verified:
+                raise LinkPasswordRequired()
+            self._check_expiry(lifecycle[1])
             self._record_click(code)
-            self._check_expiry(destination.expires_at)
+            self._check_expiry(lifecycle[1])
             _record_url_origin(span, destination.long_url)
             return destination.long_url
 
@@ -285,6 +339,31 @@ class URLService:
         if row is None:
             return False
         fields = patch.model_fields_set
+        if "password" in fields:
+            from app.services.link_passwords import (
+                attempts,
+                hash_password,
+                require_enabled,
+            )
+
+            if patch.password is not None:
+                require_enabled()
+            encoded = (
+                hash_password(patch.password) if patch.password is not None else None
+            )
+            attempts.clear(code, row.password_hash)
+            row.password_hash = encoded
+            row.password_set_at = (
+                datetime.now(timezone.utc).replace(tzinfo=None) if encoded else None
+            )
+            audit(
+                db,
+                principal.workspace_id,
+                "link.password_set" if encoded else "link.password_removed",
+                str(principal.id),
+                code,
+                row.created_by_user_id,
+            )
         if "title" in fields:
             row.title = patch.title
         if "expires_at" in fields:
@@ -297,7 +376,7 @@ class URLService:
             self.repo.replace_tags(
                 db, row.id, patch.tags, workspace_id=principal.workspace_id
             )
-        if fields - {"archived"}:
+        if fields - {"archived", "password"}:
             audit(
                 db,
                 principal.workspace_id,

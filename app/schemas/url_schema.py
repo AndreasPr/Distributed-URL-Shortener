@@ -30,11 +30,31 @@ RESERVED_CODES = frozenset(
         "abuse",
         "terms",
         "privacy",
+        "unlock",
     }
 )
 
 
+class PasswordInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    password: str = Field(exclude=True, repr=False)
+
+    @field_validator("password")
+    @classmethod
+    def valid_password(cls, value):
+        from app.services.link_passwords import validate_password
+
+        return validate_password(value)
+
+
 class URLCreate(BaseModel):
+    password: str | None = Field(default=None, exclude=True, repr=False)
+
+    @field_validator("password")
+    @classmethod
+    def valid_password(cls, value):
+        return PasswordInput.valid_password(value) if value is not None else None
+
     long_url: HttpUrl = Field(
         max_length=2048,
         description="Public HTTP(S) URL without credentials; maximum 2048 characters.",
@@ -154,6 +174,13 @@ def normalize_tag(value: str) -> str:
 
 
 class URLPatch(BaseModel):
+    password: str | None = Field(default=None, exclude=True, repr=False)
+
+    @field_validator("password")
+    @classmethod
+    def valid_password(cls, value):
+        return URLCreate.valid_password(value)
+
     model_config = {"extra": "forbid"}
     title: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -199,6 +226,13 @@ class URLPatch(BaseModel):
 
 class BulkRow(URLCreate):
     """Shared creation and metadata validators; alias is the CSV/API name."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_password(cls, value):
+        if isinstance(value, dict) and "password" in value:
+            raise ValueError("Bulk rows do not accept passwords")
+        return value
 
     model_config = {"extra": "forbid"}
     custom_alias: str | None = Field(

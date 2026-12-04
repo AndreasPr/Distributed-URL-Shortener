@@ -259,3 +259,43 @@ routes only; CSV files 256 KiB. Free defaults remain 20 links/user/UTC day and 2
 non-deleted links/workspace, including archived links. Preview is not a reservation.
 No destination URLs, titles or submitted aliases are returned in errors. Successful
 custom aliases are necessarily returned as their public short_code.
+
+## Step 15.13d — optional link passwords
+
+POST /shorten accepts optional `password`; PATCH /urls/{code} accepts a string to
+set/change or null to remove. Existing edit permissions, ownership, tenant 404s,
+creation quotas and kill switches apply. Passwords are 6–128 Unicode characters
+and at most 512 UTF-8 bytes, never trimmed. Every set rehashes with a fresh salt.
+Bulk rows reject password, even null. List/detail add `password_protected: boolean`.
+Neither input password nor hash appears in a response, export or audit record.
+Audit actions are `link.password_set` and `link.password_removed` (actor/code only).
+
+Public POST /unlock/{code}, JSON `{ "password": "<shared-password>" }`, needs no
+API key or account. Success is 200 `{ "redirect_url": "<destination>" }` with
+Cache-Control: no-store; no cookie/token. Exactly one click event is attempted.
+Wrong password: 401 `wrong_password`; malformed payload: 422; missing, deleted,
+archived or unprotected: identical 404; expired: 410; block: 451 `blocked`;
+unreviewed suspicious protected link: **451 `review_required`** until admin allow.
+429 `unlock_limited` supplies Retry-After; Redis failure/KDF saturation/DB outage:
+503 `unlock_unavailable`. No automatic POST retry. A lost success response can
+therefore leave the visitor unsure whether a click was recorded.
+
+GET /{code} prompts protected links with 307 to PUBLIC_WEB_URL/unlock/code and
+no-store, after lifecycle/block checks; prompts record no clicks. Both public
+warning endpoints return missing-link 404 for protected links. The /s proxy passes
+the unlock 307 and Location without following it. QR still encodes only the short URL.
+READ_ONLY_MODE allows public unlock like warning continuation; it does not allow edits.
+
+| Environment setting | Default | Bounds / purpose |
+|---|---|---|
+| PASSWORD_LINKS_ENABLED | true | Single gate for creating/changing protection; does not remove existing protection |
+| PASSWORD_FAILURE_THRESHOLD | 5 | 1–20 failures per escalation |
+| PASSWORD_LOCK_SECONDS | 30 | 1 through maximum delay |
+| PASSWORD_MAX_LOCK_SECONDS | 900 | Initial delay through 900 seconds |
+| PASSWORD_GLOBAL_PER_MINUTE | 60 | 1–600; shared fixed-minute admission cap |
+| PASSWORD_VERIFY_CONCURRENCY | 2 | 1–2 per process; no unbounded KDF queue |
+
+Scrypt parameters are fixed in the versioned hash format. Migration 0011 adds
+nullable password_hash VARCHAR(255) and password_set_at TIMESTAMP; existing links
+stay unprotected. Existing startup/Compose migration commands apply it; no manual
+migration step. Do not downgrade a running password-enabled deployment.

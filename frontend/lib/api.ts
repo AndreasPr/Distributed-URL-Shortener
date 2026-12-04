@@ -18,6 +18,7 @@ export interface ShortenRequest {
   long_url: string;
   custom_alias?: string;
   expires_at?: string;
+  password?: string;
 }
 
 export interface ShortenResponse {
@@ -40,6 +41,10 @@ export interface HealthResponse {
   migrations?: string;
 }
 
+export class UnlockError extends Error {
+  constructor(readonly status: number, readonly code: string, readonly retryAfter: number) { super("Unlock request failed"); }
+}
+
 export class APIError extends Error {
   constructor(message: string, public readonly status: number) { super(message); }
 }
@@ -52,6 +57,7 @@ export interface UrlStatus {
 }
 
 export interface URLEntry {
+  password_protected?: boolean;
   title?: string | null;
   tags?: string[];
   archived_at?: string | null;
@@ -222,7 +228,7 @@ export class APIClient {
           "The service is temporarily unavailable. Please retry.",
         );
       if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 409) throw new APIError("The link changed or conflicts with another request. Refresh and retry.", 409);
-      if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 422) throw new APIError("Check the title, tags and future expiry, then retry.", 422);
+      if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 422) throw new APIError("Check the title, tags, future expiry and password length, then retry.", 422);
       throw new Error(
         typeof body?.detail === "string"
           ? body.detail
@@ -231,12 +237,23 @@ export class APIClient {
     }
     return response.status === 204 ? (undefined as T) : response.json();
   }
+  async unlock(code: string, password: string): Promise<{redirect_url: string}> {
+    const response = await timedFetch(this.baseUrl + '/unlock/' + encodeURIComponent(code), {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password}), credentials: 'omit', cache: 'no-store',
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new UnlockError(response.status, body?.detail?.code, Number(response.headers.get('Retry-After')) || 0);
+    if (typeof body?.redirect_url !== 'string') throw new Error('Invalid unlock response');
+    return {redirect_url: body.redirect_url};
+  }
   bulkValidate(rows:BulkRow[]):Promise<BulkPreview>{return this.request('/urls/bulk/validate',{method:'POST',body:JSON.stringify({rows})});}
   bulkCreate(rows:BulkRow[]):Promise<{rows:RowResult[]}>{return this.request('/urls/bulk',{method:'POST',body:JSON.stringify({rows})});}
   shorten(
     longUrl: string,
     customAlias?: string,
     expiresAt?: string,
+    password?: string,
   ): Promise<ShortenResponse> {
     return this.request("/shorten", {
       method: "POST",
@@ -244,6 +261,7 @@ export class APIClient {
         long_url: longUrl,
         custom_alias: customAlias,
         expires_at: expiresAt,
+        password,
       }),
     });
   }
@@ -270,7 +288,7 @@ export class APIClient {
   getControls(): Promise<Controls> { return this.request("/status", {}, false, true); }
   getUrlStatus(code: string): Promise<UrlStatus> { return this.request(`/urls/${encodeURIComponent(code)}/status`); }
   getUrl(code: string): Promise<URLEntry> { return this.request(`/urls/${encodeURIComponent(code)}`); }
-  updateUrl(code: string, patch: LinkPatch): Promise<URLEntry> { return this.request(`/urls/${encodeURIComponent(code)}`, {method:'PATCH',body:JSON.stringify(patch)}); }
+  updateUrl(code: string, patch: LinkPatch & {password?: string | null}): Promise<URLEntry> { return this.request(`/urls/${encodeURIComponent(code)}`, {method:'PATCH',body:JSON.stringify(patch)}); }
   searchUrls(filters: LinkSearch, signal?: AbortSignal): Promise<URLEntry[]> {
     const query=linkQuery(filters);return this.request(`/urls${query ? '?' + query : ''}`, {signal});
   }

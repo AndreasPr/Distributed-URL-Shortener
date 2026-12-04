@@ -41,7 +41,7 @@ from app.services.activity_signals import signals
 from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
 from app.services.bulk_links import run_bulk
-from app.services.url_service import LinkExpiredError, URLService
+from app.services.url_service import LinkExpiredError, LinkPasswordRequired, URLService
 from app.services.usage import require_usage_admin, usage_snapshot
 
 logger = logging.getLogger(__name__)
@@ -85,6 +85,7 @@ def create_short_url(
             created_by=str(key.id),
             workspace_id=key.workspace_id,
             created_by_user_id=owner.id,
+            **({"password": req.password} if req.password is not None else {}),
         )
     except AliasTakenError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -453,6 +454,11 @@ def activity(
 def redirect(code: str, db: Session = Depends(get_db)):
     try:
         long_url = service.resolve(db, code)
+    except LinkPasswordRequired:
+        return RedirectResponse(
+            url=settings.PUBLIC_WEB_URL + "/unlock/" + code,
+            headers={"Cache-Control": "no-store"},
+        )
     except LinkWarningError:
         return RedirectResponse(url=settings.PUBLIC_WEB_URL + "/warn/" + code)
     except LinkBlockedError as exc:

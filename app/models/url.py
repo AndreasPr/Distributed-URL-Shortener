@@ -20,6 +20,8 @@ class URL(TenantRecord, Base):
     )
 
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    password_set_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)

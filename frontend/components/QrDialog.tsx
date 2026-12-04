@@ -7,14 +7,14 @@ import { designFont } from '../lib/design-font';
 import { useDemoMode } from '../lib/auth/demo-route';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
-export function QrDialog({code}: {code: string}) {
+export function QrDialog({code,passwordProtected=false}: {code: string; passwordProtected?: boolean}) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button variant="outline" className="min-h-11" aria-label={`QR code for ${code}`}>QR</Button></DialogTrigger>
-    {open && <QrContents code={code} />}
+    {open && <QrContents code={code} passwordProtected={passwordProtected} />}
   </Dialog>;
 }
-function QrContents({code}: {code: string}) {
+function QrContents({code,passwordProtected=false}: {code: string; passwordProtected?: boolean}) {
   const demo = useDemoMode(), id = useId();
   const url = demo ? `https://demo.invalid/${encodeURIComponent(code)}` : shortLink(code);
   const [foreground, setForeground] = useState('#000000'), [background, setBackground] = useState('#ffffff');
@@ -42,6 +42,7 @@ function QrContents({code}: {code: string}) {
   return <DialogContent data-design="v2" className={`${designFont.variable} max-h-[90dvh] overflow-y-auto [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11`}>
     <DialogTitle className="pr-10">Short link QR code</DialogTitle>
     <DialogDescription>This static QR opens the short link. A scan counts like any other click; QR scans are not tracked separately.</DialogDescription>
+    {passwordProtected && <p>Scanners will be asked for the link password.</p>}
     {demo && <p className="rounded border p-2 font-medium">Sample QR: this link does not redirect</p>}
     {result.matrix && <svg role="img" aria-label={`QR code for ${url}`} viewBox={`0 0 ${result.matrix.length} ${result.matrix.length}`} className="mx-auto h-44 w-44" shapeRendering="crispEdges">
       <rect width="100%" height="100%" fill={background}/>

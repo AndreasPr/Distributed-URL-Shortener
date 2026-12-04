@@ -47,6 +47,24 @@ def validate_production_redis_url(value: str) -> None:
 
 
 class Settings:
+    PASSWORD_LINKS_ENABLED = (
+        os.getenv("PASSWORD_LINKS_ENABLED", "true").lower() == "true"
+    )
+    try:
+        PASSWORD_FAILURE_THRESHOLD = int(os.getenv("PASSWORD_FAILURE_THRESHOLD", "5"))
+        PASSWORD_LOCK_SECONDS = int(os.getenv("PASSWORD_LOCK_SECONDS", "30"))
+        PASSWORD_MAX_LOCK_SECONDS = int(os.getenv("PASSWORD_MAX_LOCK_SECONDS", "900"))
+        PASSWORD_GLOBAL_PER_MINUTE = int(os.getenv("PASSWORD_GLOBAL_PER_MINUTE", "60"))
+        PASSWORD_VERIFY_CONCURRENCY = int(os.getenv("PASSWORD_VERIFY_CONCURRENCY", "2"))
+        if not (
+            1 <= PASSWORD_FAILURE_THRESHOLD <= 20
+            and 1 <= PASSWORD_LOCK_SECONDS <= PASSWORD_MAX_LOCK_SECONDS <= 900
+            and 1 <= PASSWORD_GLOBAL_PER_MINUTE <= 600
+            and 1 <= PASSWORD_VERIFY_CONCURRENCY <= 2
+        ):
+            raise ValueError
+    except ValueError:
+        raise ValueError("Invalid password-link limits") from None
     BULK_IMPORT_ENABLED = os.getenv("BULK_IMPORT_ENABLED", "true").lower() == "true"
     BULK_IMPORT_MAX_ROWS = int(os.getenv("BULK_IMPORT_MAX_ROWS", "100"))
     BULK_RATE_CAPACITY = int(os.getenv("BULK_RATE_CAPACITY", "3"))
