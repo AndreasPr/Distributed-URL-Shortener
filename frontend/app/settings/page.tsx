@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceUsage } from "../../components/WorkspaceUsage";
 import { SettingsNav } from "../../components/SettingsNav";
 import { designFont } from "../../lib/design-font";
 import { useTheme } from "next-themes";
@@ -29,6 +30,7 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+      <WorkspaceUsage />
     </main>
   );
 }

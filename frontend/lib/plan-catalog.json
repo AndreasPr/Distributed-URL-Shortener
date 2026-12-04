@@ -1,0 +1,75 @@
+{
+  "plans": [
+    {
+      "daily": 20,
+      "total": 200,
+      "members": 5,
+      "api_keys": 5,
+      "bulk_rows": 100,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "id": "free",
+      "status": "active"
+    },
+    {
+      "daily": 20,
+      "total": 200,
+      "members": 5,
+      "api_keys": 5,
+      "bulk_rows": 100,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "id": "pro",
+      "status": "planned"
+    },
+    {
+      "daily": 20,
+      "total": 200,
+      "members": 5,
+      "api_keys": 5,
+      "bulk_rows": 100,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "id": "team",
+      "status": "planned"
+    },
+    {
+      "daily": 20,
+      "total": 200,
+      "members": 5,
+      "api_keys": 5,
+      "bulk_rows": 100,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "id": "developer",
+      "status": "planned"
+    }
+  ],
+  "declared": [
+    {
+      "name": "analytics_retention_days",
+      "enforced": false,
+      "status": "planned"
+    },
+    {
+      "name": "link_in_bio_pages",
+      "enforced": false,
+      "status": "planned"
+    },
+    {
+      "name": "webhooks",
+      "enforced": false,
+      "status": "planned"
+    },
+    {
+      "name": "custom_back_halves",
+      "enforced": false,
+      "status": "planned"
+    },
+    {
+      "name": "mcp",
+      "enforced": false,
+      "status": "planned"
+    }
+  ]
+}

@@ -18,7 +18,7 @@ function clientUnderTest(env = {}, response = null) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const context = {
-    require: (name) => { if(name==='./link-management') return management(); if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
+    require: (name) => { if(name==='./entitlements') return require('./load-entitlements.cjs')(); if(name==='./link-management') return management(); if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
     AbortSignal, exports: {}, process: { env },
     fetch: async (url, options = {}) => {
       requests.push({ url, options })
@@ -142,4 +142,11 @@ for (const [path, method, detail] of [
 for (const status of [409,422]) test(`link edit retains its safe ${status} message`, async () => {
   const {client}=clientUnderTest({}, {ok:false,status,json:async()=>({detail:'private internal detail'})});
   await assert.rejects(client.updateUrl('one',{title:'Changed'}),error=>error.status===status && !error.message.includes('private internal detail'));
+});
+
+for(const [code,limit,status] of [['plan_limit_reached','api_keys',402],['daily_creation_limit',20,429],['workspace_link_limit',200,402]])test(`quota ${code} has a named, safe usage message`,async()=>{
+ const {client}=clientUnderTest({}, {ok:false,status,headers:{get:()=>status===429?'60':null},json:async()=>({detail:{code,limit,message:'untrusted-secret'}})});
+ await assert.rejects(()=>client.shorten('https://example.com'),error=>{
+  assert.match(error.message,/Plan limit reached/);assert.doesNotMatch(error.message,/untrusted-secret/);if(status===429)assert.match(error.message,/60 seconds/);return true;
+ });
 });

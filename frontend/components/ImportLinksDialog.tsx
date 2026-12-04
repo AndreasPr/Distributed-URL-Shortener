@@ -1,4 +1,5 @@
 'use client';
+import {PlanLimitHint} from './PlanLimitHint';
 import {useEffect,useRef,useState} from 'react';
 import {apiClient} from '../lib/api';
 import {parseCSV,writeCSV,csvTemplate,canConfirm,type BulkPreview,type RowResult} from '../lib/csv';
@@ -36,7 +37,7 @@ export function ImportLinksDialog({onClose,onCreated,returnFocus}:{onClose:()=>v
  <Button className="min-h-11" disabled={busy||!!file.errors.length||!!transformError||paused} onClick={()=>void perform(false)}>Check with server</Button>
  {preview&&<><p>Maximum rows: {preview.max_rows}. Remaining today: {preview.remaining_daily}. Workspace spaces: {preview.remaining_workspace}.</p>{!canConfirm(preview,rows.length)&&<p role="alert">Every row must be valid and fit both remaining allowances. Reduce the batch or correct its errors.</p>}<Button className="min-h-11" disabled={busy||paused||!canConfirm(preview,rows.length)||!!transformError} onClick={()=>void perform(true)}>Confirm import</Button></>}
  </>}</>}
- {busy&&<p role="status">{preview?'Creating links…':'Checking rows…'}</p>}{paused&&<p role="status">Changes are temporarily paused. Existing links remain available.</p>}{error&&<p role="alert">{error}</p>}
+ {busy&&<p role="status">{preview?'Creating links…':'Checking rows…'}</p>}{paused&&<p role="status">Changes are temporarily paused. Existing links remain available.</p>}{error&&<div role="alert">{error}<PlanLimitHint message={error}/></div>}
  {results&&<><p role="status">Created {results.length} links{demo?' in this tab only':''}.</p><ul className="break-all">{results.map(row=><li key={row.row}>{demo?`https://demo.invalid/${row.short_code}`:shortLink(row.short_code!)}</li>)}</ul><Button className="min-h-11" onClick={()=>download(writeCSV([['row','status','short_link'],...results.map(row=>[String(row.row),row.status,demo?`https://demo.invalid/${row.short_code}`:shortLink(row.short_code!)])]),'import-results.csv')}>Download results CSV</Button></>}
  <Button className="min-h-11" variant="outline" disabled={busy} onClick={close}>Close import</Button>
  </DialogContent></Dialog>;

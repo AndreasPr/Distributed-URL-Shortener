@@ -16,6 +16,7 @@ from app.models.api_key import APIKey
 from app.models.identity import User, Workspace, WorkspaceInvite, WorkspaceMember
 from app.services.api_keys import utcnow
 from app.services.data_rights import disable_user_links
+from app.services.entitlements import WorkspaceUsage, resolve_plan, workspace_usage
 from app.services.trust import audit
 
 router = APIRouter()
@@ -75,7 +76,8 @@ def serialize_workspace(workspace: Workspace) -> dict:
         "id": workspace.id,
         "name": workspace.name,
         "slug": workspace.slug,
-        "plan": workspace.plan,
+        "plan": resolve_plan(workspace.plan).id,
+        "plan_status": resolve_plan(workspace.plan).status,
         "created_at": workspace.created_at,
     }
 
@@ -199,7 +201,12 @@ def invite(
     principal: Principal = Depends(require_permission("members:manage")),
     db: Session = Depends(get_db),
 ):
-    workspace_for(db, principal, workspace_id, lock=True)
+    workspace = workspace_for(db, principal, workspace_id, lock=True)
+    from app.services.entitlements import enforce_members
+
+    if db.get(WorkspaceInvite, (principal.workspace_id, payload.email)) is not None:
+        raise HTTPException(409, "Invite already pending")
+    enforce_members(db, workspace)
     row = WorkspaceInvite(
         workspace_id=principal.workspace_id,
         email=payload.email,
@@ -384,3 +391,15 @@ def delete_account(
         db.delete(membership)
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/workspaces/{workspace_id}/usage", response_model=WorkspaceUsage)
+def usage(
+    workspace_id: UUID,
+    response: Response,
+    principal: Principal = Depends(require_permission("workspaces:read")),
+    db: Session = Depends(get_db),
+):
+    workspace = workspace_for(db, principal, workspace_id)
+    response.headers["Cache-Control"] = "no-store"
+    return workspace_usage(db, principal, workspace)

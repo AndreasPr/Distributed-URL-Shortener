@@ -228,8 +228,9 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
                             else 1
                         )
         assert series + 32 == cm.SERIES_BUDGET < 2000
-        assert cm.MAX_ROUTES == 42
-        assert cm.SERIES_BUDGET == 1967
+        assert cm.MAX_ROUTES == 43
+        assert cm.BOUNDS == (0.025, 0.1, 0.5, 2.0)
+        assert cm.SERIES_BUDGET == 1792
         from app.main import app
 
         routes = {getattr(r, "path", "other") for r in app.routes}

@@ -1,6 +1,5 @@
 """Database-serialized plan limits and destination policy; no remote page fetches."""
 
-from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlsplit
 
@@ -17,16 +16,11 @@ from app.models.trust import AuditLog, DailyCreation, DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.services.api_keys import utcnow
-
-
-@dataclass(frozen=True)
-class Plan:
-    daily: int
-    total: int
-
-
-def plans() -> dict[str, Plan]:
-    return {"free": Plan(settings.FREE_DAILY_LINKS, settings.FREE_WORKSPACE_LINKS)}
+from app.services.entitlements import (
+    enforce_daily,
+    enforce_workspace_links,
+    resolve_plan,
+)
 
 
 def audit(
@@ -100,34 +94,10 @@ def consume_creations(db: Session, user: User, workspace_id: str, count: int) ->
     membership = db.get(WorkspaceMember, (workspace_id, user.id))
     if membership is None or membership.role == "viewer":
         raise HTTPException(403, "Workspace creation permission required")
-    plan = plans().get(workspace.plan, plans()["free"])
+    plan = resolve_plan(workspace.plan)
     today = utcnow().date()
     usage = db.get(DailyCreation, (user.id, today))
-    if (usage.count if usage else 0) + count > plan.daily:
-        raise HTTPException(
-            429,
-            detail={
-                "code": "daily_creation_limit",
-                "message": "Daily link creation limit reached",
-                "limit": plan.daily,
-            },
-            headers={
-                "Retry-After": str(
-                    int(
-                        (
-                            (
-                                utcnow().replace(
-                                    hour=0, minute=0, second=0, microsecond=0
-                                )
-                                + timedelta(days=1)
-                            )
-                            - utcnow()
-                        ).total_seconds()
-                    )
-                    + 1
-                )
-            },
-        )
+    enforce_daily(plan, usage.count if usage else 0, count, utcnow())
     total = (
         db.scalar(
             select(func.count())
@@ -136,15 +106,7 @@ def consume_creations(db: Session, user: User, workspace_id: str, count: int) ->
         )
         or 0
     )
-    if total + count > plan.total:
-        raise HTTPException(
-            402,
-            detail={
-                "code": "workspace_link_limit",
-                "message": "Workspace link cap reached; remove links to free capacity",
-                "limit": plan.total,
-            },
-        )
+    enforce_workspace_links(plan, total, count)
     if usage is None:
         db.add(DailyCreation(user_id=user.id, day=today, count=count))
     else:

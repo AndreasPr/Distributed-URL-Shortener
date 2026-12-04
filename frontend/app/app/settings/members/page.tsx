@@ -1,4 +1,5 @@
 "use client";
+import {PlanLimitHint} from '../../../../components/PlanLimitHint';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { realClient, type MembersResponse, type WorkspaceMember, type MemberRole } from "../../../../lib/api";
 import { designFont } from "../../../../lib/design-font";
@@ -116,7 +117,7 @@ function Members() {
         <div><Button className="min-h-11" disabled={busy || !validInviteEmail(email)}>Record invitation</Button></div>
       </form>
     </section>}
-    {!action && actionError && <p role="alert">{actionError}</p>}
+    {!action && actionError && <div role="alert">{actionError}<PlanLimitHint message={actionError}/></div>}
     <section className="space-y-3" aria-labelledby="pending-heading"><h2 id="pending-heading" className="text-xl font-semibold">Pending invitations</h2>
       <p>Invitations are recorded, but no email is sent and accepting an invite is not available yet.</p>
       {!loading && !error && (data.pending_invites.length ? <ul className="space-y-3">{data.pending_invites.map(invite => <li key={invite.email} className="rounded-xl border p-4"><p className="break-all">{invite.email}</p><Badge variant="outline">{invite.role}</Badge><p className="mt-2 text-sm">{formatKeyDate(invite.created_at)}</p></li>)}</ul> : <p>No pending invitations.</p>)}
@@ -125,7 +126,7 @@ function Members() {
       <DialogContent data-design="v2" className={`${designFont.variable} [&>button]:min-h-11 [&>button]:min-w-11`} onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : heading.current)?.focus(); }}>
         <DialogTitle className="pr-10">{action?.role === null ? "Remove member?" : "Change member role?"}</DialogTitle>
         <DialogDescription className="break-words">{action && `${memberLabel(action.member)}${action.member.user_id === identity.user_id ? " (this is you)" : ""}: ${action.role === null ? "remove membership and revoke their workspace API keys." : `change role to ${action.role}.`}`}</DialogDescription>
-        {actionError && <p role="alert">{actionError}</p>}
+        {actionError && <div role="alert">{actionError}<PlanLimitHint message={actionError}/></div>}
         <div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => setAction(null)}>Cancel</Button><Button className="min-h-11" disabled={busy} onClick={confirm}>Confirm {action?.role === null ? "removal" : "role change"}</Button></div>
       </DialogContent>
     </Dialog>

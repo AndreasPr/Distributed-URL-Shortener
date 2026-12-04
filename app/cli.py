@@ -81,7 +81,27 @@ def main() -> None:
         key_command.add_argument(
             "--workspace", type=UUID, default=UUID(DEFAULT_WORKSPACE_ID)
         )
+    plan = sub.add_parser(
+        "plan", help="Local platform operator plan assignment (no billing)"
+    )
+    plan.add_argument("action", choices=["set"])
+    plan.add_argument("--workspace", required=True, type=UUID)
+    plan.add_argument("--plan", required=True)
     args = parser.parse_args()
+    if args.command == "plan":
+        from app.services.entitlements import set_workspace_plan
+
+        if SessionLocal is None:
+            parser.error("Database not configured")
+        try:
+            with SessionLocal() as db:
+                set_workspace_plan(db, str(args.workspace), args.plan)
+        except ValueError as exc:
+            parser.error(str(exc))
+        except Exception:
+            parser.error("Plan change failed; check database availability")
+        print(json.dumps({"plan": "free", "changed": True}))
+        return
     if args.command == "purge":
         from app.services.data_rights import purge_due
 

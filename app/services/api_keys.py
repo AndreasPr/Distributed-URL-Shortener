@@ -44,6 +44,11 @@ def create_key(
         raise ValueError("Key name must contain 1–100 characters")
     if not scopes or not set(scopes) <= SCOPES:
         raise ValueError("Choose at least one scope: read, write, admin")
+    workspace = db.scalar(
+        select(Workspace).where(Workspace.id == workspace_id).with_for_update()
+    )
+    if workspace is None:
+        raise ValueError("Workspace not found")
     if created_by_user_id is not None:
         # Same workspace lock as member removal: no key can be minted after removal.
         db.scalar(
@@ -57,6 +62,9 @@ def create_key(
         )
         if member is None or not set(scopes) <= ROLE_SCOPES[member.role]:
             raise KeyScopeError("Key scopes exceed creator membership")
+    from app.services.entitlements import enforce_api_keys
+
+    enforce_api_keys(db, workspace)
     raw = secrets.token_urlsafe(32)
     key = APIKey(
         name=name.strip(),

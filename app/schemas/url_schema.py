@@ -264,11 +264,9 @@ class BulkRequest(BaseModel):
     @field_validator("rows", mode="before")
     @classmethod
     def bounded_rows(cls, value):
-        from app.core.config import settings
+        from app.services.entitlements import enforce_bulk_rows
 
-        if (
-            not isinstance(value, list)
-            or not 1 <= len(value) <= settings.BULK_IMPORT_MAX_ROWS
-        ):
+        if not isinstance(value, list):
             raise ValueError("Invalid bulk row count")
+        enforce_bulk_rows(len(value))
         return value
