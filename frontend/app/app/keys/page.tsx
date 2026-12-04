@@ -1,4 +1,5 @@
 "use client";
+import {PlanLimitHint} from '../../../components/PlanLimitHint';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APIError, realClient, type ProgrammaticKey } from "../../../lib/api";
 import { designFont } from "../../../lib/design-font";
@@ -126,7 +127,7 @@ function WorkspaceKeys() {
           <select id="key-scope" className="w-full rounded border bg-background p-2" aria-describedby="scope-help" value={scope} onChange={event => setScope(event.target.value as keyof typeof scopeDescriptions)}>
             <option value="read">Read</option><option value="write">Read and write</option><option value="admin">Admin</option>
           </select><p id="scope-help">{scopeDescriptions[scope]}</p>
-          {actionError && <p role="alert">{actionError}</p>}
+          {actionError && <div role="alert">{actionError}<PlanLimitHint message={actionError}/></div>}
           <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setCreateOpen(false)}>Cancel</Button><Button disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create key"}</Button></div>
         </form>
       </DialogContent>
@@ -142,7 +143,7 @@ function WorkspaceKeys() {
     <Dialog open={!!selected} onOpenChange={open => {if (!open && !busy) setSelected(null);}}>
       <DialogContent data-design="v2" className={designFont.variable} onCloseAutoFocus={event => {event.preventDefault();(revokeButton.current?.isConnected ? revokeButton.current : heading.current)?.focus();}}>
         <DialogTitle>Revoke API key?</DialogTitle><DialogDescription className="break-words">Revoke {selected?.name}? Scripts using this key will lose access. This cannot be undone.</DialogDescription>
-        {actionError && <p role="alert">{actionError}</p>}
+        {actionError && <div role="alert">{actionError}<PlanLimitHint message={actionError}/></div>}
         <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => setSelected(null)}>Cancel</Button><Button variant="destructive" disabled={busy} onClick={revoke}>{busy ? "Revoking…" : "Confirm revoke"}</Button></div>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import {sampleUsage} from "./entitlements";
 import type {BulkRow,BulkPreview,RowResult} from "./csv";
 import { parseTags, normalizeTag, validatePatch, type LinkSearch, type LinkPatch } from './link-management';
 import type { URLClient, URLEntry, FlaggedURL, Analytics, UrlStatus } from './api'
@@ -23,6 +24,7 @@ function publicHost(host:string):boolean {
 export class DemoAPIClient implements URLClient {
   private deleted = new Map<string, URLEntry>()
   private daily = {day:new Date().toISOString().slice(0,10),count:0}
+  async getWorkspaceUsage() { return sampleUsage(); }
   private sequence = 30
   private rows: URLEntry[] = Array.from({ length: 30 }, (_, i) => ({
     short_code: `sample${String(i + 1).padStart(2, '0')}`,

@@ -1,4 +1,5 @@
 "use client"
+import {PlanLimitHint} from './PlanLimitHint'
 
 import { buildUTM, type UTMValues } from '../lib/utm'
 import { passwordError } from '../lib/link-password'
@@ -91,7 +92,7 @@ export default function ShortenForm() {
 
       {error && (
         <div id="shorten-error" role="alert" className="p-3 bg-muted border border-destructive rounded text-destructive text-sm">
-          {error}
+          {error}<PlanLimitHint message={error} />
         </div>
       )}
 

@@ -37,9 +37,9 @@ def unavailable():
 
 
 def require_enabled() -> None:
-    # Single entitlement extension point; disabling creation never bypasses locks.
-    if not settings.PASSWORD_LINKS_ENABLED:
-        raise error(403, "password_links_disabled", "Password protection is disabled.")
+    from app.services.entitlements import enforce_password_set
+
+    enforce_password_set()
 
 
 def validate_password(value: str) -> str:

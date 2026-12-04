@@ -147,3 +147,16 @@ its counter generation; unprotected destinations learned earlier cannot be recal
 Future preview/AI summary/audio endpoints must not expose protected destinations.
 See [ADR 0059](adr/0059-password-protected-links.md) and
 [verification](design-password-links-verification.md).
+
+## Entitlements (15.13e)
+
+Plan escalation fails to Free for unknown/planned stored values. Only an operator
+CLI can assign the active Free plan; no browser plan-change route or paid plan
+exists. New key/member stock limits serialize count and insertion under the
+workspace lock; invitations reserve member slots. Existing over-cap data remains
+usable. Usage requires the principal's workspace and read permission, returns 404
+for cross-tenant IDs, and exposes no identifiers or destinations. Daily allowances
+follow the human/key owner across workspaces. Public pricing defaults are tested
+against the policy artifact; actual overrides are visible only in authenticated
+usage. Future invite acceptance and new feature writers must reuse these locks and
+policy helpers. A privileged database operator can still bypass application limits.

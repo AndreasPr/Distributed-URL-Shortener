@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, TIMESTAMP, Integer, String, func
+from sqlalchemy import JSON, TIMESTAMP, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.tenant import TenantRecord
@@ -9,6 +9,9 @@ from app.models.url import Base
 
 class APIKey(TenantRecord, Base):
     __tablename__ = "api_keys"
+    __table_args__ = (
+        Index("ix_api_keys_workspace_revoked", "workspace_id", "revoked_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)

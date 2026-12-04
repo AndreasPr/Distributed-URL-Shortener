@@ -7,7 +7,7 @@ const ts = require('typescript');
 const root = process.env.REPOSITORY_ROOT || path.resolve(__dirname, '../..');
 function load(relative) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '..', relative), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const context = { exports: {}, URL };
+  const context = { exports: {}, URL, require: name => { if(name==='../entitlements')return require('./load-entitlements.cjs')();throw new Error(name); } };
   vm.runInNewContext(compiled, context);
   return context.exports;
 }

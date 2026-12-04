@@ -299,3 +299,46 @@ Scrypt parameters are fixed in the versioned hash format. Migration 0011 adds
 nullable password_hash VARCHAR(255) and password_set_at TIMESTAMP; existing links
 stay unprotected. Existing startup/Compose migration commands apply it; no manual
 migration step. Do not downgrade a running password-enabled deployment.
+
+## Step 15.13e — tenant usage and Free entitlements
+
+`GET /workspaces/{workspace_id}/usage` accepts a member/viewer human or read-scoped
+API key in that workspace. A different workspace ID returns 404. Responses are
+`Cache-Control: no-store` and contain `plan: {id,status}`, `meters`, `plans` and
+`declared` (planned unenforced features). Each meter contains `name`, `used`,
+`limit`, `unit`, `period`, `resets_at` (UTC ISO or null) and `enforced`.
+Daily usage is per caller/key creator across all workspaces, not per-workspace;
+ownerless legacy keys have `used: null`. Members include pending invitations;
+workspace links include archived but not deleted links; active keys exclude revoked
+keys. Bulk rows are per-request capacity, shown with used zero. No PII is returned.
+
+Only Free is active. Unknown/planned stored plan IDs enforce Free. Workspace lists
+also return the effective `plan` and `plan_status`. `/admin/usage` remains global,
+platform-admin-only and unchanged. There is no new plan HTTP endpoint.
+
+Local operator command (no key/token argument):
+
+```bash
+.venv/bin/python -m app.cli plan set --workspace <workspace-UUID> --plan free
+```
+
+It rejects planned/unknown plans and audits old/new plan with actor `cli`.
+
+| Limit | Status and `detail.code` | Contract |
+|---|---|---|
+| Members or active keys | 402 `plan_limit_reached` | `detail` has `code`, `limit` (`members`/`api_keys`), `plan: free`, fixed `message` |
+| Daily links | 429 `daily_creation_limit` | Existing body preserved; `Retry-After` until next UTC day |
+| Workspace links | 402 `workspace_link_limit` | Existing body preserved |
+| Bulk disabled | 403 `bulk_disabled` | Existing body preserved |
+| Bulk row count | 422 validation | Existing invalid-row-count contract preserved |
+| Password creation disabled | 403 `password_links_disabled` | Existing body preserved; removal/unlock still work |
+
+`FREE_WORKSPACE_MEMBERS=5` and `FREE_WORKSPACE_API_KEYS=5` are new server-only
+positive-integer settings (1–100000); invalid values fail startup without echoing
+input. Existing FREE_DAILY_LINKS, FREE_WORKSPACE_LINKS, BULK_IMPORT_* and
+PASSWORD_LINKS_ENABLED keep their defaults. No new rate or password-abuse settings.
+Already-over-cap workspaces keep every existing member/key; only additions fail.
+
+Migration 0012 adds two stock-count indexes, applies through existing startup
+migration paths and briefly blocks writes while building. Downgrade drops those
+indexes only. See ADR 0060 and design-entitlements-verification.md.

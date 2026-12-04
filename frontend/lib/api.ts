@@ -1,3 +1,4 @@
+import {planMessage} from "./entitlements";
 import type {BulkRow, BulkPreview, RowResult} from "./csv";
 import { linkQuery, type LinkSearch, type LinkPatch } from './link-management';
 import { readiness, unavailableMessage, probeHealth, type Controls } from "./reliability";
@@ -86,7 +87,15 @@ export interface Identity {
   email_verified: boolean;
   platform_admin: boolean;
 }
+export interface WorkspaceUsage {
+  plan: {id:string;status:'active'|'planned'};
+  meters: {name:string;used:number|null;limit:number;unit:string;period:string;resets_at:string|null;enforced:boolean}[];
+  plans: {id:string;status:'active'|'planned'}[];
+  declared: {name:string;status:'planned';enforced:false}[];
+}
 export interface Workspace {
+  plan?: string;
+  plan_status?: 'active'|'planned';
   id: string;
   name: string;
   slug: string;
@@ -203,6 +212,12 @@ export class APIClient {
         if(response.status===413)throw new Error('Import is too large; reduce the batch.');
         if(response.status===422||response.status===409)throw new APIError('Import rejected. Check every row with the server again; no links were created.',response.status);
       }
+      if (body?.detail?.code === 'daily_creation_limit' || body?.detail?.code === 'workspace_link_limit') {
+        const retry=response.headers.get('Retry-After');
+        throw new APIError(planMessage(body.detail.code==='daily_creation_limit'?'daily_links':'workspace_links')+(retry?` Retry after ${retry} seconds.`:''),response.status);
+      }
+      if (body?.detail?.code === 'plan_limit_reached')
+        throw new APIError(planMessage(body.detail.limit), response.status);
       if (response.status === 402)
         throw new Error("Your plan limit has been reached.");
       if (response.status === 403)
@@ -301,6 +316,9 @@ export class APIClient {
   workspaces(): Promise<Workspace[]> {
     return this.request("/workspaces");
   }
+  getWorkspaceUsage(id: string): Promise<WorkspaceUsage> {
+    return this.request(`/workspaces/${encodeURIComponent(id)}/usage`);
+  }
   members(id: string): Promise<unknown> {
     return this.request(`/workspaces/${encodeURIComponent(id)}/members`);
   }
@@ -358,6 +376,7 @@ export type URLClient = Pick<
   | "searchUrls"
   | "getUrlStatus"
   | "getControls"
+  | "getWorkspaceUsage"
 >;
 export const realClient = new APIClient();
 const demoClient = new DemoAPIClient();

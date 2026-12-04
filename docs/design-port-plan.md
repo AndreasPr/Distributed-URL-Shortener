@@ -377,3 +377,15 @@ uses Redis fail-closed attempt controls, and holds suspicious protected links fo
 admin review. Preview/AI summaries/audio remain future and must preserve the same
 non-public destination boundary. See [ADR 0059](adr/0059-password-protected-links.md)
 and [verification](design-password-links-verification.md).
+
+## Step 15.13e — implemented entitlements and usage
+
+Settings now includes tenant-scoped usage meters; demo Settings uses a labeled
+in-memory sample. The Free public page imports checked policy defaults. Pro, Team
+and Developer remain planned placeholders with disabled billing controls. Member
+and key additions enforce grandfathered stock caps; daily/workspace/bulk/password
+behavior is centralized without changing existing creation errors. There is no
+billing/Stripe or plan HTTP endpoint: active-only assignment is an operator CLI.
+Bio pages, webhooks, retention extensions, expanded aliases and MCP entitlements
+remain explicitly unenforced declarations; existing MCP and abuse/LLM functionality
+are not removed. See ADR 0060.

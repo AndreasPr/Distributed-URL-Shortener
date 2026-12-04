@@ -9,6 +9,7 @@ from app.models.tenant import TenantRecord
 
 class URL(TenantRecord, Base):
     __tablename__ = "urls"
+    __table_args__ = (Index("ix_urls_workspace_deleted", "workspace_id", "deleted_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     short_code: Mapped[str | None] = mapped_column(

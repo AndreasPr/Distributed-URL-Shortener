@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 
 from app.abuse.persistence import enqueue_created
-from app.core.config import settings
 from app.models.identity import Workspace, WorkspaceMember
 from app.models.trust import DailyCreation
 from app.models.url import URL
@@ -15,12 +14,16 @@ from app.observability.metrics import links_created_total
 from app.repositories.url_repository import AliasTakenError, URLRepository
 from app.schemas.url_schema import RESERVED_CODES, BulkRow, URLCreate
 from app.services.api_keys import utcnow
+from app.services.entitlements import (
+    enforce_bulk_enabled,
+    enforce_bulk_rows,
+    resolve_plan,
+)
 from app.services.trust import (
     audit,
     consume_creations,
     creation_user,
     destination_denied,
-    plans,
     probation,
 )
 from app.services.url_service import delete_cache, loads
@@ -54,7 +57,7 @@ def allowance(db, user, workspace_id):
     member = db.get(WorkspaceMember, (workspace_id, user.id))
     if workspace is None or member is None or member.role == "viewer":
         raise HTTPException(403, "Workspace creation permission required")
-    plan = plans().get(workspace.plan, plans()["free"])
+    plan = resolve_plan(workspace.plan)
     usage = db.get(DailyCreation, (user.id, utcnow().date()))
     total = (
         db.scalar(
@@ -65,7 +68,7 @@ def allowance(db, user, workspace_id):
         or 0
     )
     return {
-        "max_rows": settings.BULK_IMPORT_MAX_ROWS,
+        "max_rows": plan.bulk_rows,
         "remaining_daily": max(0, plan.daily - (usage.count if usage else 0)),
         "remaining_workspace": max(0, plan.total - total),
     }
@@ -127,10 +130,8 @@ def validate_rows(db, rows):
 
 
 def run_bulk(db, principal, rows, *, commit=False):
-    if not settings.BULK_IMPORT_ENABLED:
-        raise HTTPException(
-            403, {"code": "bulk_disabled", "message": "Bulk import is disabled."}
-        )
+    enforce_bulk_enabled()
+    enforce_bulk_rows(len(rows))
     user = creation_user(db, principal, lock=commit)
     limits = allowance(db, user, principal.workspace_id)
     results, clean = validate_rows(db, rows)

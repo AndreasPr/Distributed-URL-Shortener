@@ -77,6 +77,16 @@ class Settings:
         or BULK_RATE_REFILL <= 0
     ):
         raise ValueError("Invalid bulk import limits")
+    try:
+        FREE_WORKSPACE_MEMBERS = int(os.getenv("FREE_WORKSPACE_MEMBERS", "5"))
+        FREE_WORKSPACE_API_KEYS = int(os.getenv("FREE_WORKSPACE_API_KEYS", "5"))
+        if (
+            not 1 <= FREE_WORKSPACE_MEMBERS <= 100000
+            or not 1 <= FREE_WORKSPACE_API_KEYS <= 100000
+        ):
+            raise ValueError
+    except ValueError:
+        raise ValueError("Invalid Free workspace limits") from None
     FREE_DAILY_LINKS = int(os.getenv("FREE_DAILY_LINKS", "20"))
     FREE_WORKSPACE_LINKS = int(os.getenv("FREE_WORKSPACE_LINKS", "200"))
     TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
