@@ -1,3 +1,4 @@
+import Flags from "../../app/admin/flags/page";
 import LinkDetail from "../../../components/LinkDetail";
 import Settings from "../../settings/page";
 import Design from "../../design/page";
@@ -23,6 +24,7 @@ export default async function Demo({
   if (path.startsWith("links/") && path.split("/").length === 2) return <LinkDetail code={path.split("/")[1]} />;
   if (path === "dashboard") return <Dashboard />;
   if (path === "analytics") return <Analytics />;
+  if (path === "app/admin/flags") return <Flags />;
   if (path === "flagged") return <Flagged />;
   if (path === "health") return <Health />;
   if (path === "settings") return <Settings />;

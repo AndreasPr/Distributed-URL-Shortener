@@ -277,3 +277,49 @@ def test_password_routes_never_export_secret(
         }
     finally:
         provider.shutdown()
+
+
+def test_flag_routes_never_export_reason_or_actor(db_session, monkeypatch, caplog):
+    from uuid import uuid4
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+    from app.api.routes import router
+    from app.api.auth import get_principal
+    from app.api.principal import Principal
+    from app.db.database import get_db
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services import feature_flags as flags
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    app = FastAPI()
+    app.include_router(router)
+    actor, reason = str(uuid4()), 'Sensitive incident narrative actor@example.test'
+    principal = Principal(DEFAULT_WORKSPACE_ID,'owner',frozenset(),'user',user_id=actor,email_verified=True,platform_admin=True)
+    app.dependency_overrides[get_principal] = lambda: principal
+    app.dependency_overrides[get_db] = lambda: db_session
+    monkeypatch.setattr('app.api.auth.limit_write',lambda *a: None)
+    monkeypatch.setattr(flags,'snapshot',flags.Snapshot(lambda: {}))
+    FastAPIInstrumentor.instrument_app(app,tracer_provider=provider)
+    instrumentor = SQLAlchemyInstrumentor()
+    instrumentor.instrument(engine=db_session.get_bind(),tracer_provider=provider)
+    try:
+        with TestClient(app) as client:
+            assert client.patch('/admin/flags/llm',json={'enabled':False,'reason':reason}).status_code == 200
+            assert client.get('/admin/flags').status_code == 200
+            assert reason not in client.get('/status').text
+        spans = exporter.get_finished_spans()
+        assert any(s.attributes.get('http.route') == '/admin/flags/{name}' for s in spans)
+        assert any(s.attributes.get('http.route') == '/admin/flags' for s in spans)
+        exported = str([(s.attributes,s.events,s.status.description) for s in spans]) + caplog.text
+        assert reason not in exported and actor not in exported and 'actor@example.test' not in exported
+        from prometheus_client import generate_latest
+        metrics = generate_latest().decode()
+        assert reason not in metrics and actor not in metrics
+    finally:
+        FastAPIInstrumentor.uninstrument_app(app)
+        instrumentor.uninstrument()
+        provider.shutdown()

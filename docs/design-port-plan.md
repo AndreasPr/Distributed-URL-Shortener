@@ -389,3 +389,12 @@ billing/Stripe or plan HTTP endpoint: active-only assignment is an operator CLI.
 Bio pages, webhooks, retention extensions, expanded aliases and MCP entitlements
 remain explicitly unenforced declarations; existing MCP and abuse/LLM functionality
 are not removed. See ADR 0060.
+
+### 15.13f — Real runtime restrictions
+
+The AdminFlagsPage prototype idea is now a backend-backed implementation at
+`/app/admin/flags`, with five real gates only, human platform-admin authority,
+environment ceilings, private reasons and events, and per-process cached state.
+There are no Anycast/instant propagation claims, fake strict-scanning controls,
+MCP-disable controls or password-for-every-link setting. Demo is explicitly Sample
+and local component state only. See ADR 0061 and the kill-switch verification.

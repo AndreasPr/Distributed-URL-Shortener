@@ -249,3 +249,34 @@ nightly encrypted session-pooler dump and local recovery. Workflows are opt-in a
 need the default branch. No secret/private identity goes into a public variable.
 The public age recipient is intentionally committed; its private counterpart is
 never requested or uploaded. Provider billing limits still require dashboard review.
+
+## Runtime incident restrictions
+
+Use the verified platform-admin **Feature controls** page at `/app/admin/flags`
+for a short-lived restriction without redeploying. A required reason is private
+audit data: do not enter credentials or personal incident details. The complete
+per-flag kill/recovery procedure is in [the runbook](runbook.md#restrict-a-feature-during-an-incident).
+
+| Control | Runtime action | Render environment alternative |
+|---|---|---|
+| New accounts | Disable signups | SIGNUPS_ENABLED=false |
+| All new links, including bulk validation | Disable link_creation | LINK_CREATION_ENABLED=false |
+| Model calls (heuristics remain) | Disable llm | LLM_ENABLED=false |
+| CSV imports only | Disable bulk_import | BULK_IMPORT_ENABLED=false |
+| Set/change link passwords | Disable password_links_set | PASSWORD_LINKS_ENABLED=false |
+
+If the UI or DB is unreachable, use **Render → service → Environment**, set the
+appropriate ceiling and redeploy. Environment false always wins. Recovery needs
+both DB and environment true. READ_ONLY_MODE remains deployment-only; clear it
+there before changing flags. Runtime flags never block existing login, redirects,
+unlock or warning continuation. Signup gating does not disable Supabase's own
+external registration endpoint.
+
+Optional non-secret server settings: FLAGS_CACHE_TTL_SECONDS=5 (1–60),
+FLAGS_STATEMENT_TIMEOUT_MS=500 (50–2000). API and standalone workers refresh once
+per TTL, returning connections after each attempt. DB failure retains the last
+snapshot; restart without one uses the environment. Replicas may differ up to a
+TTL while healthy, longer during outages. No Redis commands are added. Startup
+migration 0013 is automatic; no manual data migration or new credentials required.
+The newest audit event per flag remains beyond 90 days. Database-owner credentials
+can alter its protections; a future separate-role deployment is still needed.

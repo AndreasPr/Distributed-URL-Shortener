@@ -2,7 +2,18 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, TIMESTAMP, Date, ForeignKey, Integer, String, Uuid, func
+from sqlalchemy import (
+    JSON,
+    TIMESTAMP,
+    Boolean,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -58,3 +69,24 @@ class AuditLog(Base):
 class DeletedIdentity(Base):
     __tablename__ = "deleted_identities"
     subject_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class FeatureFlag(Base):
+    __tablename__ = "feature_flags"
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False))
+
+
+class FeatureFlagEvent(Base):
+    __tablename__ = "feature_flag_events"
+    __table_args__ = (Index("ix_feature_flag_events_flag_id", "flag", "id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    flag: Mapped[str] = mapped_column(String(40), nullable=False)
+    old_value: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    new_value: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    reason: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Deliberately no FK: account erasure cannot mutate the audit history.
+    actor_user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())

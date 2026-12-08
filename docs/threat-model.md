@@ -160,3 +160,26 @@ follow the human/key owner across workspaces. Public pricing defaults are tested
 against the policy artifact; actual overrides are visible only in authenticated
 usage. Future invite acceptance and new feature writers must reuse these locks and
 policy helpers. A privileged database operator can still bypass application limits.
+
+## Runtime restriction controls
+
+A compromised verified platform-admin session can disable the five registered
+features, but cannot enable anything disabled in the environment. Workspace roles
+and API keys cannot change flags. Strict reason-required writes and private audit
+events commit together. Existing users can log in; redirects, unlock and warning
+continuation do not consult runtime creation flags. READ_ONLY_MODE remains an
+environment-only recovery measure with its existing write exemptions.
+
+The API and workers cache state per process. Healthy replicas converge within one
+TTL; an outage retains a potentially stale snapshot. A newly started process with
+no snapshot uses environment values, so operators must set environment ceilings
+for durable incident restrictions. Refresh logs/counters contain no submitted
+reason, actor or email. There are no per-request DB/Redis flag reads.
+
+Audit triggers reject UPDATE/TRUNCATE and deletion within 30 days or of each
+flag's latest event. Cleanup uses the existing 90-day cutoff in bounded batches
+and preserves the latest event indefinitely, including its pseudonymous actor
+UUID (no user foreign key). It does not alter existing account erasure behavior.
+These guards protect against application mistakes, not the shared database owner:
+that credential can alter tables/triggers. Separate owner, web and cleanup roles
+and credentials remain a follow-up; this is not a tamper-proof log.

@@ -175,3 +175,33 @@ inspection may require topic visibility/auto-creation in this local setup.
 
 **Recovery:** The timestamp advances roughly every five seconds and backlog/DLQ
 values are plausible; both this alert and any underlying lag alert clear.
+
+## Restrict a feature during an incident
+
+Sign in as a verified platform admin and open **Feature controls**
+(`/app/admin/flags`). Check the environment ceiling and effective state, select a
+switch, enter a non-sensitive incident reason and confirm. Check the private
+latest events. Healthy processes converge within `FLAGS_CACHE_TTL_SECONDS`
+(default 5s); the browser banner polls status separately (up to 60s).
+
+| Runtime flag | Use | Environment ceiling / recovery |
+|---|---|---|
+| signups | Stop new application accounts; existing login continues | SIGNUPS_ENABLED |
+| link_creation | Stop single create and both bulk routes | LINK_CREATION_ENABLED |
+| llm | Stop model calls; keep heuristic checks | LLM_ENABLED |
+| bulk_import | Stop CSV validation and creation only | BULK_IMPORT_ENABLED |
+| password_links_set | Stop setting/changing passwords; retain removal and unlock | PASSWORD_LINKS_ENABLED |
+
+If the admin UI/DB is unreachable, set the corresponding environment variable to
+`false` in the deployment and redeploy. Never depend solely on cached runtime
+state during a prolonged outage or restart. To recover, re-enable the DB flag and
+its environment ceiling after investigating the cause. A locked switch needs a
+deployment change; the UI cannot override it. For broad write suspension use
+`READ_ONLY_MODE=true` in the deployment; it also blocks flag PATCH while enabled,
+so clear it through the deployment to resume writes. Existing exemptions remain.
+
+Repeated fixed-text refresh warnings (at most once/10 minutes per process) or
+`flag_refresh_failures_total{result="unavailable"}` indicate stale controls.
+Check database reachability and migrations without copying DSNs, reasons or tokens
+into logs. Latest-per-flag events survive the 90-day cleanup; shared owner access
+can alter audit protections, so restrict database credentials operationally.

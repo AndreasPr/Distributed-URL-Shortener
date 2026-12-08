@@ -1,9 +1,10 @@
 'use client';
+import {serviceSnapshot,subscribeService} from '../lib/reliability';
 import { PasswordField } from './PasswordField';
 import { passwordError } from '../lib/link-password';
 import { useDemoMode } from '../lib/auth/demo-route';
 import { useWorkspaceIdentity } from './WorkspaceIdentity';
-import { useId, useState } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { apiClient, type URLEntry } from '../lib/api';
 import { parseTags, validatePatch, type LinkPatch } from '../lib/link-management';
@@ -25,11 +26,14 @@ function EditContents({link,onSaved,close}:{link:URLEntry;onSaved:()=>void;close
  const id=useId(),[title,setTitle]=useState(link.title||''),[tags,setTags]=useState(link.tags||[]),[draft,setDraft]=useState(''),[expiry,setExpiry]=useState(localDate(link.expires_at));
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  const demo=useDemoMode();
+ const controls=useSyncExternalStore(subscribeService,serviceSnapshot,serviceSnapshot).controls;
+ const passwordOff=!demo&&controls?.password_links_enabled===false;
  const [password,setPassword]=useState(''),[action,setAction]=useState<'keep'|'set'|'remove'>('keep'),[confirmed,setConfirmed]=useState(false);
  function addTags(){try{setTags(parseTags([...tags,...parseTags(draft)]));setDraft('');setError('')}catch(e){setError((e as Error).message)}}
  async function save(e:React.FormEvent) {
   e.preventDefault();setError('');
   try {
+   if(action==='set'&&passwordOff)throw new Error("Setting or changing link passwords is temporarily disabled. Removal and unlock still work.");
    const patch:LinkPatch & {password?:string|null}={title,tags:parseTags([...tags,...parseTags(draft)])};
    if(expiry!==localDate(link.expires_at))patch.expires_at=expiry?new Date(expiry).toISOString():null;
    validatePatch(patch);
@@ -41,7 +45,7 @@ function EditContents({link,onSaved,close}:{link:URLEntry;onSaved:()=>void;close
  <form onSubmit={save} className="space-y-4"><label className="block" htmlFor={`${id}-title`}>Title<Input id={`${id}-title`} value={title} maxLength={120} onChange={e=>setTitle(e.target.value)} disabled={busy}/></label>
  <div><label htmlFor={`${id}-tags`}>Tags (up to 10, comma-separated)</label><Input id={`${id}-tags`} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTags()}}}/><Button type="button" className="min-h-11 mt-2" variant="outline" disabled={busy} onClick={addTags}>Add tags</Button><div className="flex flex-wrap gap-2 mt-2">{tags.map(tag=><Button key={tag} type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={`Remove tag ${tag}`} onClick={()=>setTags(tags.filter(t=>t!==tag))}>{tag} ×</Button>)}</div></div>
  <label className="block" htmlFor={`${id}-expiry`}>Expiry (your local time)<Input id={`${id}-expiry`} type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} disabled={busy}/></label><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={()=>setExpiry('')}>Clear expiry</Button>
- {!demo && <fieldset className="space-y-3"><legend>Password protection</legend><p>{link.password_protected?'This link is password protected.':'This link is not password protected.'}</p><label className="block">Password action<select className="block min-h-11 w-full rounded border bg-background" value={action} onChange={e=>{setAction(e.target.value as typeof action);setConfirmed(false);setPassword('')}}><option value="keep">Keep unchanged</option><option value="set">{link.password_protected?'Change password':'Set password'}</option>{link.password_protected&&<option value="remove">Remove password</option>}</select></label>{action==='set'&&<PasswordField value={password} onChange={setPassword} label="New link password" newPassword required/>}{action!=='keep'&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{action==='remove'?'Remove protection: this link will redirect directly again.':'Confirm setting this password. Anyone with it can open the link.'}</label>}</fieldset>}
+ {!demo && <fieldset className="space-y-3"><legend>Password protection</legend>{passwordOff&&<p role="status">Setting or changing link passwords is temporarily disabled. Removal and unlock still work.</p>}<p>{link.password_protected?'This link is password protected.':'This link is not password protected.'}</p><label className="block">Password action<select className="block min-h-11 w-full rounded border bg-background" value={action} onChange={e=>{setAction(e.target.value as typeof action);setConfirmed(false);setPassword('')}}><option value="keep">Keep unchanged</option><option value="set" disabled={passwordOff}>{link.password_protected?'Change password':'Set password'}</option>{link.password_protected&&<option value="remove">Remove password</option>}</select></label>{action==='set'&&<PasswordField value={password} onChange={setPassword} label="New link password" newPassword required/>}{action!=='keep'&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{action==='remove'?'Remove protection: this link will redirect directly again.':'Confirm setting this password. Anyone with it can open the link.'}</label>}</fieldset>}
  {error&&<p role="alert">{error}</p>}<div className="flex gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={close}>Cancel</Button><Button className="min-h-11" disabled={busy}>{busy?'Saving…':'Save changes'}</Button></div></form></DialogContent>;
 }
 export function ArchiveLinkDialog({link,onSaved}:{link:URLEntry;onSaved:()=>void}) {

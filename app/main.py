@@ -21,6 +21,7 @@ from app.observability.logging import configure_logging_with_tracing
 from app.observability.metrics import configure_metrics
 from app.observability.tracing import init_tracing, instrument_app, shutdown_tracing
 from app.services.auth_startup import validate_local_binding
+from app.services.feature_flags import snapshot as flag_snapshot
 from app.services.reliability import ReliabilityControls
 
 # Configure basic logging early so startup logs appear in platform logs
@@ -49,13 +50,17 @@ async def lifespan(app: FastAPI):
     logging.getLogger().info(
         "Startup complete duration_ms=%.1f", (time.monotonic() - started) * 1000
     )
+    flag_snapshot.start()
     try:
         yield
     finally:
-        if supervisor is not None:
-            await asyncio.to_thread(supervisor.close)
-            del app.state.supervisor
-        await _on_shutdown()
+        try:
+            if supervisor is not None:
+                await asyncio.to_thread(supervisor.close)
+                del app.state.supervisor
+        finally:
+            await asyncio.to_thread(flag_snapshot.stop)
+            await _on_shutdown()
 
 
 app = FastAPI(title="URL Shortener", lifespan=lifespan)

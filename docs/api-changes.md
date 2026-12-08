@@ -342,3 +342,29 @@ Already-over-cap workspaces keep every existing member/key; only additions fail.
 Migration 0012 adds two stock-count indexes, applies through existing startup
 migration paths and briefly blocks writes while building. Downgrade drops those
 indexes only. See ADR 0060 and design-entitlements-verification.md.
+
+## Runtime feature controls (15.13f)
+
+`GET /admin/flags` and `PATCH /admin/flags/{name}` require a verified human platform
+admin, not a workspace owner/admin or an API key. GET returns the five registry
+entries, environment ceiling, stored/effective values, last actor UUID/time,
+READ_ONLY_MODE information and latest 20 events. PATCH accepts only
+`{"enabled": false, "reason": "Incident response"}` (strict boolean, nonblank
+1–200 character reason). It returns the same view plus `changed`; no-op writes
+no event. Unknown names are 404, invalid bodies 422, unauthorized authority 403;
+normal authentication/rate-limit failures remain 401/429. Success and dependency
+outage responses are no-store. A database failure returns a generic 503, not SQL
+or submitted text. Event mutation routes do not exist.
+
+`/status` retains its four keys and adds `bulk_import_enabled` and
+`password_links_enabled`. No actor, reason or DB state is public. Signup and link
+creation use their existing 503 codes with Retry-After; bulk disabled changes from
+403 `bulk_disabled` to 503 `bulk_import_disabled`; password setting changes from
+403 to 503 `password_links_disabled`. These intentional contract changes preserve
+message text, password removal, unlock and redirects.
+
+`FLAGS_CACHE_TTL_SECONDS` defaults to 5 (1–60); `FLAGS_STATEMENT_TIMEOUT_MS`
+defaults to 500 (50–2000). Both fail startup validation without echoing bad values.
+Environment AND stored state determines effective values; a missing row enables
+the DB side. Environment-only READ_ONLY_MODE remains the recovery control.
+Migration 0013 runs through the existing automatic Alembic startup paths.

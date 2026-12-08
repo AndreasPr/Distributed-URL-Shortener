@@ -29,6 +29,7 @@ from app.observability.metrics import (
     llm_latency_seconds,
     llm_requests_total,
 )
+from app.services.feature_flags import effective
 
 
 class Provider:
@@ -41,7 +42,7 @@ class Provider:
     def classify_json(
         self, system_prompt: str, user_content: str, schema: type[T]
     ) -> Classification[T]:
-        if not settings.LLM_ENABLED:
+        if not effective("llm"):
             raise NotConfigured("LLM calls are disabled")
         started = time.monotonic()
         acquired = self.limits.slots.acquire(timeout=settings.LLM_TIMEOUT_SECONDS)

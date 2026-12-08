@@ -187,6 +187,8 @@ class AnalyticsWorker:
 
 
 def main() -> None:
+    from app.services.feature_flags import snapshot as flag_snapshot
+
     if SessionLocal is None:
         raise RuntimeError("Database not configured")
     configure_logging_with_tracing("worker")
@@ -195,9 +197,11 @@ def main() -> None:
     worker = AnalyticsWorker(create_event_bus(), SessionLocal())
     signal.signal(signal.SIGTERM, lambda *_: worker.stop.set())
     signal.signal(signal.SIGINT, lambda *_: worker.stop.set())
+    flag_snapshot.start()
     try:
         worker.run()
     finally:
+        flag_snapshot.stop()
         shutdown_tracing()
 
 

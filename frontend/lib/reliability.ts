@@ -4,6 +4,8 @@ export type Controls = {
   link_creation_enabled: boolean;
   llm_enabled: boolean;
   read_only_mode: boolean;
+  bulk_import_enabled?: boolean;
+  password_links_enabled?: boolean;
 };
 export type ServiceState = {
   phase: "idle" | "connecting" | "waking" | "healthy" | "unavailable";
