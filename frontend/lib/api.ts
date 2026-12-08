@@ -1,3 +1,4 @@
+import type { FlagsResponse } from "./flags";
 import {planMessage} from "./entitlements";
 import type {BulkRow, BulkPreview, RowResult} from "./csv";
 import { linkQuery, type LinkSearch, type LinkPatch } from './link-management';
@@ -235,6 +236,8 @@ export class APIClient {
           `Too many requests. ${retry ? `Retry after ${retry}.` : "Please wait and retry."}`,
         );
       }
+      if (response.status === 503 && body?.detail?.code === 'bulk_import_disabled') throw new APIError('Bulk import is temporarily disabled.',503);
+      if (response.status === 503 && body?.detail?.code === 'password_links_disabled') throw new APIError('Setting or changing link passwords is temporarily disabled. Removal and unlock still work.',503);
       if (response.status >= 500 && body?.detail?.code) {
         throw new Error("Changes are temporarily paused. Existing links remain available.");
       }
@@ -316,6 +319,10 @@ export class APIClient {
   workspaces(): Promise<Workspace[]> {
     return this.request("/workspaces");
   }
+  getFlags(): Promise<FlagsResponse> { return this.request("/admin/flags"); }
+  setFlag(name: string, enabled: boolean, reason: string): Promise<FlagsResponse> {
+    return this.request(`/admin/flags/${encodeURIComponent(name)}`, {method:"PATCH", body:JSON.stringify({enabled,reason})});
+  }
   getWorkspaceUsage(id: string): Promise<WorkspaceUsage> {
     return this.request(`/workspaces/${encodeURIComponent(id)}/usage`);
   }
@@ -377,6 +384,8 @@ export type URLClient = Pick<
   | "getUrlStatus"
   | "getControls"
   | "getWorkspaceUsage"
+  | "getFlags"
+  | "setFlag"
 >;
 export const realClient = new APIClient();
 const demoClient = new DemoAPIClient();

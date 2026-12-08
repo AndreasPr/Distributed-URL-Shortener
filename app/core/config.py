@@ -47,6 +47,16 @@ def validate_production_redis_url(value: str) -> None:
 
 
 class Settings:
+    try:
+        FLAGS_CACHE_TTL_SECONDS = int(os.getenv("FLAGS_CACHE_TTL_SECONDS", "5"))
+        FLAGS_STATEMENT_TIMEOUT_MS = int(os.getenv("FLAGS_STATEMENT_TIMEOUT_MS", "500"))
+        if not (
+            1 <= FLAGS_CACHE_TTL_SECONDS <= 60
+            and 50 <= FLAGS_STATEMENT_TIMEOUT_MS <= 2000
+        ):
+            raise ValueError
+    except ValueError:
+        raise ValueError("Invalid feature-flag refresh limits") from None
     PASSWORD_LINKS_ENABLED = (
         os.getenv("PASSWORD_LINKS_ENABLED", "true").lower() == "true"
     )

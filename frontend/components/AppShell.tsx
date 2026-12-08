@@ -47,6 +47,7 @@ const pages = [
   { href: "/dashboard", label: "Links", icon: Link2 },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/flagged", label: "Review queue", icon: ShieldCheck },
+  { href: "/app/admin/flags", label: "Feature controls", icon: ShieldCheck },
   { href: "/app/keys", label: "API keys", icon: KeyRound },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/health", label: "Health", icon: Activity },
@@ -75,7 +76,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const publicPage = pathname === '/' || ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(pathname) || pathname.startsWith('/unlock/') || pathname.startsWith('/warn/') || pathname.startsWith('/report/');
   const pathFor = (href: string) => demo ? '/demo' + (href === '/' ? '' : href) : href;
   const shared = useWorkspaceIdentity();
-  const visiblePages = pages.filter(page => page.href !== '/flagged' || demo || shared?.identity?.platform_admin === true);
+  const visiblePages = pages.filter(page => !['/flagged','/app/admin/flags'].includes(page.href) || demo || shared?.identity?.platform_admin === true);
   const [collapsed, setCollapsed] = useState(false);
   const scope = demo ? {} : { 'data-design': 'v2' };
   const font = demo ? '' : designFont.variable;

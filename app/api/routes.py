@@ -41,6 +41,7 @@ from app.services.activity_signals import signals
 from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
 from app.services.bulk_links import run_bulk
+from app.services.feature_flags import FlagChange, admin_view, set_flag
 from app.services.url_service import LinkExpiredError, LinkPasswordRequired, URLService
 from app.services.usage import require_usage_admin, usage_snapshot
 
@@ -471,3 +472,44 @@ def redirect(code: str, db: Session = Depends(get_db)):
 
     record_redirect()
     return RedirectResponse(url=long_url)
+
+
+@router.get("/admin/flags")
+def get_flags(
+    response: Response,
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return admin_view(db)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            503,
+            "Feature controls unavailable",
+            headers={"Cache-Control": "no-store", "Retry-After": "5"},
+        ) from None
+
+
+@router.patch("/admin/flags/{name}")
+def patch_flag(
+    name: str,
+    change: FlagChange,
+    response: Response,
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        changed = set_flag(db, name, change, str(principal.user_id))
+        return {"changed": changed, **admin_view(db)}
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            503,
+            "Feature controls unavailable",
+            headers={"Cache-Control": "no-store", "Retry-After": "5"},
+        ) from None

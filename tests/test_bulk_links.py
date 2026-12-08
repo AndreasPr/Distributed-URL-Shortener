@@ -195,7 +195,7 @@ def test_aliases_metadata_denied_and_cap(bulk_client, db_session, monkeypatch):
         == 413
     )
     monkeypatch.setattr(settings, "BULK_IMPORT_ENABLED", False)
-    assert client.post("/urls/bulk/validate", json={"rows": rows()}).status_code == 403
+    assert client.post("/urls/bulk/validate", json={"rows": rows()}).status_code == 503
 
 
 @pytest.mark.parametrize("state", ["unverified", "suspended", "deleted", "viewer"])

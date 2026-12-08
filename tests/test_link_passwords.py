@@ -448,7 +448,7 @@ def test_cross_tenant_flag_and_privacy(
         W, "owner", frozenset(), "user", user_id=user.id, email_verified=True
     )
     monkeypatch.setattr(settings, "PASSWORD_LINKS_ENABLED", False)
-    assert client.patch("/urls/" + code, json={"password": PASSWORD}).status_code == 403
+    assert client.patch("/urls/" + code, json={"password": PASSWORD}).status_code == 503
     assert client.patch("/urls/" + code, json={"password": None}).status_code == 200
     for body in [
         {"password": PASSWORD, "extra": PASSWORD},

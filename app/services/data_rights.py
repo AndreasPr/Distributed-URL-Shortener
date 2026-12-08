@@ -3,14 +3,20 @@
 import hashlib
 from datetime import timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.cache.redis_client import invalidate_cache
 from app.models.analytics import Analytics
 from app.models.api_key import APIKey
 from app.models.identity import User, Workspace, WorkspaceInvite, WorkspaceMember
-from app.models.trust import AbuseReport, AuditLog, DailyCreation, DeletedIdentity
+from app.models.trust import (
+    AbuseReport,
+    AuditLog,
+    DailyCreation,
+    DeletedIdentity,
+    FeatureFlagEvent,
+)
 from app.models.url import URL
 from app.models.url_verdict import AbuseOutbox, URLVerdict
 from app.services.api_keys import utcnow
@@ -152,5 +158,18 @@ def purge_due(db: Session) -> int:
     db.execute(
         delete(AuditLog).where(AuditLog.created_at < utcnow() - timedelta(days=90))
     )
+    # Same existing 90-day audit cutoff, above the immutable 30-day DB floor.
+    # A bounded batch excludes every flag's latest event, including old ones.
+    latest = select(func.max(FeatureFlagEvent.id)).group_by(FeatureFlagEvent.flag)
+    eligible = (
+        select(FeatureFlagEvent.id)
+        .where(
+            FeatureFlagEvent.created_at < utcnow() - timedelta(days=90),
+            FeatureFlagEvent.id.not_in(latest),
+        )
+        .order_by(FeatureFlagEvent.id)
+        .limit(100)
+    )
+    db.execute(delete(FeatureFlagEvent).where(FeatureFlagEvent.id.in_(eligible)))
     db.commit()
     return len(users)

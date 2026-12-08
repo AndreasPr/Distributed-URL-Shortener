@@ -1,4 +1,5 @@
 "use client"
+import {serviceSnapshot,subscribeService} from "../lib/reliability"
 import {PlanLimitHint} from './PlanLimitHint'
 
 import { buildUTM, type UTMValues } from '../lib/utm'
@@ -6,7 +7,7 @@ import { passwordError } from '../lib/link-password'
 import { PasswordField } from './PasswordField'
 import { UTMFields } from './UTMFields'
 import { useDemoMode } from '../lib/auth/demo-route'
-import React, { useState } from 'react'
+import React, { useState, useSyncExternalStore } from 'react'
 import { shortLink } from '../lib/short-link'
 import { apiClient } from '../lib/api'
 import { useWorkspaceIdentity } from './WorkspaceIdentity'
@@ -16,6 +17,9 @@ import { Input } from './ui/input'
 export default function ShortenForm() {
   const demo = useDemoMode()
   const shared = useWorkspaceIdentity()
+  const controls=useSyncExternalStore(subscribeService,serviceSnapshot,serviceSnapshot).controls
+  const creationOff=!demo&&(controls?.read_only_mode===true||controls?.link_creation_enabled===false)
+  const passwordOff=!demo&&controls?.password_links_enabled===false
   const [url, setUrl] = useState('')
   const [password, setPassword] = useState('')
   const [utm,setUtm]=useState<UTMValues>({})
@@ -32,6 +36,8 @@ export default function ShortenForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if(creationOff){setError("Changes are temporarily paused. Existing links remain available.");return}
+    if(passwordOff&&password){setError("Setting or changing link passwords is temporarily disabled.");return}
     if (expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now())) { setError('Expiry must be in the future.'); return }
     if(password && passwordError(password)){setError(passwordError(password));return}
     if(utmError){setError(utmError);return}
@@ -81,15 +87,16 @@ export default function ShortenForm() {
         <label htmlFor="expires-at" className="block text-sm font-medium mb-2">Expires at (optional, your local time)</label>
         <Input id="expires-at" type="datetime-local" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
       </div>
-      {demo ? <p className="text-sm text-muted-foreground">Password protection needs a real workspace.</p> : <details><summary className="cursor-pointer py-2">Password protect this link</summary><PasswordField value={password} onChange={setPassword} label="Link password (optional)" newPassword/><p className="text-sm">Use 6–128 characters. Anyone with the password can open the link.</p></details>}
+      {demo ? <p className="text-sm text-muted-foreground">Password protection needs a real workspace.</p> : passwordOff ? <p role="status">Setting or changing link passwords is temporarily disabled. Removal and unlock still work.</p> : <details><summary className="cursor-pointer py-2">Password protect this link</summary><PasswordField value={password} onChange={setPassword} label="Link password (optional)" newPassword/><p className="text-sm">Use 6–128 characters. Anyone with the password can open the link.</p></details>}
       <UTMFields values={utm} onChange={setUtm} replace={replace} onReplace={setReplace}/>
       {hasUTM&&<div><label>Final URL preview<Input readOnly value={preview}/></label><p>{preview.length}/2048 characters</p>{kept.length>0&&<p>Keeping existing values: {kept.join(', ')}. Select Replace to change them.</p>}{utmError&&<p role="alert">{utmError}</p>}</div>}
       <div>
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading||creationOff}>
           {loading ? 'Shortening…' : 'Shorten'}
         </Button>
       </div>
 
+      {creationOff&&<p role="status">Changes are temporarily paused. Existing links remain available.</p>}
       {error && (
         <div id="shorten-error" role="alert" className="p-3 bg-muted border border-destructive rounded text-destructive text-sm">
           {error}<PlanLimitHint message={error} />

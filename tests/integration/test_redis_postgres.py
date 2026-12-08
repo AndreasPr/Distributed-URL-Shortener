@@ -43,9 +43,11 @@ def test_migrations_empty_postgres_matches_models(pg_engine):
         )
         assert compare_metadata(context, Base.metadata) == []
         assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
+            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
         )
         assert set(Base.metadata.tables) == {
+            "feature_flags",
+            "feature_flag_events",
             "link_tags",
             "urls",
             "analytics",

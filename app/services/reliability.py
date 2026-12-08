@@ -7,15 +7,18 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.config import settings
+from app.services.feature_flags import effective
 
 
 def public_controls() -> dict[str, bool]:
     return {
-        "signups_enabled": settings.SIGNUPS_ENABLED and not settings.READ_ONLY_MODE,
-        "link_creation_enabled": settings.LINK_CREATION_ENABLED
+        "signups_enabled": effective("signups") and not settings.READ_ONLY_MODE,
+        "link_creation_enabled": effective("link_creation")
         and not settings.READ_ONLY_MODE,
-        "llm_enabled": settings.LLM_ENABLED,
+        "llm_enabled": effective("llm"),
         "read_only_mode": settings.READ_ONLY_MODE,
+        "bulk_import_enabled": effective("bulk_import"),
+        "password_links_enabled": effective("password_links_set"),
     }
 
 
@@ -27,6 +30,7 @@ def require_signup_enabled() -> None:
                 "code": "signups_disabled",
                 "message": "New accounts are temporarily disabled.",
             },
+            headers={"Retry-After": "300"},
         )
 
 
@@ -61,7 +65,7 @@ class ReliabilityControls:
                 code = "read_only_mode"
             elif (
                 template in {"/shorten", "/urls/bulk", "/urls/bulk/validate"}
-            ) and not settings.LINK_CREATION_ENABLED:
+            ) and not effective("link_creation"):
                 code = "link_creation_disabled"
             if code:
                 await JSONResponse(

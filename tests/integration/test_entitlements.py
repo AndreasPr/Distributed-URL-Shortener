@@ -46,7 +46,7 @@ def test_indexes_upgrade_downgrade_and_explain(pg_engine):
             command.upgrade(cfg, "head")
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0012"
+                == "0013"
             )
             plans = []
             for table, flag, name in [

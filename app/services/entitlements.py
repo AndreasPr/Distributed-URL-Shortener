@@ -15,6 +15,7 @@ from app.models.api_key import APIKey
 from app.models.identity import Workspace, WorkspaceInvite, WorkspaceMember
 from app.models.trust import AuditLog, DailyCreation
 from app.models.url import URL
+from app.services.feature_flags import effective
 
 
 @dataclass(frozen=True)
@@ -37,8 +38,8 @@ def plans() -> dict[str, Plan]:
         settings.FREE_WORKSPACE_MEMBERS,
         settings.FREE_WORKSPACE_API_KEYS,
         settings.BULK_IMPORT_MAX_ROWS,
-        settings.BULK_IMPORT_ENABLED,
-        settings.PASSWORD_LINKS_ENABLED,
+        effective("bulk_import"),
+        effective("password_links_set"),
     )
     # Planned values deliberately mirror Free placeholders; they are NOT pricing.
     return {
@@ -171,19 +172,21 @@ def enforce_bulk_rows(count: int, plan: Plan | None = None) -> None:
 def enforce_bulk_enabled(plan: Plan | None = None) -> None:
     if not (plan or resolve_plan()).bulk_enabled:
         raise HTTPException(
-            403, {"code": "bulk_disabled", "message": "Bulk import is disabled."}
+            503,
+            {"code": "bulk_import_disabled", "message": "Bulk import is disabled."},
+            headers={"Retry-After": "300"},
         )
 
 
 def enforce_password_set(plan: Plan | None = None) -> None:
     if not (plan or resolve_plan()).password_enabled:
         raise HTTPException(
-            403,
+            503,
             {
                 "code": "password_links_disabled",
                 "message": "Password protection is disabled.",
             },
-            headers={"Cache-Control": "no-store"},
+            headers={"Cache-Control": "no-store", "Retry-After": "300"},
         )
 
 

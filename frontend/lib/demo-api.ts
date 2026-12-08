@@ -1,3 +1,4 @@
+import { sampleFlags } from "./flags";
 import {sampleUsage} from "./entitlements";
 import type {BulkRow,BulkPreview,RowResult} from "./csv";
 import { parseTags, normalizeTag, validatePatch, type LinkSearch, type LinkPatch } from './link-management';
@@ -127,6 +128,8 @@ export class DemoAPIClient implements URLClient {
     if (!this.flagged.some(row => row.short_code === code)) throw new Error('Sample code not found.')
     this.reviews.set(code, decision)
   }
+  async getFlags() { return sampleFlags(); }
+  async setFlag() { return sampleFlags(); } // Demo page changes only its own component state.
   async getHealth() { return { status: 'sample healthy', db: 'sample healthy', redis: 'sample healthy' } }
   async getControls() { return {signups_enabled:true, link_creation_enabled:true, llm_enabled:false, read_only_mode:false} }
   async getUrlStatus(code: string): Promise<UrlStatus> {

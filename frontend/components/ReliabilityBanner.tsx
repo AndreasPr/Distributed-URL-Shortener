@@ -31,6 +31,8 @@ export function ReliabilityBanner() {
   if (state.controls?.signups_enabled === false) messages.push("New account signup is temporarily disabled.");
   if (state.controls?.link_creation_enabled === false) messages.push("Link creation is temporarily disabled.");
   if (state.controls?.llm_enabled === false) messages.push("AI checks are paused; heuristic safety checks remain active.");
+  if (state.controls?.bulk_import_enabled === false) messages.push("Bulk import is temporarily disabled.");
+  if (state.controls?.password_links_enabled === false) messages.push("Setting or changing link passwords is temporarily disabled. Removal and unlock still work.");
   return <aside aria-label="Service status" className="border-b bg-muted px-4 py-2 text-sm text-foreground">
     <span className="rounded border px-2 py-1">Server: {state.phase === "waking" || state.phase === "connecting" ? "connecting" : state.health === "ok" ? "healthy" : state.health === "degraded" ? "degraded" : "checking"}</span>
     <div role="status" aria-live="polite">{messages.map(message => <p key={message}>{message}</p>)}</div>
