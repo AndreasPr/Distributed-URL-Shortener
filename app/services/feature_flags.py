@@ -34,6 +34,11 @@ class Definition:
 
 DEFINITIONS = (
     Definition(
+        "bio_publishing",
+        "BIO_PUBLISHING_ENABLED",
+        "Publish public bio pages; draft editing remains available.",
+    ),
+    Definition(
         "signups",
         "SIGNUPS_ENABLED",
         "Provision new application accounts; existing users can still sign in.",

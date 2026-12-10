@@ -55,7 +55,7 @@ def test_middleware_and_metrics(client):
     assert cors.kwargs == dict(
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-Workspace-ID"],
         expose_headers=[
             "RateLimit-Limit",
@@ -332,3 +332,25 @@ def test_actual_stopped_redis_keeps_redirects_available(client, monkeypatch):
         if redis is not None:
             redis.close()
         subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_bio_put_cors_preflight(client, allowed):
+    origin = settings.CORS_ORIGINS[0] if allowed else "https://untrusted.invalid"
+    response = client.options(
+        "/workspaces/00000000-0000-0000-0000-000000000001/bio",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,content-type,x-workspace-id",
+        },
+    )
+    assert response.status_code == (200 if allowed else 400)
+    if allowed:
+        assert response.headers["access-control-allow-origin"] == origin
+        assert "PUT" in response.headers["access-control-allow-methods"].split(", ")
+        headers = response.headers["access-control-allow-headers"].lower()
+        for header in ("authorization", "content-type", "x-workspace-id"):
+            assert header in headers
+    else:
+        assert "access-control-allow-origin" not in response.headers

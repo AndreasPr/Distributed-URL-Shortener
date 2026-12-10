@@ -280,3 +280,22 @@ TTL while healthy, longer during outages. No Redis commands are added. Startup
 migration 0013 is automatic; no manual data migration or new credentials required.
 The newest audit event per flag remains beyond 90 days. Database-owner credentials
 can alter its protections; a future separate-role deployment is still needed.
+
+## Bio publishing operations
+
+Migration0014 uses the normal automatic Alembic path. Optional backend environment
+settings: BIO_PUBLISHING_ENABLED=true, FREE_BIO_PAGES=1, FREE_BIO_LINKS=5; all are
+non-secret. Apply the same values to API deployments. Runtime bio_publishing is an
+environment-capped restriction; use Feature controls for routine global takedown.
+For a single page use a trusted laptop's privately configured database connection:
+`python -m app.cli bio disable --handle HANDLE` (or enable). Render Free has no
+shell. Existing link disabling can empty a page; user suspension hides pages whose
+creator is suspended. See [runbook](runbook.md#bio-abuse-response).
+
+The frontend reads the public bio API server-side, with no forwarded cookies or
+Authorization. API_ORIGIN (or NEXT_PUBLIC_API_URL when absent) must identify the
+intended backend. Public bio documents use noindex/no-store; no search visibility
+is promised. Reports link to the existing report/abuse pages, not a new report API.
+The identical /s/:code → /api/short/:code rule in next.config.js supports local/CI
+production-mode runs; Vercel's existing rule is unchanged. Both target the same
+proxy and do not form a rewrite loop. Live Vercel behavior is not newly verified.

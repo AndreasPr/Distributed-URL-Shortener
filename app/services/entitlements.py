@@ -27,6 +27,8 @@ class Plan:
     bulk_rows: int
     bulk_enabled: bool
     password_enabled: bool
+    bio_pages: int = 1
+    bio_links: int = 5
     id: str = "free"
     status: Literal["active", "planned"] = "active"
 
@@ -40,6 +42,8 @@ def plans() -> dict[str, Plan]:
         settings.BULK_IMPORT_MAX_ROWS,
         effective("bulk_import"),
         effective("password_links_set"),
+        settings.FREE_BIO_PAGES,
+        settings.FREE_BIO_LINKS,
     )
     # Planned values deliberately mirror Free placeholders; they are NOT pricing.
     return {
@@ -61,7 +65,11 @@ def catalog() -> dict:
     return {
         "plans": [asdict(plan) for plan in plans().values()],
         "declared": [
-            {"name": name, "enforced": False, "status": "planned"}
+            {
+                "name": name,
+                "enforced": name == "link_in_bio_pages",
+                "status": "active" if name == "link_in_bio_pages" else "planned",
+            }
             for name in (
                 "analytics_retention_days",
                 "link_in_bio_pages",
@@ -215,7 +223,15 @@ def set_workspace_plan(db: Session, workspace_id: str, plan_id: str) -> None:
 
 class Meter(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    name: Literal["daily_links", "workspace_links", "members", "api_keys", "bulk_rows"]
+    name: Literal[
+        "daily_links",
+        "workspace_links",
+        "members",
+        "api_keys",
+        "bulk_rows",
+        "bio_pages",
+        "bio_links",
+    ]
     used: int | None
     limit: int
     unit: str
@@ -233,8 +249,8 @@ class PlanView(BaseModel):
 class DeclaredView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str
-    enforced: Literal[False] = False
-    status: Literal["planned"] = "planned"
+    enforced: bool = False
+    status: Literal["active", "planned"] = "planned"
 
 
 class WorkspaceUsage(BaseModel):
@@ -248,8 +264,17 @@ class WorkspaceUsage(BaseModel):
 def workspace_usage(
     db: Session, principal: Principal, workspace: Workspace
 ) -> WorkspaceUsage:
+    from app.models.trust import BioLink, BioPage
     from app.services.api_keys import utcnow
 
+    page = db.scalar(select(BioPage).where(BioPage.workspace_id == workspace.id))
+    count = (
+        db.scalar(
+            select(func.count()).select_from(BioLink).where(BioLink.page_id == page.id)
+        )
+        if page
+        else 0
+    )
     plan = resolve_plan(workspace.plan)
     owner = principal.user_id
     if principal.api_key_id is not None:
@@ -310,7 +335,17 @@ def workspace_usage(
                 "rows per import (not cumulative)",
                 "request",
             ),
+            meter("bio_pages", int(page is not None), plan.bio_pages, "pages"),
+            meter("bio_links", count, plan.bio_links, "links per page"),
         ],
         plans=[PlanView(id=p.id, status=p.status) for p in plans().values()],
         declared=[DeclaredView(**row) for row in catalog()["declared"]],
     )
+
+
+def enforce_bio_limits(plan_id: str, links: int, existing: bool) -> None:
+    plan = resolve_plan(plan_id)
+    if not existing and plan.bio_pages < 1:
+        raise limit_error("bio_pages")
+    if links > plan.bio_links:
+        raise limit_error("bio_links")

@@ -81,3 +81,15 @@ results do not establish durable delivery on Render Free.
 | Claim | Status | Evidence and reproduction | Limits |
 |---|---|---|---|
 | Atomic, quota-aware bulk link creation with browser CSV preview and creation-only UTM | PARTIAL | tests/test_bulk_links.py, tests/integration/test_bulk_links.py, tests/test_trace_privacy.py; make check and make test-integration. frontend/tests/bulk-import.test.cjs and frontend/e2e/bulk-import.spec.ts; make frontend-check and npm run test:e2e. [Verification](design-bulk-import-verification.md), [ADR 0058](adr/0058-bulk-link-creation.md). | Bulk tests pass with fake browser API and disposable PostgreSQL/Redis; no live import claim. Latest full browser gate has an existing analytics resize failure. Next security advisory unresolved despite a successful build retry. Preview can become stale; ambiguous commits are not automatically retried. |
+
+
+### Link-in-bio (step 15.13g)
+
+| Claim | Status | Evidence and reproduction | Limits |
+|---|---|---|---|
+| Bio pages reuse workspace-scoped short links, quotas and the abuse outbox | VERIFIED locally | `tests/test_bio_pages.py`, `tests/integration/test_bio_pages.py`; `make test-integration` | No hosted deployment measured; real PostgreSQL validates migration and concurrent caps |
+| Public bio pages make no browser request outside their own origin | VERIFIED locally | `frontend/e2e/bio.spec.ts`; `npx playwright test e2e/bio.spec.ts` with the CI fixture environment | Signed-in and signed-out production-build visits; server fetch calls the configured public bio API without credentials; clicking a report/home link leaves this surface |
+| Bio short-link proxy preserves 307/Location | VERIFIED locally | `frontend/e2e/bio-proxy.spec.ts` | Temporary loopback HTTPS upstream, not live Render or Vercel; no TLS validation bypass |
+
+Views are approximate Redis counters, not unique visitors; bots are not filtered.
+No uploads, indexing promise, verified-identity badge or new destination bypass.

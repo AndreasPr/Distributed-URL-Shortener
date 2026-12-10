@@ -8,6 +8,8 @@
       "bulk_rows": 100,
       "bulk_enabled": true,
       "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 5,
       "id": "free",
       "status": "active"
     },
@@ -19,6 +21,8 @@
       "bulk_rows": 100,
       "bulk_enabled": true,
       "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 5,
       "id": "pro",
       "status": "planned"
     },
@@ -30,6 +34,8 @@
       "bulk_rows": 100,
       "bulk_enabled": true,
       "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 5,
       "id": "team",
       "status": "planned"
     },
@@ -41,6 +47,8 @@
       "bulk_rows": 100,
       "bulk_enabled": true,
       "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 5,
       "id": "developer",
       "status": "planned"
     }
@@ -53,8 +61,8 @@
     },
     {
       "name": "link_in_bio_pages",
-      "enforced": false,
-      "status": "planned"
+      "enforced": true,
+      "status": "active"
     },
     {
       "name": "webhooks",

@@ -16,7 +16,7 @@ def test_free_defaults_and_fail_to_free():
     assert free.bulk_rows == settings.BULK_IMPORT_MAX_ROWS
     for name in ('pro', 'team', 'developer', 'unknown'):
         assert e.resolve_plan(name) == free
-    assert all(not row['enforced'] for row in e.catalog()['declared'])
+    assert all(row['enforced'] == (row['name'] == 'link_in_bio_pages') for row in e.catalog()['declared'])
 
 
 def test_exact_boundaries_and_preserved_errors(monkeypatch):

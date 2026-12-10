@@ -12,7 +12,7 @@ for(const theme of ['light','dark'])test(`usage meters and planned tiers ${theme
  const data=sampleUsage();data.meters[0].used=data.meters[0].limit;
  await page.route(api+'/workspaces/*/usage',r=>r.fulfill({json:data}));await login(page,true);await page.goto('/settings#usage');
  const section=page.getByRole('region',{name:'Workspace usage'});
- await expect(section.getByRole('progressbar')).toHaveCount(5);await expect(section.getByRole('progressbar',{name:'daily links'})).toHaveAttribute('aria-valuenow',String(data.meters[0].limit));
+ await expect(section.getByRole('progressbar')).toHaveCount(7);await expect(section.getByRole('progressbar',{name:'daily links'})).toHaveAttribute('aria-valuenow',String(data.meters[0].limit));
  await expect(section).toContainText('2026-12-04 00:00:00 UTC');
  for(const name of ['pro','team','developer'])await expect(section.getByText(`${name} — Planned`,{exact:true})).toBeVisible();
  for(const button of await section.getByRole('button',{name:'Billing is not available yet'}).all())await expect(button).toBeDisabled();
@@ -20,7 +20,7 @@ for(const theme of ['light','dark'])test(`usage meters and planned tiers ${theme
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
 });
 test('demo usage is marked sample and sends no API requests',async({page})=>{
- const requests:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))requests.push(r.url())});await page.goto('/demo/settings');await expect(page.getByRole('heading',{name:'Workspace usage — Sample'})).toBeVisible();await expect(page.getByRole('progressbar')).toHaveCount(5);expect(requests).toEqual([]);
+ const requests:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))requests.push(r.url())});await page.goto('/demo/settings');await expect(page.getByRole('heading',{name:'Workspace usage — Sample'})).toBeVisible();await expect(page.getByRole('progressbar')).toHaveCount(7);expect(requests).toEqual([]);
 });
 for(const target of ['shorten','bulk','members','keys'])test(`plan limit explained in ${target}`,async({page})=>{
  const path=target==='shorten'?'/shorten':target==='bulk'?'/urls/bulk/validate':target==='keys'?'/api-keys':'/workspaces/*/members';

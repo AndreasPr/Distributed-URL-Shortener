@@ -87,7 +87,24 @@ def main() -> None:
     plan.add_argument("action", choices=["set"])
     plan.add_argument("--workspace", required=True, type=UUID)
     plan.add_argument("--plan", required=True)
+    bio = sub.add_parser("bio")
+    bio.add_argument("action", choices=["disable", "enable"])
+    bio.add_argument("--handle", required=True)
     args = parser.parse_args()
+    if args.command == "bio":
+        from app.services.bio_pages import set_disabled
+
+        if SessionLocal is None:
+            parser.error("Database not configured")
+        try:
+            with SessionLocal() as db:
+                set_disabled(db, args.handle, args.action == "disable")
+        except Exception:
+            parser.error(
+                "Bio operation failed; verify handle and database availability"
+            )
+        print(json.dumps({"changed": True}))
+        return
     if args.command == "plan":
         from app.services.entitlements import set_workspace_plan
 

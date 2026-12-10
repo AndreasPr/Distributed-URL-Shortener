@@ -21,7 +21,7 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/DocsPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/FeaturesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
 | `pages/LandingPage.tsx` | / | exists-restyle | No new API; preserve sign-in state and /demo entry |
-| `pages/LinkInBioPublicPage.tsx` | none | new-needs-backend | Public handle lookup/moderation needed; fixture not published |
+| `pages/LinkInBioPublicPage.tsx` | `/bio/[handle]` | exists-differs | Real moderated, noindex public page; initials only; existing short-link safety |
 | `pages/PricingPage.tsx` | free limits documentation | exists-differs | No billing API; use actual free caps from config |
 | `pages/QrCodesPage.tsx` | QR dialog on table/detail | implemented subset; marketing page out-of-scope | Browser-only static QR; no scan analytics or plan counters |
 | `pages/ReportPage.tsx` | /report/[code] | exists-differs (implemented 15.12i) | POST /reports requires Turnstile; never mock submission success |
@@ -33,7 +33,7 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/admin/AdminFlagsPage.tsx` | none | out-of-scope | GET /status exposes effective flags; no toggle API, configure env on host |
 | `pages/admin/AdminOverviewPage.tsx` | future admin overview | new-needs-backend | /admin/usage and /admin/activity/{code} partial only; no cluster/customer aggregates |
 | `pages/app/AnalyticsPage.tsx` | /analytics | exists-differs (implemented 15.12f) | Timestamp-only GET /analytics/{short_code}, latest-100 selector, local calendar chart/table; no visitor dimensions |
-| `pages/app/BioPage.tsx` | none | new-needs-backend | No profile/link-in-bio persistence or published handle route |
+| `pages/app/BioPage.tsx` | `/app/bio` | exists-differs | Workspace editor, real quotas and audited publication; Sample demo preview |
 | `pages/app/DashboardPage.tsx` | /dashboard | exists-differs | GET /urls; prototype aggregate metrics are simulated |
 | `pages/app/LinkDetailPage.tsx` | /links/[code], /demo/links/[code] | exists-differs (read-only detail implemented 15.12f) | Status/clicks plus latest-100 destination lookup; absent destination labelled. Edit/rules/password still need new contracts and are out of this step. |
 | `pages/app/LinksPage.tsx` | /dashboard | exists-differs | GET /urls, POST /shorten, DELETE /urls/{code}; edit/bulk/tags unavailable |
@@ -191,11 +191,11 @@ All exports are in `mock/index.ts`; schemas in `mock/types.ts`. They are fabrica
 | `mockShortLinks` | exists-differs: use real authenticated APIs; synthetic values only under /demo |
 | `mockAnalytics` | exists-differs: use real authenticated APIs; synthetic values only under /demo |
 | `mockApiKeys` | exists-differs: use real authenticated APIs; synthetic values only under /demo |
-| `mockWebhooks` | new-needs-backend: new tenant model and reviewed contracts |
+| `mockWebhooks` | implemented: fixed themes and workspace-scoped bio contract |
 | `mockMcpServerConfig` | exists-differs: use real authenticated APIs; synthetic values only under /demo |
 | `mockBillingPlans` | out-of-scope: simulated commerce/infrastructure/control data |
-| `mockBioThemes` | new-needs-backend: new tenant model and reviewed contracts |
-| `mockInitialBioProfile` | new-needs-backend: new tenant model and reviewed contracts |
+| `mockBioThemes` | implemented: fixed themes and workspace-scoped bio contract |
+| `mockInitialBioProfile` | implemented: fixed themes and workspace-scoped bio contract |
 | `mockAdminClusterNodes` | out-of-scope: simulated commerce/infrastructure/control data |
 | `mockAuditLogs` | exists-differs: use real authenticated APIs; synthetic values only under /demo |
 | `mockFaqs` | new-UI-only: replace with factual editorial content |
@@ -386,7 +386,7 @@ and Developer remain planned placeholders with disabled billing controls. Member
 and key additions enforce grandfathered stock caps; daily/workspace/bulk/password
 behavior is centralized without changing existing creation errors. There is no
 billing/Stripe or plan HTTP endpoint: active-only assignment is an operator CLI.
-Bio pages, webhooks, retention extensions, expanded aliases and MCP entitlements
+Webhooks, retention extensions, expanded aliases and MCP entitlements
 remain explicitly unenforced declarations; existing MCP and abuse/LLM functionality
 are not removed. See ADR 0060.
 
@@ -398,3 +398,15 @@ environment ceilings, private reasons and events, and per-process cached state.
 There are no Anycast/instant propagation claims, fake strict-scanning controls,
 MCP-disable controls or password-for-every-link setting. Demo is explicitly Sample
 and local component state only. See ADR 0061 and the kill-switch verification.
+
+
+### 15.13g — Public bio pages
+
+One page per workspace and five links on Free (configurable link cap), with real
+short-link creation, quotas, outbox, probation and lifecycle checks. The public
+page is noindex and uses initials, fixed local themes and plain text. Uploaded
+avatars remain out of scope. Page-level reports use /abuse; per-link reports reuse
+the Turnstile form. Bio publishing is the sixth runtime gate. Settings labels each
+catalog declaration from its own enforcement status. Public Free copy and demo
+limits use the generated catalog; no paid-plan control changes.
+See [verification](design-link-in-bio-verification.md) and ADR 0062.

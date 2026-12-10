@@ -1,3 +1,5 @@
+import type { BioInput, BioResult } from "./bio";
+import { fetchPublicBio } from "./bio";
 import type { FlagsResponse } from "./flags";
 import {planMessage} from "./entitlements";
 import type {BulkRow, BulkPreview, RowResult} from "./csv";
@@ -92,7 +94,7 @@ export interface WorkspaceUsage {
   plan: {id:string;status:'active'|'planned'};
   meters: {name:string;used:number|null;limit:number;unit:string;period:string;resets_at:string|null;enforced:boolean}[];
   plans: {id:string;status:'active'|'planned'}[];
-  declared: {name:string;status:'planned';enforced:false}[];
+  declared: {name:string;status:'active'|'planned';enforced:boolean}[];
 }
 export interface Workspace {
   plan?: string;
@@ -236,6 +238,11 @@ export class APIClient {
           `Too many requests. ${retry ? `Retry after ${retry}.` : "Please wait and retry."}`,
         );
       }
+      if (/^\/workspaces\/[^/]+\/bio$/.test(path)) {
+        if(response.status===409)throw new APIError('Handle unavailable. Choose another handle.',409);
+        if(response.status===422)throw new APIError('Check the handle, plain text, theme and public destinations.',422);
+        if(response.status===503&&body?.detail?.code==='bio_publishing_disabled')throw new APIError('Bio publishing is temporarily disabled. Save an unpublished draft instead.',503);
+      }
       if (response.status === 503 && body?.detail?.code === 'bulk_import_disabled') throw new APIError('Bulk import is temporarily disabled.',503);
       if (response.status === 503 && body?.detail?.code === 'password_links_disabled') throw new APIError('Setting or changing link passwords is temporarily disabled. Removal and unlock still work.',503);
       if (response.status >= 500 && body?.detail?.code) {
@@ -319,6 +326,9 @@ export class APIClient {
   workspaces(): Promise<Workspace[]> {
     return this.request("/workspaces");
   }
+  getBio(id:string):Promise<BioResult> { return this.request(`/workspaces/${encodeURIComponent(id)}/bio`); }
+  saveBio(id:string,data:BioInput):Promise<BioResult> { return this.request(`/workspaces/${encodeURIComponent(id)}/bio`,{method:"PUT",body:JSON.stringify(data)}); }
+  getPublicBio(handle:string) { return fetchPublicBio(handle); }
   getFlags(): Promise<FlagsResponse> { return this.request("/admin/flags"); }
   setFlag(name: string, enabled: boolean, reason: string): Promise<FlagsResponse> {
     return this.request(`/admin/flags/${encodeURIComponent(name)}`, {method:"PATCH", body:JSON.stringify({enabled,reason})});
@@ -368,6 +378,9 @@ export class APIClient {
 }
 export type URLClient = Pick<
   APIClient,
+  | "getBio"
+  | "saveBio"
+  | "getPublicBio"
   | "setApiKey"
   | "bulkValidate"
   | "bulkCreate"

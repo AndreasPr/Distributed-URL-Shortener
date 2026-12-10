@@ -18,7 +18,7 @@ function clientUnderTest(env = {}, response = null) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const context = {
-    require: (name) => { if(name==='./entitlements') return require('./load-entitlements.cjs')(); if(name==='./link-management') return management(); if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
+    require: (name) => { if(name==='./bio')return require('./load-bio.cjs')(); if(name==='./entitlements') return require('./load-entitlements.cjs')(); if(name==='./link-management') return management(); if (name === './reliability') return { unavailableMessage: 'The server is taking longer than expected.', probeHealth: async base => (await context.fetch(base + '/health', {headers:{}})).json() }; if (name === './demo-api') return { DemoAPIClient: class {} }; if (name === './auth/browser') return { accessToken: async () => '', signOut: async () => {} }; throw new Error(name) },
     AbortSignal, exports: {}, process: { env },
     fetch: async (url, options = {}) => {
       requests.push({ url, options })

@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
-function load(file){const c={exports:{},URL,URLSearchParams,TextDecoder,require:()=>load('../lib/link-management.ts')};vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,c);return c.exports}
+function load(file){const c={exports:{},URL,URLSearchParams,TextDecoder,require:name=>name==='./bio'?require('./load-bio.cjs')():load('../lib/link-management.ts')};vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,c);return c.exports}
 const u=load('../lib/utm.ts'),csv=load('../lib/csv.ts'),bytes=s=>new TextEncoder().encode(s);
 test('UTM preserves path query fragment and existing keys unless explicitly replaced',()=>{
  const result=u.buildUTM('https://example.com/a?secret=x&utm_source=old#part',{utm_source:' new ',utm_campaign:'東京 & launch'});

@@ -183,3 +183,31 @@ UUID (no user foreign key). It does not alter existing account erasure behavior.
 These guards protect against application mistakes, not the shared database owner:
 that credential can alter tables/triggers. Separate owner, web and cleanup roles
 and credentials remain a follow-up; this is not a tamper-proof log.
+
+## Public bio pages
+
+Handles and content are unverified, so brand squatting and impersonation remain
+risks even with reserved-name checks. The permanent unverified-page notice and
+link-specific CAPTCHA report paths remain visible. Page-level reports use /abuse;
+a structured page-report queue is future work. Profiles are noindex, which is a
+crawler instruction, not access control; enumeration and scraping remain possible.
+
+Bio links reference real short links and reuse URL validation, denylist, quotas,
+probation, abuse outbox/review and redirect enforcement. Later malicious verdicts,
+admin blocks, expiry, deletion and archive hide links. Passwords remain enforced
+on redirect. Presentation contains no destinations, external images/embeds or user
+CSS. Unicode controls/invisible formatting and embedded contact URLs are rejected;
+remaining text is React text, not HTML. Allowed theme IDs are fixed locally.
+
+Public request traffic is separated from session-aware chrome and global health
+polling. No cookies or credentials are forwarded by server-side bio reads.
+The Redis global cap is best-effort and fails open; quotas and infrastructure
+limits still constrain availability. Views are approximate, bots included, contain
+no visitor identifier and expire after90 days. Redis failure loses counts.
+
+Bio creator IDs are nullable plain UUIDs. Export includes only that creator's
+presentation and ordered titles, never view counters or other creators' pages.
+Suspension/deletion hides via the creator check without mutating pages. At30-day
+purge, a sole-owner page is removed; with another active admin/owner it is retained
+unpublished, creator cleared, until saved/published again. Existing URL/audit
+purge rules remain; a shared page may lose links owned by the erased user.

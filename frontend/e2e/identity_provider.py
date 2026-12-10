@@ -88,6 +88,12 @@ class Handler(BaseHTTPRequestHandler):
             result = session(expires=-60)
             result["refresh_token"] = "unknown"
             return self.reply(200, result)
+        if path.path.startswith("/bio/"):
+            if self.headers.get("Authorization") or self.headers.get("Cookie"):
+                return self.reply(403, {"detail": "Credentials must not be forwarded"})
+            if path.path != "/bio/fixture-bio":
+                return self.reply(404, {"detail": "Page not found"})
+            return self.reply(200, {"display_name": "Fixture creator", "bio": "Plain profile text", "theme": "minimal-slate", "links": [{"title": "Example", "short_code": "bio-code"}]})
         if path.path == "/ready":
             return self.reply(200, {})
         if path.path == "/status":

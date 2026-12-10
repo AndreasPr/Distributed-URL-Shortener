@@ -1,4 +1,5 @@
 "use client";
+import { isPublicBioPath } from "../lib/bio";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -45,6 +46,7 @@ import { designFont } from "../lib/design-font";
 import { hasNotFoundPage } from "../lib/system-page";
 const pages = [
   { href: "/dashboard", label: "Links", icon: Link2 },
+  { href: "/app/bio", label: "Bio page", icon: Link2 },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/flagged", label: "Review queue", icon: ShieldCheck },
   { href: "/app/admin/flags", label: "Feature controls", icon: ShieldCheck },
@@ -66,6 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   const realShell = !publicPaths.includes(path) && !isLegacy(path) && path !== '/demo' && !path.startsWith('/demo/');
   const shell = <Shell>{children}</Shell>;
+  if (isPublicBioPath(path)) return <><header className="p-4"><Link href="/" prefetch={false}>Relaymark</Link></header>{children}</>;
   if (notFound) return <>{children}</>;
   return realShell ? <WorkspaceIdentityProvider>{shell}</WorkspaceIdentityProvider> : shell;
 }
