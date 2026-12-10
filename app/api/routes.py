@@ -513,3 +513,50 @@ def patch_flag(
             "Feature controls unavailable",
             headers={"Cache-Control": "no-store", "Retry-After": "5"},
         ) from None
+
+
+@router.get("/bio/{handle}")
+def public_bio(
+    handle: str, request: Request, response: Response, db: Session = Depends(get_db)
+):
+    import time
+
+    from fastapi import BackgroundTasks
+
+    from app.api.trust import public_limit
+    from app.cache import redis_client as cache
+    from app.services.bio_pages import count_view, public_view
+
+    public_limit(request)
+    try:
+        pipe = cache.redis_client.pipeline(transaction=True)
+        key = f"bio:cap:{int(time.time()) // 60}"
+        pipe.incr(key)
+        pipe.expire(key, 120)
+        count = pipe.execute()[0]
+    except Exception:
+        count = 0
+    if count > 120:
+        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": "60"})
+    try:
+        page_id, data = public_view(db, handle)
+    except HTTPException:
+        return JSONResponse(
+            {"detail": "Page not found"},
+            status_code=404,
+            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+        )
+    except Exception:
+        db.rollback()
+        return JSONResponse(
+            {"detail": "Bio unavailable"},
+            status_code=503,
+            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+        )
+    tasks = BackgroundTasks()
+    tasks.add_task(count_view, page_id)
+    return JSONResponse(
+        data,
+        background=tasks,
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+    )

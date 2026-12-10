@@ -323,3 +323,52 @@ def test_flag_routes_never_export_reason_or_actor(db_session, monkeypatch, caplo
         FastAPIInstrumentor.uninstrument_app(app)
         instrumentor.uninstrument()
         provider.shutdown()
+
+
+def test_bio_routes_redact_presentation_and_destinations(db_session, monkeypatch, caplog):
+    from uuid import uuid4
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+    from app.api.workspaces import router as private
+    from app.api.routes import router as public
+    from app.api.auth import get_principal
+    from app.api.principal import Principal
+    from app.db.database import get_db
+    from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
+    from app.models.trust import AuditLog
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services import bio_pages
+    from sqlalchemy import select
+    actor=str(uuid4())
+    db_session.add(User(id=actor,email='bio-trace@example.test',email_verified=True))
+    db_session.add(WorkspaceMember(workspace_id=DEFAULT_WORKSPACE_ID,user_id=actor,role='owner'))
+    db_session.commit()
+    principal=Principal(DEFAULT_WORKSPACE_ID,'owner',frozenset(),'user',user_id=actor,email_verified=True)
+    exporter=InMemorySpanExporter();provider=TracerProvider()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    app=FastAPI();app.include_router(private);app.include_router(public)
+    app.dependency_overrides[get_principal]=lambda:principal
+    app.dependency_overrides[get_db]=lambda:db_session
+    monkeypatch.setattr('app.api.auth.limit_write',lambda *a:None)
+    monkeypatch.setattr(bio_pages,'daily_views',lambda _:[])
+    monkeypatch.setattr(bio_pages,'count_view',lambda _:None)
+    FastAPIInstrumentor.instrument_app(app,tracer_provider=provider)
+    instrumentor=SQLAlchemyInstrumentor();instrumentor.instrument(engine=db_session.get_bind(),tracer_provider=provider)
+    try:
+        with TestClient(app) as client:
+            url=f'/workspaces/{DEFAULT_WORKSPACE_ID}/bio'
+            data={'handle':'trace-profile','display_name':'SentinelName','bio':'SentinelBiography','published':True,'links':[{'title':'SentinelTitle','long_url':'https://example.com/SentinelDestination'}]}
+            assert client.put(url,json=data).status_code==200
+            assert client.get('/bio/trace-profile').status_code==200
+            bad=client.put(url,json={**data,'display_name':'https://example.com/SentinelRejected'})
+            assert bad.status_code==422 and 'SentinelRejected' not in bad.text
+        spans=exporter.get_finished_spans()
+        assert {'/workspaces/{workspace_id}/bio','/bio/{handle}'} <= {s.attributes.get('http.route') for s in spans}
+        from prometheus_client import generate_latest
+        evidence=str([(s.name,s.attributes,s.events,s.status.description) for s in spans])+caplog.text+generate_latest().decode()+str([a.details for a in db_session.scalars(select(AuditLog))])
+        for text in ['SentinelName','SentinelBiography','SentinelTitle','SentinelDestination','SentinelRejected']:
+            assert text not in evidence
+    finally:
+        FastAPIInstrumentor.uninstrument_app(app);instrumentor.uninstrument();provider.shutdown()

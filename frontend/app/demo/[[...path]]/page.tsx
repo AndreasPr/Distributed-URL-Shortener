@@ -1,3 +1,4 @@
+import BioEditor from "../../../components/BioEditor";
 import Flags from "../../app/admin/flags/page";
 import LinkDetail from "../../../components/LinkDetail";
 import Settings from "../../settings/page";
@@ -22,6 +23,7 @@ export default async function Demo({
       </main>
     );
   if (path.startsWith("links/") && path.split("/").length === 2) return <LinkDetail code={path.split("/")[1]} />;
+  if (path === "app/bio") return <BioEditor />;
   if (path === "dashboard") return <Dashboard />;
   if (path === "analytics") return <Analytics />;
   if (path === "app/admin/flags") return <Flags />;

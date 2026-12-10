@@ -1,4 +1,6 @@
 "use client";
+import { isPublicBioPath } from "../lib/bio";
+const noSubscription = () => () => {};
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { realClient } from "../lib/api";
@@ -6,10 +8,11 @@ import { serviceSnapshot, subscribeService, updateService } from "../lib/reliabi
 
 export function ReliabilityBanner() {
   const path = usePathname();
+  const bio = isPublicBioPath(path);
   const demo = path === "/demo" || path.startsWith("/demo/");
-  const state = useSyncExternalStore(subscribeService, serviceSnapshot, serviceSnapshot);
+  const state = useSyncExternalStore(bio ? noSubscription : subscribeService, serviceSnapshot, serviceSnapshot);
   useEffect(() => {
-    if (demo || !process.env.NEXT_PUBLIC_API_URL) return;
+    if (bio || demo || !process.env.NEXT_PUBLIC_API_URL) return;
     let active = true;
     async function poll() {
       if (document.visibilityState === "hidden") return;
@@ -22,8 +25,8 @@ export function ReliabilityBanner() {
     void poll();
     const timer = setInterval(() => { void poll(); }, 60000);
     return () => { active = false; clearInterval(timer); };
-  }, [demo]);
-  if (demo || !process.env.NEXT_PUBLIC_API_URL) return null;
+  }, [bio, demo]);
+  if (bio || demo || !process.env.NEXT_PUBLIC_API_URL) return null;
   const messages = [];
   if (state.phase === "waking") messages.push("Waking up the free-tier server, this takes up to about a minute");
   if (state.phase === "unavailable") messages.push("The server is taking longer than expected. Please try again shortly.");

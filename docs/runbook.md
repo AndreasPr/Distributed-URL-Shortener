@@ -205,3 +205,24 @@ Repeated fixed-text refresh warnings (at most once/10 minutes per process) or
 Check database reachability and migrations without copying DSNs, reasons or tokens
 into logs. Latest-per-flag events survive the 90-day cleanup; shared owner access
 can alter audit protections, so restrict database credentials operationally.
+
+## Bio abuse response
+
+- One link: use existing platform-admin link block/disable and review controls;
+  the public page filters that link and redirect enforcement remains authoritative.
+- One page: trusted operator laptop, privately configured database connection:
+  `python -m app.cli bio disable --handle HANDLE`; reverse with `enable`.
+  Both actions write workspace AuditLog events with actor `cli`. Render Free has
+  no shell; do not depend on a platform shell for this command. Disabling every
+  short link with existing admin controls empties the page without CLI access.
+- All pages: Feature controls → bio_publishing off, or
+  BIO_PUBLISHING_ENABLED=false and redeploy. Public reads become404; draft editing
+  remains possible. Healthy processes converge on the flag TTL (default5s).
+- User: existing suspend operation hides creator-owned pages; unsuspension restores
+  them if still published and not operator-disabled. Account deletion/purge follows
+  the data-rights policy; do not manually delete shared-workspace pages.
+
+Confirm takedown by requesting the public handle without authentication. Responses
+are no-store. Preserve incident evidence outside public profile text; do not put
+secrets or destinations into operator/audit output. View counters are not reliable
+for billing or unique-human traffic assessment.

@@ -75,6 +75,17 @@ class Settings:
             raise ValueError
     except ValueError:
         raise ValueError("Invalid password-link limits") from None
+    BIO_PUBLISHING_ENABLED = (
+        os.getenv("BIO_PUBLISHING_ENABLED", "true").lower() == "true"
+    )
+    try:
+        FREE_BIO_PAGES = int(os.getenv("FREE_BIO_PAGES", "1"))
+        FREE_BIO_LINKS = int(os.getenv("FREE_BIO_LINKS", "5"))
+        if FREE_BIO_PAGES != 1 or not 1 <= FREE_BIO_LINKS <= 100:
+            raise ValueError()
+    except ValueError:
+        raise ValueError("Bio limits require one page and 1–100 links") from None
+
     BULK_IMPORT_ENABLED = os.getenv("BULK_IMPORT_ENABLED", "true").lower() == "true"
     BULK_IMPORT_MAX_ROWS = int(os.getenv("BULK_IMPORT_MAX_ROWS", "100"))
     BULK_RATE_CAPACITY = int(os.getenv("BULK_RATE_CAPACITY", "3"))

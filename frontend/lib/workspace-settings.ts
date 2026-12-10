@@ -13,6 +13,7 @@ export function memberLabel(member: WorkspaceMember): string {
   return member.display_name || member.email || `Member ${member.user_id.slice(0, 8)}`;
 }
 const labels: Record<string, string> = {
+  "bio.created":"Bio page created", "bio.updated":"Bio page updated", "bio.published":"Bio page published", "bio.unpublished":"Bio page unpublished", "bio.deleted":"Bio page deleted", "bio.disabled":"Bio page disabled", "bio.enabled":"Bio page enabled",
   "workspace.plan_changed": "Workspace plan changed",
   "link.password_set": "Link password set", "link.password_removed": "Link password removed",
   "link.bulk_created": "Links imported",

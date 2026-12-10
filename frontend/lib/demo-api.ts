@@ -1,3 +1,4 @@
+import {sampleBio,type BioPage,type BioInput} from "./bio";
 import { sampleFlags } from "./flags";
 import {sampleUsage} from "./entitlements";
 import type {BulkRow,BulkPreview,RowResult} from "./csv";
@@ -23,6 +24,14 @@ function publicHost(host:string):boolean {
 
 // Per-tab module memory only: no storage, network, real keys or real destinations.
 export class DemoAPIClient implements URLClient {
+  private bio:BioPage|null=sampleBio();
+  async getBio(_id:string) { void _id; return {page:this.bio ? structuredClone(this.bio):null}; }
+  async saveBio(_id:string,data:BioInput) { void _id;
+    this.bio=data.delete?null:{...data,disabled:false,views:[],links:data.links.map((l,i)=>({title:l.title,short_code:l.short_code||`sample-bio-${i}`,active:l.active,status:'active',clicks:0}))};
+    return this.getBio(_id);
+  }
+  async getPublicBio(_handle:string) { void _handle;if(!this.bio?.published)throw new Error('Page not found');return {...this.bio,links:this.bio.links.filter(l=>l.active)}; }
+
   private deleted = new Map<string, URLEntry>()
   private daily = {day:new Date().toISOString().slice(0,10),count:0}
   async getWorkspaceUsage() { return sampleUsage(); }

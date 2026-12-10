@@ -202,3 +202,11 @@
 }
 [data-design="v2"] .v2-code { padding: var(--space-4); overflow-x: auto; background: var(--muted); }
 [data-design="v2"] .v2-error { border: 1px solid var(--destructive); padding: var(--space-4); color: var(--destructive); border-radius: var(--radius); }
+
+/* Fixed bio themes use local assets only. */
+[data-design="v2"].bio-page { color: var(--bio-ink, #f8fafc); background: var(--bio-bg, #0f172a); overflow-wrap: anywhere; }
+[data-design="v2"].bio-page[data-bio-theme="minimal-slate"] { --bio-bg: #0f172a; --bio-ink: #f8fafc; }
+[data-design="v2"].bio-page[data-bio-theme="clean-travertine"] { --bio-bg: #f5f5f4; --bio-ink: #1c1917; }
+[data-design="v2"].bio-page[data-bio-theme="midnight-neon"] { --bio-bg: #050508; --bio-ink: #ffffff; }
+[data-design="v2"].bio-page[data-bio-theme="sunset-amber"] { --bio-bg: #451a03; --bio-ink: #fffbeb; }
+[data-design="v2"].bio-page[data-bio-theme="forest-emerald"] { --bio-bg: #022c22; --bio-ink: #ecfdf5; }

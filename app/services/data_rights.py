@@ -13,6 +13,8 @@ from app.models.identity import User, Workspace, WorkspaceInvite, WorkspaceMembe
 from app.models.trust import (
     AbuseReport,
     AuditLog,
+    BioLink,
+    BioPage,
     DailyCreation,
     DeletedIdentity,
     FeatureFlagEvent,
@@ -39,6 +41,27 @@ def export_user(db: Session, user_id: str) -> dict:
             "email_verified": user.email_verified if user else None,
             "last_login_at": user.last_login_at if user else None,
         },
+        "bio_pages": [
+            {
+                "handle": page.handle,
+                "display_name": page.display_name,
+                "bio": page.bio,
+                "theme": page.theme,
+                "published": page.published,
+                "created_at": page.created_at,
+                "links": [
+                    {"title": link.title, "position": link.position}
+                    for link in db.scalars(
+                        select(BioLink)
+                        .where(BioLink.page_id == page.id)
+                        .order_by(BioLink.position)
+                    )
+                ],
+            }
+            for page in db.scalars(
+                select(BioPage).where(BioPage.created_by_user_id == user_id)
+            )
+        ],
         "links": [
             {
                 "short_code": row.short_code,
@@ -110,6 +133,28 @@ def purge_due(db: Session) -> int:
         )
     )
     for user in users:
+        for page in db.scalars(
+            select(BioPage).where(BioPage.created_by_user_id == user.id)
+        ):
+            other_admin = db.scalar(
+                select(WorkspaceMember.user_id)
+                .join(User, User.id == WorkspaceMember.user_id)
+                .where(
+                    WorkspaceMember.workspace_id == page.workspace_id,
+                    WorkspaceMember.user_id != user.id,
+                    WorkspaceMember.role.in_(["admin", "owner"]),
+                    User.deleted_at.is_(None),
+                    User.suspended_at.is_(None),
+                )
+                .limit(1)
+            )
+            if other_admin:
+                page.created_by_user_id = None
+                page.published = False
+            else:
+                db.execute(delete(BioLink).where(BioLink.page_id == page.id))
+                db.delete(page)
+        db.flush()
         codes = list(
             db.scalars(select(URL.short_code).where(URL.created_by_user_id == user.id))
         )

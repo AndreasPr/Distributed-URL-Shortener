@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
-function load(file){const c={exports:{},URL,URLSearchParams,require:()=>load('../lib/link-management.ts')};vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,c);return c.exports}
+function load(file){const c={exports:{},URL,URLSearchParams,require:name=>name==='./bio'?require('./load-bio.cjs')():load('../lib/link-management.ts')};vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,c);return c.exports}
 const m=load('../lib/link-management.ts');
 test('tag normalization and title/expiry guards match API rules',()=>{
  assert.equal(JSON.stringify(m.parseTags(' News,news,release-2 ')),JSON.stringify(['news','release-2']));

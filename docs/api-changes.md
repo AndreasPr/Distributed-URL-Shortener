@@ -368,3 +368,33 @@ defaults to 500 (50–2000). Both fail startup validation without echoing bad va
 Environment AND stored state determines effective values; a missing row enables
 the DB side. Environment-only READ_ONLY_MODE remains the recovery control.
 Migration 0013 runs through the existing automatic Alembic startup paths.
+
+## Workspace bio pages (0014)
+
+GET/PUT `/workspaces/{workspace_id}/bio` reuse workspace authorization: GET for
+read principals; PUT requires `links:manage` (admin/owner and corresponding key
+scope), verified human or active verified key creator. Wrong workspace is 404.
+GET returns `{page: null}` or owner presentation, link status/click totals and 30
+approximate daily views (null counts during counter outage). PUT replaces state:
+`handle`, `display_name`, `bio`, `theme`, `published`, optional `delete`, `links`.
+Rows have `title`, `active`, and exactly one of existing page `short_code` or new
+`long_url`. References cannot attach another workspace's or unrelated short link.
+Unknown fields and invalid text return a redacted 422. Handle conflicts return409;
+limits402, daily quota429, disabled publishing/creation503 with Retry-After300.
+All new URLs consume ordinary quotas and run the existing safety/outbox pipeline.
+Removed/replaced rows archive their short links; page deletion archives all its
+links. Destinations are never editable in place.
+
+Public GET `/bio/{handle}` returns display_name, bio, theme and title/short_code
+pairs only. Unknown/unpublished/disabled/creator-suspended/deleted/flag-off pages
+share404. Inactive, archived, deleted, expired and blocked links are omitted.
+No-store/noindex; Redis global cap120/minute fails open on outage. Approximate
+views use per-page UTC-day counters, expire after90 days, and record no visitor
+identity. Existing password and warning flows occur through short links.
+
+Settings: `BIO_PUBLISHING_ENABLED=true`, `FREE_BIO_PAGES=1` (only one supported),
+`FREE_BIO_LINKS=5` (1–100). Runtime registry flag `bio_publishing` can only restrict
+its environment ceiling. Drafts remain editable when publishing is off. Bio pages
+and links appear in tenant usage; Free public defaults come from the same catalog.
+Migration0014 is applied by the existing startup migration path, no manual data
+migration. No billing or indexing approval system is introduced.

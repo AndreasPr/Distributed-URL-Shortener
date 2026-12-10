@@ -90,3 +90,42 @@ class FeatureFlagEvent(Base):
     # Deliberately no FK: account erasure cannot mutate the audit history.
     actor_user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+
+class BioPage(Base):
+    """Presentation only; destination URLs remain exclusively in urls."""
+
+    __tablename__ = "bio_pages"
+    id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), primary_key=True, default=new_id
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("workspaces.id"), unique=True, nullable=False
+    )
+    created_by_user_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), nullable=True
+    )
+    handle: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    bio: Mapped[str] = mapped_column(String(280), nullable=False, default="")
+    theme: Mapped[str] = mapped_column(String(30), nullable=False)
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    disabled_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, nullable=False, server_default=func.now()
+    )
+
+
+class BioLink(Base):
+    __tablename__ = "bio_links"
+    page_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False),
+        ForeignKey("bio_pages.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    url_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("urls.id", ondelete="CASCADE"), primary_key=True
+    )
+    title: Mapped[str] = mapped_column(String(60), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

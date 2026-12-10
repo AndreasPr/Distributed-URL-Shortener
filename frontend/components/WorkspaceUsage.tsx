@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react';
 import {apiClient,type WorkspaceUsage as Usage} from '../lib/api';
 import {useWorkspaceIdentity} from './WorkspaceIdentity';
 import {useDemoMode} from '../lib/auth/demo-route';
-import {meterPercent,resetText} from '../lib/entitlements';
+import {meterPercent,resetText,declarationLabel} from '../lib/entitlements';
 import {Button} from './ui/button';
 export function WorkspaceUsage(){
  const demo=useDemoMode(),shared=useWorkspaceIdentity(),workspace=shared?.identity?.workspace_id;
@@ -23,7 +23,7 @@ export function WorkspaceUsage(){
  {m.used!==null&&<div role="progressbar" aria-label={m.name.replaceAll('_',' ')} aria-valuemin={0} aria-valuemax={m.limit} aria-valuenow={Math.min(m.used,m.limit)} aria-valuetext={`${m.used} of ${m.limit}`} className="h-3 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{width:`${meterPercent(m.used,m.limit)}%`}} /></div>}
  <p className="text-sm">{m.period} · {resetText(m.resets_at)}</p></article>)}</div>
  <h3 className="font-semibold">Planned plans — not final pricing</h3><div className="flex flex-wrap gap-3">{data.plans.filter(p=>p.status==='planned').map(p=><div key={p.id} className="rounded border p-3"><p className="capitalize">{p.id} — Planned</p><Button disabled>Billing is not available yet</Button></div>)}</div>
- <ul>{data.declared.map(p=><li key={p.name}>{p.name.replaceAll('_',' ')} — planned, not enforced</li>)}</ul>
+ <ul>{data.declared.map(p=><li key={p.name}>{p.name.replaceAll('_',' ')} — {declarationLabel(p)}</li>)}</ul>
  </>}
  </section>;
 }

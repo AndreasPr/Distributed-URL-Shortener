@@ -403,3 +403,65 @@ def usage(
     workspace = workspace_for(db, principal, workspace_id)
     response.headers["Cache-Control"] = "no-store"
     return workspace_usage(db, principal, workspace)
+
+
+@router.get("/workspaces/{workspace_id}/bio")
+def get_bio(
+    workspace_id: UUID,
+    response: Response,
+    principal: Principal = Depends(require_permission("workspaces:read")),
+    db: Session = Depends(get_db),
+):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services.bio_pages import owner_view
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        workspace_for(db, principal, workspace_id)
+        return owner_view(db, principal.workspace_id)
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            503, "Bio unavailable", headers={"Cache-Control": "no-store"}
+        ) from None
+
+
+@router.put("/workspaces/{workspace_id}/bio")
+async def put_bio(
+    workspace_id: UUID,
+    request: Request,
+    response: Response,
+    principal: Principal = Depends(require_permission("links:manage")),
+    db: Session = Depends(get_db),
+):
+    from pydantic import ValidationError
+
+    from app.services.bio_pages import BioInput, save_page
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        workspace_for(db, principal, workspace_id)
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            503, "Bio unavailable", headers={"Cache-Control": "no-store"}
+        ) from None
+    try:
+        payload = BioInput.model_validate(await request.json())
+    except (ValidationError, ValueError, TypeError):
+        # Never echo Pydantic input, locations or submitted presentation text.
+        raise HTTPException(
+            422, "Invalid bio input", headers={"Cache-Control": "no-store"}
+        ) from None
+    try:
+        return save_page(db, principal, payload)
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            503, "Bio unavailable", headers={"Cache-Control": "no-store"}
+        ) from None

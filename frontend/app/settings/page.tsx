@@ -2,10 +2,16 @@
 import { WorkspaceUsage } from "../../components/WorkspaceUsage";
 import { SettingsNav } from "../../components/SettingsNav";
 import { designFont } from "../../lib/design-font";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Button } from "../../components/ui/button";
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(subscribe, clientReady, serverReady);
   return (
     <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
       <SettingsNav />
@@ -21,7 +27,7 @@ export default function SettingsPage() {
             <Button
               key={value}
               variant="outline"
-              aria-pressed={theme === value}
+              aria-pressed={mounted && theme === value}
               onClick={() => setTheme(value)}
               className="capitalize"
             >

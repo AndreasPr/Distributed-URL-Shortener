@@ -30,7 +30,7 @@ def test_registry_ceiling_missing_ttl_failure_and_privacy(monkeypatch, caplog):
     snap.publish("llm", True)
     monkeypatch.setattr(settings, "LLM_ENABLED", False)
     assert not snap.effective("llm")
-    assert len(flags.REGISTRY) == 5
+    assert len(flags.REGISTRY) == 6
     with pytest.raises(KeyError):
         snap.effective("fake-control")
 
@@ -146,7 +146,7 @@ def test_api_contract_and_public_privacy(flag_client, db_session):
     client, identity = flag_client
     response = client.get('/admin/flags')
     assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
-    assert len(response.json()['flags']) == 5
+    assert len(response.json()['flags']) == 6
     response = client.patch('/admin/flags/llm',json={'enabled':False,'reason':'private incident text'})
     assert response.status_code == 200 and response.json()['changed']
     assert response.headers['cache-control'] == 'no-store'
