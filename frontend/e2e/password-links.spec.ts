@@ -1,5 +1,7 @@
+import {recordRequestEvidence} from './helpers/request-evidence';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+recordRequestEvidence();
 const origin='http://127.0.0.1:3199', secret='synthetic-password-only';
 async function login(page:Page, viewer=false) {
  await page.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.turnstile={render:(el,o)=>{o.callback("fixture");return "id"},remove:()=>{}}'}));
@@ -32,7 +34,9 @@ test('create, change and remove password with explicit confirmation',async({page
 });
 test('viewer has no password controls and demo remains memory only',async({page})=>{
  await login(page,true);await expect(page.getByText('This workspace is read-only for viewers.',{exact:false})).toBeVisible();await expect(page.getByText('Password protect this link',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/^Edit /})).toHaveCount(0);
- let network=0;page.on('request',r=>{if(r.url().startsWith(origin))network++});await page.goto('/demo/dashboard');await expect(page.getByText('Password protection needs a real workspace.')).toBeVisible();await expect(page.getByText('Password protect this link',{exact:true})).toHaveCount(0);expect(network).toBe(0);
+ // Finish dashboard startup before counting requests for the demo visit.
+ await page.waitForLoadState('networkidle');
+ let network=0;page.on('request',r=>{if(r.url().startsWith(origin))network++});await page.goto('/demo/dashboard');await page.waitForLoadState('networkidle');await expect(page.getByText('Password protection needs a real workspace.')).toBeVisible();await expect(page.getByText('Password protect this link',{exact:true})).toHaveCount(0);expect(network).toBe(0);
 });
 for(const theme of ['light','dark'])test(`password accessibility and phone layout ${theme}`,async({page})=>{
  await page.addInitScript(theme=>localStorage.setItem('relaymark-theme',theme),theme);await page.setViewportSize({width:320,height:900});const response=await page.goto('/unlock/fixture');expect(response?.headers()['cache-control']).toContain('no-store');expect(response?.headers()['referrer-policy']).toBe('no-referrer');await page.getByLabel('Show password',{exact:true}).click();await expect(page.getByLabel('Link password',{exact:true})).toHaveAttribute('type','text');expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
