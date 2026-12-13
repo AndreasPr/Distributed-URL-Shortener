@@ -1,8 +1,10 @@
+import {recordRequestEvidence} from './helpers/request-evidence';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 test.beforeEach(async ({page}) => {
  await page.route('https://challenges.cloudflare.com/**',route=>route.fulfill({contentType:'application/javascript',body:'window.turnstile={render:(el,o)=>{o.callback("fixture");return "test"},remove:()=>{}}'}));
 });
+recordRequestEvidence();
 const api='http://127.0.0.1:3199';
 const secret='fixture-only-key-secret-never-real';
 const initial={id:1,name:'Build script',prefix:'fixture1',scopes:['read'],created_at:'2026-11-27T12:34:00',last_used_at:null,revoked_at:null as string|null};
@@ -58,7 +60,12 @@ test('revoke cancel preserves key, confirmation revokes named key',async({page})
 for(const role of ['member','viewer','owner']) test(`permissions explain denial: ${role}`,async({page})=>{
  let me=0;await page.route(`${api}/me`,async route=>{me++;const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),role}});});
  await page.route(`${api}/api-keys`,route=>route.fulfill({status:403,json:{detail:'Forbidden'}}));
- await login(page);await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'API keys',exact:true}).click();
+ await login(page);
+ // A URL change does not mean the Next Link has hydrated. Before hydration an
+ // anchor click loads a second document, each with its own initial /me.
+ await expect(page.getByRole('combobox',{name:'Workspace',exact:true})).toBeEnabled();
+ await page.waitForLoadState('networkidle');
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'API keys',exact:true}).click();
  await expect(page.getByLabel('Key access')).toContainText('Only workspace owners and admins');await expect(page.getByRole('button',{name:'Create key',exact:true})).toHaveCount(0);expect(me).toBe(1);
 });
 test('workspace change clears visible secret and reloads with new workspace header',async({page})=>{

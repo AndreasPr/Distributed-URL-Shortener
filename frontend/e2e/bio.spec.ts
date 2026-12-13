@@ -31,7 +31,12 @@ test('editor saves publishes reorders unpublishes and deletes; preview is plain 
  expect(data).toBeNull();status=402;await page.getByLabel('Handle',{exact:true}).fill('retry-page');await page.getByLabel('Display name',{exact:true}).fill('Retry');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('Plan limit reached');
 });
 for(const role of ['viewer','member'])test(`bio editor read-only ${role}`,async({page})=>{
- await page.route(api+'/me',async r=>{const response=await r.fetch();await r.fulfill({response,json:{...await response.json(),role}})});await page.route(api+'/workspaces/*/bio',r=>r.fulfill({json:{page:null}}));await login(page);await page.goto('/app/bio');await expect(page.getByText('This page is read-only.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Save',exact:true})).toHaveCount(0);
+ await page.route(api+'/me',async r=>{const response=await r.fetch();await r.fulfill({response,json:{...await response.json(),role}})});await page.route(api+'/workspaces/*/bio',r=>r.fulfill({json:{page:null}}));await login(page);await page.goto('/app/bio');
+ // Read-only copy is visible even before identity resolves. Wait for the loaded
+ // editor so this assertion tests the actual role, not the loading state.
+ await expect(page.getByLabel('Handle',{exact:true})).toBeVisible();
+ await expect(page.getByText('This page is read-only.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Save',exact:true})).toHaveCount(0);
+ await page.unrouteAll({behavior:'wait'});
 });
 test('demo editor is local and owner editor retains the service banner',async({page})=>{
  const seen:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))seen.push(r.url())});await page.goto('/demo/app/bio');await expect(page.getByText('Sample — changes stay in memory', {exact:false})).toBeVisible();await page.getByLabel('Display name',{exact:true}).fill('Local edit');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('status')).toContainText('Page saved');expect(seen).toEqual([]);

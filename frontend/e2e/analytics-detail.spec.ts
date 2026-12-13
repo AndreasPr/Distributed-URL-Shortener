@@ -1,5 +1,7 @@
+import {recordRequestEvidence} from './helpers/request-evidence';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+recordRequestEvidence();
 const origin='http://127.0.0.1:3199';
 const link={short_code:'one',long_url:'https://example.com/plain-text',created_at:'2026-01-01T12:00:00Z',expires_at:null,click_count:2};
 const analytics={short_code:'one',total_clicks:2,timestamps:[new Date().toISOString(),new Date().toISOString()]};
@@ -58,7 +60,18 @@ for(const theme of ['light','dark']) test(`analytics, detail and health axe and 
   await page.goto(path);await expect(page.locator('main[data-design="v2"]')).toBeVisible();
   if(path!=='/health') await expect(page.getByRole('region',{name:'Click analytics'})).toBeVisible();else await expect(page.getByRole('heading',{name:'Current controls'})).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
-  await page.setViewportSize({width:320,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.setViewportSize({width:320,height:900});
+  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+  if(path!=='/health') {
+   // Wait for Recharts' ResizeObserver update, not for the overflow assertion
+   // to become true: a persistent layout defect must still fail below.
+   await expect.poll(()=>page.getByRole('region',{name:'Click analytics'}).evaluate(region=>{
+    const container=region.querySelector('.recharts-responsive-container');
+    const chart=container?.querySelector('.recharts-wrapper');
+    return !!container&&!!chart&&Math.round(container.getBoundingClientRect().width)===Math.round(chart.getBoundingClientRect().width);
+   })).toBe(true);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.screenshot({path:`/tmp/analytics-${theme}-${path.split('?')[0].replaceAll('/','-')}.png`,fullPage:true});
  }
 });
