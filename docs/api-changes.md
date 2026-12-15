@@ -398,3 +398,30 @@ its environment ceiling. Drafts remain editable when publishing is off. Bio page
 and links appear in tenant usage; Free public defaults come from the same catalog.
 Migration0014 is applied by the existing startup migration path, no manual data
 migration. No billing or indexing approval system is introduced.
+
+## 15.13h — informational creation attribution
+
+Migration 0015 adds nullable `urls.created_via` (human/api/agent) and `agent_label`
+(up to 40 characters). Existing rows remain NULL; no backfill. Deployment's existing
+`alembic upgrade head` / hosted startup migration applies this automatically.
+
+- POST /shorten and successful POST /urls/bulk rows add `created_via` and
+  `agent_label`; private GET /urls and GET /urls/{code} expose the same fields.
+- GET /urls accepts `created_via=human|api|agent|unknown`, combined with existing
+  filters and pagination. Unknown selects NULL; invalid values return 422.
+- GET /workspaces/{id}/usage adds `attribution: {human,api,agent,unknown}` counts of
+  non-deleted workspace links (archived included), using one grouped query. These
+  are informational counts, not quota meters.
+- Personal link exports include the fields; PATCH rejects them. No public bio
+  response, audit record, click event or telemetry label includes the agent label.
+- User sessions always record human, ignoring attribution headers. API keys record
+  api unless `X-Relaymark-Client` is exactly `mcp` (case/whitespace sensitive), then
+  agent. Optional `X-Relaymark-Agent-Label` is NFC-normalized, trimmed and limited
+  to 1–40 characters from `[A-Za-z0-9 ._:/-]`; invalid values are dropped silently.
+  It is stored only for agent rows. The MCP client adds these headers and reads
+  optional `MCP_AGENT_LABEL` from its environment; default none.
+
+The label is self-reported, not proof of an agent or person. Attribution must never
+be used for authorization, billing or abuse decisions. No API route was added;
+MAX_ROUTES stays 47 / 1,952 series, with the existing 2,000 ceiling. The CLI has no
+link-creation command and is unchanged. Other non-request creation retains NULL.

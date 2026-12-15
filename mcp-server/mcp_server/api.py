@@ -35,6 +35,9 @@ def request(method: str, path: str, *, params=None, body=None):
         raise APIError("https_required")
     if not settings.MCP_API_KEY:
         raise APIError("missing_api_key")
+    headers = {"X-API-Key": settings.MCP_API_KEY, "X-Relaymark-Client": "mcp"}
+    if settings.MCP_AGENT_LABEL:
+        headers["X-Relaymark-Agent-Label"] = settings.MCP_AGENT_LABEL
     try:
         with httpx.Client(
             timeout=settings.MCP_HTTP_TIMEOUT_SECONDS,
@@ -44,7 +47,7 @@ def request(method: str, path: str, *, params=None, body=None):
             with client.stream(
                 method,
                 settings.MCP_API_BASE_URL.rstrip("/") + path,
-                headers={"X-API-Key": settings.MCP_API_KEY},
+                headers=headers,
                 params=params,
                 json=body,
             ) as response:

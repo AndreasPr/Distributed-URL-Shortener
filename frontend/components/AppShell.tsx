@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Link2,
+  Code2,
   ChartNoAxesCombined,
   ShieldCheck,
   KeyRound,
@@ -46,6 +47,7 @@ import { designFont } from "../lib/design-font";
 import { hasNotFoundPage } from "../lib/system-page";
 const pages = [
   { href: "/dashboard", label: "Links", icon: Link2 },
+  { href: "/app/mcp", label: "MCP tools", icon: Code2 },
   { href: "/app/bio", label: "Bio page", icon: Link2 },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/flagged", label: "Review queue", icon: ShieldCheck },

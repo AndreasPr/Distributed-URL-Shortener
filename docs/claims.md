@@ -93,3 +93,9 @@ results do not establish durable delivery on Render Free.
 
 Views are approximate Redis counters, not unique visitors; bots are not filtered.
 No uploads, indexing promise, verified-identity badge or new destination bypass.
+
+### Creation attribution — step 15.13h
+
+| Claim | Status | Evidence and limits | Reproduce |
+| --- | --- | --- | --- |
+| A user-session request cannot record an agent origin; API-key origins and labels are informational and self-reported | VERIFIED (local automated tests) | [Rule and HTTP path matrix](../tests/test_link_attribution.py), [span privacy](../tests/test_trace_privacy.py), [MCP transport tests](../mcp-server/tests/test_protocol.py). Covers single, bulk and bio creation, workspace isolation and immutable response fields. Does not identify a real agent, attribute clicks or prove hosted deployment. | `.venv/bin/pytest tests/test_link_attribution.py tests/test_trace_privacy.py --no-cov`; `make mcp-test` |

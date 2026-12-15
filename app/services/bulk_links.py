@@ -129,7 +129,10 @@ def validate_rows(db, rows):
     return results, clean
 
 
-def run_bulk(db, principal, rows, *, commit=False):
+def run_bulk(db, principal, rows, *, commit=False, headers=None):
+    from app.services.link_attribution import creation_attribution
+
+    attribution = creation_attribution(principal, headers)
     enforce_bulk_enabled()
     enforce_bulk_rows(len(rows))
     user = creation_user(db, principal, lock=commit)
@@ -160,6 +163,7 @@ def run_bulk(db, principal, rows, *, commit=False):
                 created_by=str(principal.id),
                 workspace_id=principal.workspace_id,
                 created_by_user_id=user.id,
+                attribution=attribution,
             )
             row = db.scalar(
                 select(URL).where(
@@ -207,7 +211,7 @@ def run_bulk(db, principal, rows, *, commit=False):
         delete_cache(code)
     return {
         "rows": [
-            {"row": i, "status": "created", "short_code": code}
+            {"row": i, "status": "created", "short_code": code, **attribution.fields()}
             for i, code in enumerate(created, 1)
         ]
     }

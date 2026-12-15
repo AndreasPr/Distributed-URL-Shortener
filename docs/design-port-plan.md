@@ -37,7 +37,7 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/app/DashboardPage.tsx` | /dashboard | exists-differs | GET /urls; prototype aggregate metrics are simulated |
 | `pages/app/LinkDetailPage.tsx` | /links/[code], /demo/links/[code] | exists-differs (read-only detail implemented 15.12f) | Status/clicks plus latest-100 destination lookup; absent destination labelled. Edit/rules/password still need new contracts and are out of this step. |
 | `pages/app/LinksPage.tsx` | /dashboard | exists-differs | GET /urls, POST /shorten, DELETE /urls/{code}; edit/bulk/tags unavailable |
-| `pages/app/McpPage.tsx` | MCP docs/UI | new-UI-only | Existing separate MCP server via HTTP API; no hosted MCP registration API |
+| `pages/app/McpPage.tsx` | /app/mcp; /demo/app/mcp | implemented subset (15.13h) | Generated tools, private stdio setup and real creation-origin counts; no hosted registration, per-agent permissions or click attribution |
 | `pages/app/settings/AccountPage.tsx` | /account | exists-differs (implemented 15.12g) | Trusted shared /me; profile, export, confirmed global sign-out and existing typed DELETE gate; no fabricated fields |
 | `pages/app/settings/AuditPage.tsx` | /app/settings/audit | exists-differs (implemented 15.12h) | Existing workspace audit, owner/admin; labels and latest-100 limit, no fabricated history |
 | `pages/app/settings/BillingPage.tsx` | none | out-of-scope | No paid plans, invoices or payment provider |
@@ -410,3 +410,20 @@ the Turnstile form. Bio publishing is the sixth runtime gate. Settings labels ea
 catalog declaration from its own enforcement status. Public Free copy and demo
 limits use the generated catalog; no paid-plan control changes.
 See [verification](design-link-in-bio-verification.md) and ADR 0062.
+
+
+## Step 15.13h — informational creation attribution
+
+Private table/detail badges and origin filters distinguish Human, API, Agent
+(self-reported) and Unknown. NULL historical rows are not backfilled. Shared
+creation logic covers shorten, bulk and bio; scopes, quotas, entitlements, kill
+switches and redirect behavior remain unchanged. There is no link-creation CLI.
+
+The MCP page consumes the existing workspace usage endpoint and generated TOOLS
+manifest, with a placeholder config snippet and a secret warning. The only demo
+router addition is /demo/app/mcp, labeled Sample and in memory. The prototype's
+fake package/registration, tool execution and agent telemetry are not ported.
+Any earlier idea of attributing MCP-fetched clicks was wrong: the existing MCP
+HTTP boundary never follows redirects and its status tool creates no clicks.
+No click attribution is built. Origin/label are never decision inputs for access,
+billing or abuse. See ADR 0063 and design-agent-attribution-verification.md.

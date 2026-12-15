@@ -34,9 +34,15 @@ export class DemoAPIClient implements URLClient {
 
   private deleted = new Map<string, URLEntry>()
   private daily = {day:new Date().toISOString().slice(0,10),count:0}
-  async getWorkspaceUsage() { return sampleUsage(); }
+  async getWorkspaceUsage() {
+    const attribution={human:0,api:0,agent:0,unknown:0};
+    for(const row of this.rows)attribution[row.created_via||'unknown']++;
+    return {...sampleUsage(),attribution};
+  }
   private sequence = 30
   private rows: URLEntry[] = Array.from({ length: 30 }, (_, i) => ({
+    created_via: (['human','api','agent',null] as const)[i%4],
+    agent_label: i%4===2?'Sample assistant':null,
     short_code: `sample${String(i + 1).padStart(2, '0')}`,
     long_url: `https://example.com/${['articles', 'guides', 'events', 'projects', 'news'][i % 5]}/${i + 1}`,
     title: null, tags: [], archived_at: null, expires_at: null, created_at: '2026-01-01T12:00:00Z', click_count: (i * 17 + 12) % 100,
@@ -62,7 +68,7 @@ export class DemoAPIClient implements URLClient {
     let code=customAlias;
     while(!code){const candidate=`demo${++this.sequence}`;if(!this.rows.some(r=>r.short_code===candidate)&&!this.deleted.has(candidate))code=candidate;}
     if (this.rows.some(row => row.short_code === code)) throw new Error('Alias is already taken in this tab.')
-    const row = { title: null, tags: [], archived_at: null, expires_at: expiresAt || null, short_code: code, long_url: url.href, created_at: new Date().toISOString(), click_count: 0 }
+    const row = { created_via:'human' as const, agent_label:null, title: null, tags: [], archived_at: null, expires_at: expiresAt || null, short_code: code, long_url: url.href, created_at: new Date().toISOString(), click_count: 0 }
     this.rows.unshift(row)
     this.daily.count++
     return { ...row }
@@ -95,16 +101,16 @@ export class DemoAPIClient implements URLClient {
     // No await during the mutation: one atomic tab-memory operation.
     const reserved=new Set([...this.rows.map(r=>r.short_code),...this.deleted.keys(),...rows.flatMap(r=>r.alias?[r.alias]:[])]);
     const nextCode=()=>{let code='';do{code=`demo${++this.sequence}`}while(reserved.has(code));reserved.add(code);return code;};
-    const added=rows.map(row=>({short_code:row.alias||nextCode(),long_url:row.long_url,title:row.title?.trim()||null,tags:parseTags(row.tags||[]),expires_at:row.expires_at||null,archived_at:null,created_at:new Date().toISOString(),click_count:0}));
+    const added=rows.map(row=>({created_via:'human' as const,agent_label:null,short_code:row.alias||nextCode(),long_url:row.long_url,title:row.title?.trim()||null,tags:parseTags(row.tags||[]),expires_at:row.expires_at||null,archived_at:null,created_at:new Date().toISOString(),click_count:0}));
     this.rows.unshift(...added);this.daily.count+=added.length;
     return {rows:added.map((row,i)=>({row:i+1,status:'created',short_code:row.short_code}))};
   }
   async listUrls(limit = 20) { return this.searchUrls({limit}); }
-  async searchUrls({q='',tag='',status='active',limit=20,offset=0}: LinkSearch = {}) {
+  async searchUrls({q='',tag='',status='active',limit=20,offset=0,created_via}: LinkSearch = {}) {
     if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Limit must be 1–100.');
     if(!Number.isInteger(offset)||offset<0||q.length>100||!['active','archived','all'].includes(status))throw new Error('Invalid search.');
     const normalized=tag ? normalizeTag(tag) : '';
-    return this.rows.filter(row=>(status==='all'||!!row.archived_at===(status==='archived')) && (!normalized||row.tags?.includes(normalized)) && [row.short_code,row.long_url,row.title||''].some(value=>value.toLowerCase().includes(q.toLowerCase())))
+    return this.rows.filter(row=>(!created_via||(row.created_via||'unknown')===created_via)&&(status==='all'||!!row.archived_at===(status==='archived')) && (!normalized||row.tags?.includes(normalized)) && [row.short_code,row.long_url,row.title||''].some(value=>value.toLowerCase().includes(q.toLowerCase())))
       .slice(offset,offset+limit).map(row=>({...row,tags:[...(row.tags||[])]}));
   }
   async getUrl(code: string) {

@@ -1,4 +1,5 @@
-export type LinkSearch = {q?: string; tag?: string; status?: 'active' | 'archived' | 'all'; limit?: number; offset?: number};
+import type { AttributionFilter } from './link-attribution';
+export type LinkSearch = {created_via?: AttributionFilter;q?: string; tag?: string; status?: 'active' | 'archived' | 'all'; limit?: number; offset?: number};
 export type LinkPatch = {title?: string | null; tags?: string[]; archived?: boolean; expires_at?: string | null};
 export function normalizeTag(value: string): string {
   const tag=value.trim().toLowerCase();
@@ -26,11 +27,16 @@ export function validatePatch(patch: LinkPatch): LinkPatch {
   return result;
 }
 export function readLinkFilters(params: URLSearchParams): LinkSearch {
-  const status=params.get('status');return {q:params.get('q')||'',tag:params.get('tag')||'',status:status==='archived'||status==='all'?status:'active'};
+  const status=params.get('status'),via=params.get('created_via');return {...(isAttributionFilter(via)?{created_via:via}:{}),q:params.get('q')||'',tag:params.get('tag')||'',status:status==='archived'||status==='all'?status:'active'};
 }
 export function linkQuery(filters: LinkSearch): string {
   const query=new URLSearchParams();
+  if(isAttributionFilter(filters.created_via))query.set("created_via",filters.created_via);
   if(filters.q)query.set('q',filters.q);if(filters.tag)query.set('tag',filters.tag);
   if(filters.status&&filters.status!=='active')query.set('status',filters.status);
   if(filters.limit!==undefined)query.set('limit',String(filters.limit));if(filters.offset)query.set('offset',String(filters.offset));return query.toString();
+}
+
+export function isAttributionFilter(value: unknown): value is AttributionFilter {
+  return typeof value === 'string' && ['human','api','agent','unknown'].includes(value);
 }

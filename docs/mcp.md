@@ -201,3 +201,36 @@ empty successful queue. Create, analytics and URL status retain scoped API-key
 access. A future human-token transport is required before the global demo prompts
 can succeed again. Authorized response-shape contract fixtures are not evidence
 that API keys can access platform endpoints.
+
+## Link attribution and MCP setup page (15.13h)
+
+The single HTTP boundary sends `X-Relaymark-Client: mcp` on every API call. Set
+optional `MCP_AGENT_LABEL` in the private client environment to identify a workflow
+for display (for example `Local assistant`). It defaults to none. The label is
+NFC-normalized, trimmed and limited to 1–40 ASCII characters from
+`[A-Za-z0-9 ._:/-]`; invalid values are silently omitted. Never put a secret or
+personal data in it. When present it is sent as `X-Relaymark-Agent-Label`.
+
+API-key creation with the exact mcp header records agent; ordinary API-key creation
+records api. User sessions always record human regardless of headers. These are
+**self-reported informational labels**, never proof of identity, authorization,
+billing or abuse signals. MCP status does not follow redirects or create clicks;
+there is no agent click analytics. Read/write gates and scopes are unchanged.
+The existing MCP output schema continues discarding fields outside each tool's
+contract; the API creation fixture now records its additive attribution fields.
+
+`/app/mcp` is a read-only setup/manifest/counts page available to all workspace roles.
+`/demo/app/mcp` shows labeled in-memory Sample counts and makes no API calls.
+The config snippet above is reused with placeholders and no API key. Tool definitions
+are generated without importing settings or contacting services:
+
+```sh
+.venv/bin/python scripts/generate_mcp_manifest.py
+.venv/bin/python -m pytest tests/test_mcp_manifest.py
+```
+
+The manifest is checked in at `frontend/lib/mcp-manifest.json`. The stale-file test
+fails if TOOLS changes without regeneration. Required scopes are extracted from
+the TOOLS descriptions; the page also explains the existing human-platform-admin
+limitation above. Hosted registration, per-agent permissions and click attribution
+remain explicitly unavailable, with no promised release date.

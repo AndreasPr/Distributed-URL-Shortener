@@ -457,7 +457,7 @@ async def put_bio(
             422, "Invalid bio input", headers={"Cache-Control": "no-store"}
         ) from None
     try:
-        return save_page(db, principal, payload)
+        return save_page(db, principal, payload, headers=request.headers)
     except HTTPException:
         raise
     except Exception:

@@ -42,6 +42,8 @@
     "coverage": "best_effort_since_deployment; completed_minutes; async_clicks"
   },
   "create": {
+    "created_via": "agent",
+    "agent_label": "Fixture assistant",
     "short_code": "new-fixture"
   },
   "review": {

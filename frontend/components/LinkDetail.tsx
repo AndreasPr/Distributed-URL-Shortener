@@ -1,4 +1,5 @@
 'use client';
+import { OriginBadge } from "./OriginBadge";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,7 +45,7 @@ export default function LinkDetail({code}: {code: string}) {
         <h2 className="text-xl break-words">{result.link.title || code}</h2><div className="flex flex-wrap gap-2">{result.link.tags?.map(tag=><Badge key={tag} variant="secondary">{tag}</Badge>)}</div>
         {result.status.status==='archived' && <p>Archived: redirects are paused. This link still counts toward your workspace cap; delete to free capacity.</p>}
         {result.link.password_protected && <Badge variant="secondary">Password protected</Badge>}
-        <p>Status: <Badge variant="secondary">{result.status.status}</Badge></p>
+        <OriginBadge link={result.link}/><p>Status: <Badge variant="secondary">{result.status.status}</Badge></p>
         <p>Expiry: {result.status.expires_at ? formatDate(result.status.expires_at) : 'No expiry'}</p>
         <p>Safety review: {result.status.verdict ?? 'Not available'}</p>
         <><p className="break-all">Destination: {result.link.long_url}</p><p>Created: {formatDate(result.link.created_at)}</p></>

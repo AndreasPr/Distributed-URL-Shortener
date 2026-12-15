@@ -42,6 +42,7 @@ from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
 from app.services.bulk_links import run_bulk
 from app.services.feature_flags import FlagChange, admin_view, set_flag
+from app.services.link_attribution import creation_attribution
 from app.services.url_service import LinkExpiredError, LinkPasswordRequired, URLService
 from app.services.usage import require_usage_admin, usage_snapshot
 
@@ -62,11 +63,13 @@ analytics_service = AnalyticsService()
 )
 def create_short_url(
     req: URLCreate,
+    request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
 ):
     from app.services.trust import consume_creation, creation_user, destination_denied
 
+    attribution = creation_attribution(key, request.headers)
     owner = creation_user(db, key)
     if destination_denied(db, str(req.long_url)):
         raise HTTPException(
@@ -86,29 +89,32 @@ def create_short_url(
             created_by=str(key.id),
             workspace_id=key.workspace_id,
             created_by_user_id=owner.id,
+            attribution=attribution,
             **({"password": req.password} if req.password is not None else {}),
         )
     except AliasTakenError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return {"short_code": code}
+    return {"short_code": code, **attribution.fields()}
 
 
 @router.post("/urls/bulk/validate", summary="Preview bulk rows without consuming quota")
 def bulk_validate(
     req: BulkRequest,
+    request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
 ):
-    return run_bulk(db, key, req.rows)
+    return run_bulk(db, key, req.rows, headers=request.headers)
 
 
 @router.post("/urls/bulk", summary="Create all rows in one transaction")
 def bulk_create(
     req: BulkRequest,
+    request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
 ):
-    return run_bulk(db, key, req.rows, commit=True)
+    return run_bulk(db, key, req.rows, commit=True, headers=request.headers)
 
 
 @router.get("/analytics/{short_code}")
@@ -135,6 +141,9 @@ def list_urls(
     tag: str | None = Query(default=None),
     status: Literal["active", "archived", "all"] = Query(default="active"),
     offset: int = Query(default=0, ge=0),
+    created_via: Literal["human", "api", "agent", "unknown"] | None = Query(
+        default=None
+    ),
     key: Principal = Depends(require_read),
     db: Session = Depends(get_db),
 ):
@@ -152,6 +161,7 @@ def list_urls(
             tag=tag,
             status=status,
             offset=offset,
+            created_via=created_via,
         )
     except Exception as exc:
         logger.exception("Failed to list URLs")

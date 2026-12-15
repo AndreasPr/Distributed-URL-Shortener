@@ -372,3 +372,29 @@ def test_bio_routes_redact_presentation_and_destinations(db_session, monkeypatch
             assert text not in evidence
     finally:
         FastAPIInstrumentor.uninstrument_app(app);instrumentor.uninstrument();provider.shutdown()
+
+
+def test_agent_label_never_exported_in_spans(monkeypatch):
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services.link_attribution import Attribution
+
+    sentinel = 'PRIVATE-SENTINEL-AGENT'
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    monkeypatch.setattr(module, 'tracer', provider.get_tracer('attribution-test'))
+    service = module.URLService()
+    service.repo = Mock()
+    service.repo.create_with_code.return_value = 'fixture'
+    monkeypatch.setattr(module, 'enqueue_created', Mock())
+    monkeypatch.setattr(module, 'delete_cache', Mock())
+    try:
+        service.shorten(Mock(), 'https://example.com', attribution=Attribution('agent', sentinel))
+        with provider.get_tracer('headers').start_as_current_span('request') as span:
+            span.set_attribute('http.request.header.x_relaymark_agent_label', sentinel)
+            span.set_attribute('db.statement', sentinel)
+        spans = exporter.get_finished_spans()
+        assert spans
+        assert all(sentinel not in s.to_json() for s in spans)
+    finally:
+        provider.shutdown()

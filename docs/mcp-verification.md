@@ -538,3 +538,22 @@ cd mcp-server && /Users/andreaspriftis/Desktop/projects/distributed-URL-Shortene
 The recorded fixture is checked by tests/test_mcp_api_contract.py on every ordinary
 backend test run. No production data or credentials are included. Existing endpoint
 statuses are unchanged; new endpoint contracts are listed in api-changes.md.
+
+## Step 15.13h: creation attribution (December 13, 2026)
+
+The single API transport now sends `X-Relaymark-Client: mcp` on every call and
+optionally the sanitized `MCP_AGENT_LABEL` as `X-Relaymark-Agent-Label`. These
+are self-reported creation labels, not authorization or agent identity proof.
+`make mcp-test` exited 0: **51 passed in 0.88s**, with Black, isort, Flake8 and
+mypy passing. `test_protocol.py` exercises all tools, transport headers and audit
+redaction; `test_attribution.py` compares sanitizer vectors with the backend.
+The recorded contract comes from the actual FastAPI handlers with a synthetic
+MCP header and is replayed by MCP tests; additive creation fields do not change
+tool outputs or write gates. No live MCP/API/provider was contacted.
+
+The UI tool manifest is generated with `python3 scripts/generate_mcp_manifest.py`;
+`tests/test_mcp_manifest.py` fails if it is stale. Global platform-admin endpoints
+still require a human platform-admin Principal; an MCP admin-scope API key does
+not acquire that privilege. Status calls and transport redirects are unchanged:
+no redirect click or agent-click attribution is introduced. See
+[the complete gate record](design-agent-attribution-verification.md).

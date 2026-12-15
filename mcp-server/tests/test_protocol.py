@@ -34,6 +34,8 @@ def transport(monkeypatch):
     def send(client, request, **kwargs):
         calls.append(request)
         assert request.headers["X-API-Key"] == "private-test-key"
+        assert request.headers["X-Relaymark-Client"] == "mcp"
+        assert request.headers.get("X-Relaymark-Agent-Label") == settings.MCP_AGENT_LABEL
         if request.url.path.endswith("/review"):
             return httpx.Response(204, request=request)
         return httpx.Response(200, json=replies[request.url.path], request=request)
@@ -50,6 +52,7 @@ def transport(monkeypatch):
 @pytest.mark.anyio
 async def test_all_api_tools_over_mcp(transport, monkeypatch, caplog):
     monkeypatch.setattr(settings, "MCP_ALLOW_WRITE", True)
+    monkeypatch.setattr(settings, "MCP_AGENT_LABEL", "PRIVATE-SENTINEL-AGENT")
     caplog.set_level(logging.INFO, logger="mcp.audit")
     cases = {
         "create_short_url": {
@@ -75,6 +78,7 @@ async def test_all_api_tools_over_mcp(transport, monkeypatch, caplog):
     assert all(r["outcome"] == "ok" and r["duration_ms"] >= 0 for r in logs)
     assert "private-test-key" not in caplog.text and "token=secret" not in caplog.text
     assert "https://" not in caplog.text
+    assert "PRIVATE-SENTINEL-AGENT" not in caplog.text
 
 
 @pytest.mark.anyio

@@ -19,14 +19,14 @@ export default function DashboardPage() {
   const router=useRouter(), pathname=usePathname(), params=useSearchParams()
   const query=`${params}`
   const filters=readLinkFilters(new URLSearchParams(`${query}`))
-  const filtered=!!(filters.q||filters.tag||filters.status!=='active')
+  const filtered=!!(filters.q||filters.tag||filters.created_via||filters.status!=='active')
   const [hasMore,setHasMore]=useState(false)
   const controller=useRef<AbortController|null>(null)
   function changeFilters(change:Record<string,string>) {
     const next=new URLSearchParams(params.toString());Object.entries(change).forEach(([key,value])=>{if(value&&value!=='active')next.set(key,value);else next.delete(key)});
     router.replace(pathname+(next.toString()?'?'+next.toString():''),{scroll:false})
   }
-  const clearFilters=()=>changeFilters({q:'',tag:'',status:''})
+  const clearFilters=()=>changeFilters({q:'',tag:'',status:'',created_via:''})
   const [status, setStatus] = useState('Checking')
   const [urls, setUrls] = useState<URLEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -64,8 +64,9 @@ export default function DashboardPage() {
         <label htmlFor="link-search">Search links<Input id="link-search" maxLength={100} value={filters.q} onChange={e=>changeFilters({q:e.target.value})}/></label>
         <div><label htmlFor="link-status">Status</label><select id="link-status" className="block min-h-11 w-full rounded border bg-background px-2" value={filters.status} onChange={e=>changeFilters({status:e.target.value})}><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></div>
         <label htmlFor="link-tag">Tag filter<Input id="link-tag" maxLength={32} value={filters.tag} onChange={e=>changeFilters({tag:e.target.value})}/></label>
+        <div><label htmlFor="link-origin">Created via</label><select id="link-origin" className="block min-h-11 w-full rounded border bg-background px-2" value={filters.created_via||''} onChange={e=>changeFilters({created_via:e.target.value})}><option value="">All origins</option><option value="human">Human</option><option value="api">API</option><option value="agent">Agent (self-reported)</option><option value="unknown">Unknown</option></select></div>
       </div><p className="mb-3 text-sm text-muted-foreground">Active means not archived; expired or blocked links may still appear. Archived links still count toward your cap; delete to free capacity.</p>
-      {filtered&&<div className="mb-3 flex flex-wrap gap-2">{(['q','tag','status'] as const).filter(key=>filters[key]&&(key!=='status'||filters.status!=='active')).map(key=><Button key={key} className="min-h-11" variant="outline" onClick={()=>changeFilters({[key]:''})} aria-label={`Remove ${key} filter`}>{key}: {filters[key]} ×</Button>)}<Button variant="outline" onClick={clearFilters}>Clear filters</Button></div>}
+      {filtered&&<div className="mb-3 flex flex-wrap gap-2">{(['q','tag','status','created_via'] as const).filter(key=>filters[key]&&(key!=='status'||filters.status!=='active')).map(key=><Button key={key} className="min-h-11" variant="outline" onClick={()=>changeFilters({[key]:''})} aria-label={`Remove ${key} filter`}>{key}: {filters[key]} ×</Button>)}<Button variant="outline" onClick={clearFilters}>Clear filters</Button></div>}
       <URLTable entries={urls} loading={loading && !urls.length} error={error} reload={() => { void reload() }} onTag={tag=>changeFilters({tag})} filtered={filtered} clearFilters={clearFilters}/>
       {hasMore&&!error&&<Button className="mt-4 min-h-11" disabled={loading} onClick={()=>void reload(urls.length)}>Load more</Button>}</Card>
       <Card className="p-4"><h2 className="font-semibold">Service status</h2><p>{status}</p><p className="text-sm text-muted-foreground">Status at page load</p><Link href={demo ? '/demo/health' : '/health'} className="underline">View health</Link></Card>

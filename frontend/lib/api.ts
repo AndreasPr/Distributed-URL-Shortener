@@ -1,3 +1,4 @@
+import type { CreatedVia, AttributionCounts } from "./link-attribution";
 import type { BioInput, BioResult } from "./bio";
 import { fetchPublicBio } from "./bio";
 import type { FlagsResponse } from "./flags";
@@ -26,6 +27,8 @@ export interface ShortenRequest {
 }
 
 export interface ShortenResponse {
+  created_via?: CreatedVia | null;
+  agent_label?: string | null;
   short_code: string;
   long_url: string;
   created_at?: string;
@@ -61,6 +64,8 @@ export interface UrlStatus {
 }
 
 export interface URLEntry {
+  created_via?: CreatedVia | null;
+  agent_label?: string | null;
   password_protected?: boolean;
   title?: string | null;
   tags?: string[];
@@ -91,6 +96,7 @@ export interface Identity {
   platform_admin: boolean;
 }
 export interface WorkspaceUsage {
+  attribution?: AttributionCounts;
   plan: {id:string;status:'active'|'planned'};
   meters: {name:string;used:number|null;limit:number;unit:string;period:string;resets_at:string|null;enforced:boolean}[];
   plans: {id:string;status:'active'|'planned'}[];
