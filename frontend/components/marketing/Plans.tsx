@@ -72,7 +72,7 @@ function PricingCard({
         <p className="mt-1 text-xs text-blue-700 dark:text-blue-400 font-medium">
           {plans[name][0]}
         </p>
-        <p className="mt-2 text-xs text-muted-foreground leading-relaxed min-h-9">
+        <p className="mt-2 text-xs font-medium text-muted-foreground leading-relaxed min-h-9">
           {plans[name][1]}
         </p>
         <p className="mt-5 pb-5 border-b text-3xl font-extrabold font-mono">
@@ -109,7 +109,7 @@ function PricingCard({
           ))}
         </ul>
       </div>
-      <div className="mt-8 pt-4 text-center text-xs text-muted-foreground">
+      <div className="mt-4 pt-4 text-center text-xs text-muted-foreground">
         {active ? (
           <Action href="/signup">Start Free</Action>
         ) : (
@@ -151,7 +151,7 @@ export function Pricing() {
         label="Plan audience"
         names={["Personal & Business", "Developer & AI Agents"]}
         panels={(["personal", "developer"] as const).map((group) => (
-          <div key={group} className="space-y-16">
+          <div key={group} className="space-y-12">
             <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
               Monthly{" "}
               <button

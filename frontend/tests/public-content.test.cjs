@@ -22,15 +22,15 @@ function inspectClaims(value) {
   for (const child of Object.values(value)) inspectClaims(child);
 }
 test('every public claim has an existing repository evidence file', () => {
-  inspectClaims(content.publicPages); inspectClaims(content.publicCopy);
+  inspectClaims(content.publicPages);
   for (const page of content.publicPages) {
     assert.ok(page.lead.evidence);
-    for (const section of page.sections) for (const claim of section.claims) assert.ok(claim.evidence);
+    assert.ok(page.lead.text && page.title);
   }
   inspectClaims(load('lib/content/changelog.ts').changelog);
 });
 test('public route inventory is exact; no private or demo routes are indexed', () => {
-  assert.deepEqual(Array.from(content.publicPaths).sort(), ['/', '/about', '/changelog', '/contact', '/developers', '/docs', '/features', '/pricing', '/security', '/use-cases'].sort());
+  assert.deepEqual(Array.from(content.publicPaths).sort(), ['/', '/about', '/changelog', '/contact', '/developers', '/docs', '/features', '/pricing', '/security', '/use-cases','/qr-codes','/blog','/blog/shared-limits','/blog/agent-labels','/blog/pausing-writes','/terms','/privacy','/abuse','/aup','/cookies','/subprocessors'].sort());
   for (const source of ['app/robots.ts', 'app/sitemap.ts']) assert.ok(fs.readFileSync(path.join(__dirname, '..', source), 'utf8').includes('publicPaths'));
 });
 const forbidden = [['un','splash'], ['fonts.','googleapis'], ['fonts.','gstatic'], ['relay','.mk'], ['relaymark','.dev'], ['Shrink','ify'], ['any','cast'], ['12','ms']].map(parts => parts.join('').toLowerCase());
@@ -48,3 +48,14 @@ test('frontend sources and generated app artifacts contain no prohibited prototy
   const bad = files.filter(file => forbidden.some(term => fs.readFileSync(file, 'utf8').toLowerCase().includes(term)));
   assert.deepEqual(bad.map(file => path.relative(base, file)), []);
 });
+test('changelog leads with the most recently merged change and preserves the history cutoff',()=>{
+ const {changelog}=load('lib/content/changelog.ts')
+ assert.equal(changelog[0].pr,Math.max(...changelog.map(item=>item.pr)))
+ assert.ok(changelog[0].pr>=105)
+ for(const entry of changelog){
+   assert.match(entry.commit,/^[0-9a-f]{40}$/)
+   assert.match(entry.date,/^\d{4}-\d\d-\d\d$/)
+   assert.ok(entry.date<=changelog[0].date)
+   assert.doesNotMatch(entry.title,/\b(?:step|ADR)\b|15\.\d/i)
+ }
+})

@@ -1,3 +1,166 @@
-import { PublicPage, publicMetadata } from "../../components/public/PublicPage";
+import { Site } from "../../components/marketing/Site";
+import { publicMetadata } from "../../components/marketing/metadata";
 export const metadata = publicMetadata("/docs");
-export default function Page() { return <PublicPage path="/docs" />; }
+import Link from "next/link";
+import { Example, Label, mcp } from "../../components/marketing/Parts";
+import { evidenceUrl } from "../../lib/content/public-pages";
+import { freeDefaults as free } from "../../lib/entitlements";
+const topics = [
+  [
+    "quickstart",
+    "Quickstart",
+    "Create a key with write access in your workspace. Set API_ORIGIN to your API host and replace the placeholder privately. Save the returned short code for later requests.",
+    "API notes",
+    "docs/api-changes.md",
+  ],
+  [
+    "authentication",
+    "Authentication",
+    "Use a verified session with Authorization: Bearer and X-Workspace-ID, or send X-API-Key alone. Combining the two authentication methods returns 400.",
+    "Sign-in guide",
+    "docs/auth.md",
+  ],
+  [
+    "api-reference",
+    "API reference",
+    "Use read access to list links and inspect click analytics. Write access is required for creation. Workspace permissions still apply.",
+    "API behavior",
+    "docs/api-changes.md",
+  ],
+  [
+    "mcp-guide",
+    "MCP guide",
+    "Run the MCP server separately. Set MCP_API_BASE_URL and supply MCP_API_KEY privately. Writes are off until you explicitly allow them.",
+    "MCP setup",
+    "docs/mcp.md",
+  ],
+  [
+    "rate-limits",
+    "Rate limits and quotas",
+    `Free defaults to ${free.daily} links per user per day and ${free.total} per workspace. Keys share their owner’s daily allowance. Check Settings for current usage.`,
+    "Free limits",
+    "/pricing",
+  ],
+  [
+    "error-codes",
+    "Error codes",
+    "Check the response before retrying. If a write times out, check your links before submitting it again.",
+    "Troubleshooting",
+    "docs/api-changes.md",
+  ],
+];
+export default function Page() {
+  return (
+    <Site path="/docs">
+      <div className="w-full max-w-7xl mx-auto py-10 px-4 sm:px-6 grid lg:grid-cols-4 gap-8">
+        <nav
+          aria-label="Documentation"
+          className="lg:sticky top-24 self-start grid gap-1 text-sm"
+        >
+          <strong className="uppercase tracking-wider text-xs">
+            On this page
+          </strong>
+          {topics.map(([id, name]) => (
+            <a
+              className="flex items-center rounded-md px-3 hover:bg-muted"
+              key={id}
+              href={"#" + id}
+            >
+              {name}
+            </a>
+          ))}
+        </nav>
+        <div className="lg:col-span-3 min-w-0 space-y-12">
+          {topics.map(([id, name, text, label, file], i) => (
+            <section
+              key={id}
+              id={id}
+              tabIndex={-1}
+              className="space-y-4 border-t pt-6 first:border-none first:pt-0"
+            >
+              <Label>{i + 1} / 6</Label>
+              {i ? (
+                <h2 className="text-xl font-bold tracking-tight">{name}</h2>
+              ) : (
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                  {name}
+                </h1>
+              )}
+              <p
+                className={
+                  i === 0
+                    ? "text-xs sm:text-sm leading-relaxed"
+                    : "text-xs leading-relaxed"
+                }
+              >
+                {text}
+              </p>
+              {!i && (
+                <>
+                  <Example />
+                  <p className="rounded-lg bg-muted p-4 text-sm">
+                    Choose a destination you control. Replace the sample address
+                    before running the command. Keep the key out of your shell
+                    history.
+                  </p>
+                </>
+              )}
+              {i === 1 && (
+                <p className="rounded-lg bg-muted p-4 text-sm">
+                  Revoke a compromised key from API keys and replace it in every
+                  integration that used it.
+                </p>
+              )}
+              {i === 3 && (
+                <>
+                  <Example code={mcp} title="MCP tool call" />
+                  <p className="text-sm">
+                    Enable writes only for a client you trust. Ask for
+                    confirmation before using create_short_url.
+                  </p>
+                </>
+              )}
+              {i === 4 && (
+                <p className="text-sm">
+                  A preview checks import rows without spending the daily
+                  creation allowance. Archived links still take up workspace
+                  space.
+                </p>
+              )}
+              {(i === 2 || i === 5) && (
+                <dl className="panel text-xs divide-y">
+                  {(i === 2
+                    ? [
+                        "POST /shorten|Create a link",
+                        "GET /urls|List workspace links",
+                        "GET /analytics/{code}|Read clicks",
+                        "DELETE /urls/{code}|Remove a link",
+                      ]
+                    : [
+                        "401|Sign in again or check your key",
+                        "402|Check the workspace limit",
+                        "403|Check permissions and email verification",
+                        "404|Check the code and workspace",
+                        "429|Wait for Retry-After",
+                      ]
+                  ).map((line) => (
+                    <div key={line} className="grid sm:grid-cols-2 p-4 gap-2">
+                      <dt className="font-mono">{line.split("|")[0]}</dt>
+                      <dd>{line.split("|")[1]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <Link
+                className="inline-flex items-center text-sm underline"
+                href={file.startsWith("/") ? file : evidenceUrl(file)}
+              >
+                {label}
+              </Link>
+            </section>
+          ))}
+        </div>
+      </div>
+    </Site>
+  );
+}

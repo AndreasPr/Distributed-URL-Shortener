@@ -161,3 +161,22 @@
 .marketing .session a:hover {
   text-decoration: underline;
 }
+.marketing #public-content {
+  overflow-wrap: anywhere;
+}
+.marketing #public-content :is(section, article, nav a, .panel) {
+  min-width: 0;
+}
+.marketing #public-content :is(a.underline, button) {
+  min-height: 44px;
+}
+.marketing #public-content a.underline {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 639px) {
+  .marketing[data-public-page="/pricing"] h1,
+  .marketing[data-public-page="/"] h2 {
+    letter-spacing: -0.045em;
+  }
+}

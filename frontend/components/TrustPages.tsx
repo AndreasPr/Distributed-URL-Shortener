@@ -1,4 +1,5 @@
 "use client";
+import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -71,16 +72,16 @@ export function WarningPage({ code }: { code: string }) {
       setBusy(false);
     }
   }
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-2xl space-y-5 p-4 sm:p-8`}>
-    <h1 className="text-3xl font-semibold">Review this destination</h1>
-    <p>This link is suspicious and may be unsafe. A warning is not a claim that the destination is safe.</p>
+  return <div className={`${designFont.variable} w-full mx-auto max-w-md text-sm text-center space-y-5 px-4 py-12`}>
+    <ShieldAlert className="mx-auto size-14 rounded-2xl p-3 bg-rose-500/10 text-rose-700 dark:text-rose-300"/><h1 className="text-center text-3xl font-extrabold tracking-tight">Review this destination</h1>
+    <p>This link is suspicious and may be unsafe. A warning is no guarantee that the destination is safe.</p>
     {error && <p role="alert">{error}</p>}
     {data && <><p>Destination host: <code className="mt-2 block break-all rounded-lg border bg-muted p-4">{data.host}</code></p>
       <ul className="list-disc pl-6">{data.reasons.map(reason => <li key={reason}>{reasons[reason] || "Automated checks could not establish confidence in this destination."}</li>)}</ul>
       <Button className="min-h-11" disabled={busy || !!error} onClick={proceed}>Continue</Button></>}
     <Link href="/" className="ml-4 inline-flex min-h-11 items-center underline">Go back</Link>
     <p><Link href={`/report/${encodeURIComponent(code)}`} className="underline">Report this link</Link></p>
-  </main>;
+  </div>;
 }
 export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
   const [token, setToken] = useState("");
@@ -89,16 +90,16 @@ export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [widget, setWidget] = useState(0);
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-2xl space-y-5 p-4 sm:p-8`}><h1 className="text-3xl font-semibold">Report a link</h1>
-    <p className="break-all">Reporting short code: <code>{code}</code></p>
-    <p>No account is required. Do not submit passwords or personal information.</p>
-    <form className="space-y-4" onSubmit={async event => {
+  return <div className={`${designFont.variable} w-full mx-auto max-w-3xl space-y-8 px-4 sm:px-6 py-12`}><h1 className="text-center text-3xl font-extrabold tracking-tight">Report a link</h1>
+    <p className="text-xs sm:text-sm break-all">Reporting short code: <code>{code}</code></p>
+    <p className="rounded-xl border bg-muted p-4 text-sm">No account is required. Do not submit passwords or personal information.</p>
+    <form className="space-y-4 panel p-5" onSubmit={async event => {
       event.preventDefault(); setBusy(true); setMessage("");
       try { await publicRequest("/reports", { short_code: code, category, captcha_token: token }); setMessage("Report received. It is queued for review."); }
       catch (cause) { setMessage(cause instanceof Error ? cause.message : "Report failed"); }
       finally { setBusy(false); setToken(""); setWidget(value => value + 1); }
     }}>
-      <label className="block">Reason<select aria-describedby="category-help" className="ml-3 min-h-11 rounded border bg-background p-2" value={category} onChange={event => setCategory(event.target.value)}>
+      <h2 className="text-lg font-bold">Report details</h2><label className="block">Reason<select aria-describedby="category-help" className="ml-3 min-h-11 rounded border bg-background p-2" value={category} onChange={event => setCategory(event.target.value)}>
         <option value="phishing">Phishing</option><option value="malware">Malware</option><option value="spam">Spam</option><option value="other">Other abuse</option>
       </select></label>
       <ul id="category-help" className="space-y-2 text-sm text-muted-foreground">
@@ -110,7 +111,7 @@ export function ReportPage({ code, nonce }: { code: string; nonce: string }) {
       <Turnstile key={widget} nonce={nonce} onToken={onToken} action="report" />
       <Button className="min-h-11" type="submit" disabled={!token || busy}>Submit report</Button>
     </form><p role="status">{message}</p><Link className="underline" href="/abuse">Abuse contact and policy</Link>
-  </main>;
+  </div>;
 }
 
 export function ReportEntry() {

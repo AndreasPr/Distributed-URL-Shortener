@@ -4,6 +4,8 @@ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 function load(file){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const context={exports:{},require:(name)=>{
+  if(name.endsWith('marketing/Site'))return {Site:({children})=>React.createElement('main',null,children)};
+  if(name.endsWith('marketing/metadata'))return {privateMetadata:()=>({})};
   if(name.endsWith('SystemPage'))return load('components/SystemPage.tsx');
   if(name.endsWith('design-font'))return {designFont:{variable:'bundled-local-font'}};
   if(name==='next/link')return ({href,children})=>React.createElement('a',{href},children);

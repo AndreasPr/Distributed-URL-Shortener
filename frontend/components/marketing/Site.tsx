@@ -6,7 +6,7 @@ import "./marketing.css";
 
 const columns = {
   Platform: [
-    ["QR Code Studio", "/#qr"],
+    ["QR Code Studio", "/qr-codes"],
     ["Link-in-Bio Profiles", "/#bio"],
     ["Real-World Use Cases", "/use-cases"],
     ["Developers & MCP", "/developers"],
@@ -14,6 +14,7 @@ const columns = {
     ["API Docs & Quickstart", "/docs"],
   ],
   Resources: [
+    ["Blog", "/blog"],
     ["Features", "/features"],
     ["MCP Agent Setup", "/features#mcp"],
     ["Click Analytics", "/features#analytics"],
@@ -26,6 +27,9 @@ const columns = {
     ["Security", "/security"],
   ],
   "Legal & Privacy": [
+    ["Acceptable use", "/aup"],
+    ["Cookies", "/cookies"],
+    ["Subprocessors", "/subprocessors"],
     ["Terms", "/terms"],
     ["Privacy", "/privacy"],
     ["Report Abuse", "/abuse"],
@@ -99,7 +103,12 @@ export function Site({
         Skip to content
       </a>
       <MarketingHeader />
-      <main id="public-content" tabIndex={-1} className="flex-1 flex flex-col">
+      <main
+        data-design={path === "/health" ? "v2" : undefined}
+        id="public-content"
+        tabIndex={-1}
+        className="flex-1 flex flex-col"
+      >
         {children}
       </main>
       <MarketingFooter />

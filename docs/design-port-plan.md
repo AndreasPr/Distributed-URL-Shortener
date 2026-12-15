@@ -16,22 +16,22 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 
 | Prototype page | Existing destination | Status | Backend / constraint |
 |---|---|---|---|
-| `pages/AboutPage.tsx` | /about | pending 15.14b | Preserve layout with supported capabilities |
-| `pages/BlogPage.tsx` | No current route | pending 15.14b | No new route approved |
-| `pages/ChangelogPage.tsx` | /changelog | pending 15.14b | Preserve layout with supported capabilities |
-| `pages/ContactPage.tsx` | /contact | pending 15.14b | Configured mailbox only |
+| `pages/AboutPage.tsx` | /about | implemented 15.14b | Preserve layout with supported capabilities |
+| `pages/BlogPage.tsx` | /blog and /blog/[slug] | implemented 15.14b | Three repository-sourced articles |
+| `pages/ChangelogPage.tsx` | /changelog | implemented 15.14b | Preserve layout with supported capabilities |
+| `pages/ContactPage.tsx` | /contact | implemented 15.14b | Configured mailbox only |
 | `pages/DesignSystemPage.tsx` | /design | exists-restyle | Use existing Relaymark components, no parallel token engine |
-| `pages/DevelopersPage.tsx` | /developers | pending 15.14b | Preserve layout with supported capabilities |
-| `pages/DocsPage.tsx` | /docs | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/DevelopersPage.tsx` | /developers | implemented 15.14b | Preserve layout with supported capabilities |
+| `pages/DocsPage.tsx` | /docs | implemented 15.14b | Preserve layout with supported capabilities |
 | `pages/FeaturesPage.tsx` | /features | implemented 15.14a | Preserve layout with supported capabilities |
 | `pages/LandingPage.tsx` | / | implemented 15.14a | Session, demo and gated quick links |
 | `pages/LinkInBioPublicPage.tsx` | `/bio/[handle]` | exists-differs | Real moderated, noindex public page; initials only; existing short-link safety |
 | `pages/PricingPage.tsx` | /pricing | implemented 15.14a | Free defaults and planned tiers only |
-| `pages/QrCodesPage.tsx` | QR dialog on table/detail | implemented subset; marketing page out-of-scope | Browser-only static QR; no scan analytics or plan counters |
-| `pages/ReportPage.tsx` | /report/[code] | exists-differs (implemented 15.12i) | POST /reports requires Turnstile; never mock submission success |
-| `pages/SecurityPage.tsx` | /security | pending 15.14b | No unverified compliance guarantees |
-| `pages/StatusPage.tsx` | /health | exists-differs (implemented 15.12f) | GET /health, /status; dependency words and controls only; no totals, historical incidents or uptime SLA feed |
-| `pages/UseCasesPage.tsx` | /use-cases | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/QrCodesPage.tsx` | /qr-codes and link dialogs | implemented 15.14b | Browser-only static QR; no scan analytics or plan counters |
+| `pages/ReportPage.tsx` | /report/[code] | implemented 15.14b | Code and category with Turnstile |
+| `pages/SecurityPage.tsx` | /security | implemented 15.14b | No unverified compliance guarantees |
+| `pages/StatusPage.tsx` | /health | implemented 15.14b | Sign-in required, no historical availability feed |
+| `pages/UseCasesPage.tsx` | /use-cases | implemented 15.14b | Preserve layout with supported capabilities |
 | `pages/admin/AdminCustomersPage.tsx` | none | out-of-scope | No customer CRM/list/support-note API; do not expose user data |
 | `pages/admin/AdminFlaggedPage.tsx` | /flagged | exists-differs (implemented 15.12i) | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
 | `pages/admin/AdminFlagsPage.tsx` | none | out-of-scope | GET /status exposes effective flags; no toggle API, configure env on host |
@@ -52,19 +52,19 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/app/settings/WebhooksPage.tsx` | none | new-needs-backend | No webhook subscriptions/delivery logs/retry API |
 | `pages/auth/LoginPage.tsx` | /login | exists-differs | Supabase SSR/PKCE; /me, not prototype mock login |
 | `pages/auth/OnboardingPage.tsx` | existing onboarding checklist | exists-differs (implemented 15.12h) | GET /me, GET/POST /workspaces; do not invent completed setup |
-| `pages/legal/AupPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/legal/CookiesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
+| `pages/legal/AupPage.tsx` | /aup | implemented 15.14b | Existing prohibited uses and moderation |
+| `pages/legal/CookiesPage.tsx` | /cookies | implemented 15.14b | Session storage and theme |
 | `pages/legal/DpaPage.tsx` | none | out-of-scope | No signed DPA or compliance commitment |
-| `pages/legal/LegalDocumentLayout.tsx` | shared layout | exists-restyle | Next layout/components only; preserve auth guards |
-| `pages/legal/PrivacyPage.tsx` | /privacy | exists-restyle (implemented 15.12i) | Keep actual processors/retention and template label |
+| `pages/legal/LegalDocumentLayout.tsx` | shared layout | implemented 15.14b | Draft banner, policy navigation and contents |
+| `pages/legal/PrivacyPage.tsx` | /privacy | implemented 15.14b | Template and retention |
 | `pages/legal/RefundsPage.tsx` | none | out-of-scope | No payments or refund service |
-| `pages/legal/SubprocessorsPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/legal/TermsPage.tsx` | /terms | exists-restyle (implemented 15.12i) | Keep legal template disclaimer |
-| `pages/system/BlockedLinkPage.tsx` | /warn/[code] and blocked response | exists-differs | Malicious HTTP451; warning continuation rechecks policy |
+| `pages/legal/SubprocessorsPage.tsx` | /subprocessors | implemented 15.14b | Hosted and optional providers |
+| `pages/legal/TermsPage.tsx` | /terms | implemented 15.14b | Template and usage rules |
+| `pages/system/BlockedLinkPage.tsx` | /warn/[code] and /unlock/[code] | implemented 15.14b | Retain warning recheck, password gate and HTTP 451 |
 | `pages/system/EmailVerificationPage.tsx` | verification UI | exists-differs | /me email_verified from trusted backend; not metadata |
 | `pages/system/ExpiredLinkPage.tsx` | redirect error UI | exists-differs | Existing HTTP 410 on expired links |
 | `pages/system/MaintenancePage.tsx` | ReliabilityBanner | exists-differs | GET /status and /health; preserve cold-start retry window |
-| `pages/system/NotFoundPage.tsx` | Next not-found | exists-differs (implemented 15.12i) | Real 404 response, not a cosmetic route |
+| `pages/system/NotFoundPage.tsx` | Next not-found | implemented 15.14b | Real 404 and page marker |
 | `pages/system/RateLimitedPage.tsx` | existing rate-limit feedback | exists-differs | 429 and Retry-After; do not simulate success |
 | `pages/system/ServerErrorPage.tsx` | error boundary | exists-differs (implemented 15.12i) | Preserve real error status, no stack traces |
 
@@ -265,6 +265,10 @@ Replacing Next with BrowserRouter breaks proxy/session/SSR/metadata/CSP assumpti
 ## Step 15.12b status (2026-11-19)
 
 Tokens, typography and button/badge/card/input/table/tabs/dialog/skeleton: **implemented for /design review only** via scoped styles on existing primitives. EmptyState, StatCard and CodeBlock: **implemented UI-only /design examples**. DesignSystemPage mapping is now an implemented opt-in gallery; all other route mappings above remain proposed. `/demo/design` stays v1. No production route migration, PageStateSimulator, backend feature or prototype dependency was adopted. See [token documentation](design-tokens.md) and [verification](design-tokens-verification.md).
+
+## Step 15.14b public routes
+
+The marketing shell now covers the public inventory and the separate abuse, warning, reporting, unlock and missing-page states. The existing protected health check uses the same chrome after login. The sitemap and robots rules share the exact indexable inventory, excluding private and per-code pages. Changelog entries use selected real merge dates through #105. [Comparison and test report](design-fidelity-public-report.md).
 
 ## Step 15.12c status (2026-11-20)
 

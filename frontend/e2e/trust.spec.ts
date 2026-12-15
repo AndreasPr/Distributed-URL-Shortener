@@ -87,7 +87,7 @@ for(const theme of ['light','dark']) for(const width of [1280,360]) test(`trust 
  test.setTimeout(120000);await page.setViewportSize({width,height:900});await page.addInitScript(value=>localStorage.setItem('relaymark-theme',value),theme);await admin(page);await login(page);
  await page.route(`${origin}/admin/flagged?*`,route=>route.fulfill({json:[flagged(1)]}));await page.route('**/warnings/test-code',route=>route.fulfill({json:{host:'very-long-host.example.com',reasons:['public_report']}}));
  for(const route of ['/flagged','/report/test-code','/warn/test-code','/terms','/privacy','/abuse','/missing-public-page']) {
-  await page.goto(route);await expect(page.locator('main[data-design="v2"]')).toBeVisible();if(route==='/flagged')await expect(page.getByRole('button',{name:'Allow',exact:true})).toBeVisible();if(route.startsWith('/warn'))await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeVisible();
+  await page.goto(route);await expect(page.locator(route==='/flagged'?'main[data-design="v2"]':'[data-public-page][data-design="v2"] main#public-content')).toBeVisible();if(route==='/flagged')await expect(page.getByRole('button',{name:'Allow',exact:true})).toBeVisible();if(route.startsWith('/warn'))await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route).toBe(true);expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations,route).toEqual([]);
  }
 });

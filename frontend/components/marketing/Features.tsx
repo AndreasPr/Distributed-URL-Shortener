@@ -23,7 +23,7 @@ export async function Features() {
   return (
     <div className="w-full space-y-20 py-12 px-4 sm:px-6 max-w-7xl mx-auto">
       <SectionHeader path="/features" label="PLATFORM ARCHITECTURE">
-        Six ways to create links, understand clicks and keep your workspace
+        Six ways to create links, understand clicks and keep your workspace and the people who follow your links
         safe.
       </SectionHeader>
       <section
