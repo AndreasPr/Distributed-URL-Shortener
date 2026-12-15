@@ -75,6 +75,21 @@ class Settings:
             raise ValueError
     except ValueError:
         raise ValueError("Invalid password-link limits") from None
+    ANONYMOUS_SHORTEN_ENABLED = (
+        os.getenv("ANONYMOUS_SHORTEN_ENABLED", "false").lower() == "true"
+    )
+    try:
+        ANON_ATTEMPTS_PER_MINUTE = int(os.getenv("ANON_ATTEMPTS_PER_MINUTE", "60"))
+        ANON_CREATES_PER_MINUTE = int(os.getenv("ANON_CREATES_PER_MINUTE", "10"))
+        ANON_DAILY_CAP = int(os.getenv("ANON_DAILY_CAP", "200"))
+        if not (
+            1 <= ANON_ATTEMPTS_PER_MINUTE <= 6000
+            and 1 <= ANON_CREATES_PER_MINUTE <= 1000
+            and 1 <= ANON_DAILY_CAP <= 100000
+        ):
+            raise ValueError
+    except ValueError:
+        raise ValueError("Invalid anonymous shortening limits") from None
     BIO_PUBLISHING_ENABLED = (
         os.getenv("BIO_PUBLISHING_ENABLED", "true").lower() == "true"
     )

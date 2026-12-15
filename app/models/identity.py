@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
 DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
+ANONYMOUS_WORKSPACE_ID = "00000000-0000-0000-0000-000000000002"
 ROLES_SQL = "role IN ('owner', 'admin', 'member', 'viewer')"
 
 

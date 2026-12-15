@@ -134,7 +134,7 @@ def flagged(
     workspace_id: str | None = DEFAULT_WORKSPACE_ID,
 ):
     query = (
-        db.query(URLVerdict, URL.long_url)
+        db.query(URLVerdict, URL.long_url, URL.created_via)
         .join(URL, URL.short_code == URLVerdict.short_code)
         .filter(
             URL.deleted_at.is_(None),
@@ -157,6 +157,7 @@ def flagged(
         {
             "short_code": row.short_code,
             "long_url": long_url,
+            **({"created_via": "anonymous"} if origin == "anonymous" else {}),
             "verdict": row.verdict,
             "score": row.score,
             "reasons": row.reasons,
@@ -164,5 +165,5 @@ def flagged(
             "model": row.model,
             "created_at": row.created_at,
         }
-        for row, long_url in rows
+        for row, long_url, origin in rows
     ]

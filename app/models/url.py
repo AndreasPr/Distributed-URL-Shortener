@@ -22,7 +22,8 @@ class URL(TenantRecord, Base):
     __table_args__ = (
         Index("ix_urls_workspace_deleted", "workspace_id", "deleted_at"),
         CheckConstraint(
-            "created_via IN ('human', 'api', 'agent')", name="ck_urls_created_via"
+            "created_via IN ('human', 'api', 'agent', 'anonymous')",
+            name="ck_urls_created_via",
         ),
     )
 

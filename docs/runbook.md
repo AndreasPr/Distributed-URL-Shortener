@@ -226,3 +226,13 @@ Confirm takedown by requesting the public handle without authentication. Respons
 are no-store. Preserve incident evidence outside public profile text; do not put
 secrets or destinations into operator/audit output. View counters are not reliable
 for billing or unique-human traffic assessment.
+
+## Anonymous shortening
+
+Leave disabled unless explicitly approved. Verify Vercel NEXT_PUBLIC_TURNSTILE_SITE_KEY, Render TURNSTILE_SECRET_KEY and TURNSTILE_HOSTNAMES together on the intended domain. Check PUBLIC_WEB_URL, the /s proxy and copied link base. Only then set ANONYMOUS_SHORTEN_ENABLED to true in Render and redeploy. A missing database switch permits the environment value. Check the global creation switch, read-only state and /app/admin/flags, then GET /status and one harmless challenge. The required action is anonymous_shorten.
+
+Monitor local Prometheus anonymous_shorten_total by result. AnonymousDailyCapReached warns on cap refusals over ten minutes. AnonymousFlaggedBurst warns on at least five flagged creations over five minutes. Both require one minute pending. Compare flagged to created over the same window. Flagged is a subset. Subtract the increase in `anonymous_shorten_total{result="created"}` from the increase in `links_created_total` to estimate authenticated creations. These local rules do not provision hosted alerts.
+
+The global defaults are 60 validated attempts/minute, 10 reservations/minute and 200 reservations/UTC day. Count denied destinations and downstream failures against reservations. Each attempt uses one EVAL, a successful challenge a second EVAL. Internally each window uses GET and on admission INCR, plus EXPIRE on first use. Redis eviction or restart can reset limits.
+
+On phishing, warning bursts, cap exhaustion, outage or cost pressure, disable anonymous_shorten in /app/admin/flags first. Then unset the Render variable and redeploy. Use deployment directly if writes are blocked. Allow for snapshot lag, check status false and confirm a POST with an empty object returns 404. Review reports and disable dangerous links separately. Shutdown stops new links only.

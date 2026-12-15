@@ -10,8 +10,18 @@ from app.core.config import settings
 from app.services.feature_flags import effective
 
 
+def anonymous_open() -> bool:
+    return (
+        not settings.READ_ONLY_MODE
+        and effective("link_creation")
+        and effective("anonymous_shorten")
+    )
+
+
 def public_controls() -> dict[str, bool]:
     return {
+        "anonymous_shorten_enabled": anonymous_open()
+        and bool(settings.TURNSTILE_SECRET_KEY and settings.TURNSTILE_HOSTNAMES),
         "signups_enabled": effective("signups") and not settings.READ_ONLY_MODE,
         "link_creation_enabled": effective("link_creation")
         and not settings.READ_ONLY_MODE,
@@ -46,6 +56,18 @@ class ReliabilityControls:
             "DELETE",
         }:
             path = scope["path"].rstrip("/")
+            if (
+                scope["method"] == "POST"
+                and path == "/shorten/anonymous"
+                and not anonymous_open()
+            ):
+                from app.services.anonymous import counter
+
+                counter.labels("flag_off").inc()
+                await JSONResponse({"detail": "Not Found"}, status_code=404)(
+                    scope, receive, send
+                )
+                return
             from starlette.routing import Match
 
             template = None

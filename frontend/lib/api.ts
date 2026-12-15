@@ -5,7 +5,7 @@ import type { FlagsResponse } from "./flags";
 import {planMessage} from "./entitlements";
 import type {BulkRow, BulkPreview, RowResult} from "./csv";
 import { linkQuery, type LinkSearch, type LinkPatch } from './link-management';
-import { readiness, unavailableMessage, probeHealth, type Controls } from "./reliability";
+import { anonymousMessage, readiness, unavailableMessage, probeHealth, type Controls } from "./reliability";
 import { DemoAPIClient } from "./demo-api";
 import { accessToken, signOut } from "./auth/browser";
 export function isDemoRoute() {
@@ -19,6 +19,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 function timedFetch(url: string, options: RequestInit = {}): Promise<Response> {
   return fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) });
 }
+export type AnonymousResult = {short_code:string; short_url:string; expires_at:string};
 export interface ShortenRequest {
   long_url: string;
   custom_alias?: string;
@@ -78,6 +79,7 @@ export interface URLEntry {
 }
 
 export interface FlaggedURL {
+  created_via?: "anonymous";
   short_code: string;
   long_url: string;
   verdict: "suspicious" | "malicious";
@@ -278,6 +280,17 @@ export class APIClient {
     if (typeof body?.redirect_url !== 'string') throw new Error('Invalid unlock response');
     return {redirect_url: body.redirect_url};
   }
+  async anonymousShorten(long_url:string,turnstile_token:string):Promise<AnonymousResult>{
+    const response=await timedFetch(this.baseUrl+"/shorten/anonymous",{
+      method:"POST", credentials:"omit", redirect:"error",cache:"no-store",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({long_url,turnstile_token})
+    });
+    if(!response.ok){
+      const detail=await response.json().then(body=>body?.detail).catch(()=>null);
+      throw new APIError(anonymousMessage(response.status,response.headers.get("Retry-After"),detail),response.status);
+    }
+    return response.json();
+  }
   bulkValidate(rows:BulkRow[]):Promise<BulkPreview>{return this.request('/urls/bulk/validate',{method:'POST',body:JSON.stringify({rows})});}
   bulkCreate(rows:BulkRow[]):Promise<{rows:RowResult[]}>{return this.request('/urls/bulk',{method:'POST',body:JSON.stringify({rows})});}
   shorten(
@@ -390,6 +403,7 @@ export type URLClient = Pick<
   | "setApiKey"
   | "bulkValidate"
   | "bulkCreate"
+  | "anonymousShorten"
   | "shorten"
   | "getAnalytics"
   | "deleteUrl"

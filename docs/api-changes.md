@@ -425,3 +425,19 @@ The label is self-reported, not proof of an agent or person. Attribution must ne
 be used for authorization, billing or abuse decisions. No API route was added;
 MAX_ROUTES stays 47 / 1,952 series, with the existing 2,000 ceiling. The CLI has no
 link-creation command and is unchanged. Other non-request creation retains NULL.
+
+## Anonymous quick links (0016, off by default)
+
+`GET /status` adds `anonymous_shorten_enabled`. It requires both creation switches, writes allowed and configured server-side Turnstile credentials and hostnames. It cannot verify the browser site key or provider availability.
+
+`POST /shorten/anonymous` accepts exactly two JSON strings, `long_url` (existing HTTP(S) validation) and `turnstile_token` (nonblank), each at most 2,048 characters. Credentials and client attribution are ignored. Success is 200 with only `short_url` (PUBLIC_WEB_URL plus /s/code), `short_code` and `expires_at` (seven days UTC). The browser copies via the existing configured short-link base. No ownership transfer, editing or statistics. Create a separate signed-in link to manage it.
+
+| HTTP | Meaning |
+|---|---|
+| 404 | Disabled, read-only or creation blocked. Same detail as an unknown route. |
+| 422 | Invalid input including malformed JSON and body limit violations always returns `{"detail":{"code":"anonymous_request_invalid","message":"Check the URL and security check."}}`. Denied destinations return `{"detail":"destination_not_allowed"}`. |
+| 400 | Failed challenge including hostname or action mismatch |
+| 429 | Global fixed window exhausted. Observe Retry-After in seconds. |
+| 503 | Challenge, limiter or creation unavailable. Retry-After is 30 seconds. |
+
+Optional environment settings are `ANONYMOUS_SHORTEN_ENABLED` (default false), `ANON_ATTEMPTS_PER_MINUTE` (60), `ANON_CREATES_PER_MINUTE` (10) and `ANON_DAILY_CAP` (200). See [operations](runbook.md#anonymous-shortening). Only anonymous rows in the platform moderation queue include `created_via`, always "anonymous".

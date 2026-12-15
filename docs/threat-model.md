@@ -228,3 +228,9 @@ creator's data export, not logs, spans, metric labels, audits or public bio page
 Existing personal-link purge rules remove them with their links. NULL is unknown,
 not inferred from ownership or traffic. No MCP click attribution is implemented:
 MCP status reads do not follow redirects or create clicks.
+
+## Anonymous creation
+
+An attacker can distribute phishing links or exhaust global capacity even with valid challenges. There is no per-IP protection on Render. Disabled by default, the route rejects malformed requests with a fixed 422 (anonymous_request_invalid) without reflecting field names, destination or challenge material. Valid bodies consume an attempt before Turnstile. A provider or Redis outage closes admission. Restart, eviction and fixed-window boundaries can weaken caps. Reservations include subsequent refusals. Denylist and product-host checks precede heuristic refusal or mandatory warning. Screening can miss harmful destinations.
+
+Platform admins are the only moderators of anonymous links. Reports, review and disable-by-code remain available. A reserved memberless workspace separates anonymous links from tenant management, quotas, exports and activity. Creation stores no creator, IP, user agent, cookies or challenge data. The destination itself is persisted and the normal click pipeline still runs. Links expire after seven days and await batched cleanup. Database owners could change membership directly. See [ADR 0064](adr/0064-anonymous-quick-shorten.md).

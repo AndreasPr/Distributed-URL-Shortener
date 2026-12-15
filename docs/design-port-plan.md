@@ -427,3 +427,7 @@ Any earlier idea of attributing MCP-fetched clicks was wrong: the existing MCP
 HTTP boundary never follows redirects and its status tool creates no clicks.
 No click attribution is built. Origin/label are never decision inputs for access,
 billing or abuse. See ADR 0063 and design-agent-attribution-verification.md.
+
+### 15.13i — Quick shorten
+
+Landing card and sample implemented behind service controls. Public creation ships off. The demo is in memory. Only platform moderators see anonymous origins in the queue. See [verification](design-anonymous-shorten-verification.md).

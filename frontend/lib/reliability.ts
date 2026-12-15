@@ -1,5 +1,6 @@
 // One readiness flight per API origin; never replay a non-idempotent request.
 export type Controls = {
+  anonymous_shorten_enabled?: boolean;
   signups_enabled: boolean;
   link_creation_enabled: boolean;
   llm_enabled: boolean;
@@ -107,3 +108,21 @@ export function createHealthProbe(
   };
 }
 export const probeHealth = createHealthProbe();
+
+export function showAnonymous(controls: Controls | null) {
+  return controls?.anonymous_shorten_enabled === true &&
+    controls.link_creation_enabled && !controls.read_only_mode;
+}
+
+export function anonymousMessage(status: number, retry: string | null, detail?: unknown) {
+  const messages: Record<number,string> = {
+    400: "Please repeat the security check.",
+    404: "Quick links are currently disabled.",
+    422: detail === "destination_not_allowed" ? "This destination is not allowed." : "Check the URL and complete the security check.",
+    429: "The shared quick-link limit has been reached.",
+    503: "Quick links are temporarily unavailable.",
+  };
+  const wait = Number(retry);
+  return (messages[status] ?? "Could not confirm creation. Check your connection.") +
+    (Number.isSafeInteger(wait) && wait > 0 ? ` Retry after ${wait} seconds.` : "");
+}

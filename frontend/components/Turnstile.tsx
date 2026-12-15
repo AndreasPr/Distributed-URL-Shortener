@@ -28,6 +28,7 @@ export function Turnstile({
     const id = widget.render(ref.current, {
       sitekey: key,
       ...(action ? { action } : {}),
+      ...(action === 'anonymous_shorten' ? { size: 'flexible' } : {}),
       callback: onToken,
       "expired-callback": () => onToken(""),
       "error-callback": () => onToken(""),

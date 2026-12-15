@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.llm.limits import GLOBAL_LIMITS
 from app.models.api_key import APIKey
-from app.models.identity import User
+from app.models.identity import ANONYMOUS_WORKSPACE_ID, User
 from app.models.url import URL
 
 
@@ -69,13 +69,17 @@ def usage_snapshot(db: Session) -> dict:
             )
         links = int(
             db.scalar(
-                select(func.count()).select_from(URL).where(URL.deleted_at.is_(None))
+                select(func.count())
+                .select_from(URL)
+                .where(
+                    URL.deleted_at.is_(None), URL.workspace_id != ANONYMOUS_WORKSPACE_ID
+                )
             )
             or 0
         )
         grouped = (
             select(func.count(URL.id).label("count"))
-            .where(URL.deleted_at.is_(None))
+            .where(URL.deleted_at.is_(None), URL.workspace_id != ANONYMOUS_WORKSPACE_ID)
             .group_by(URL.workspace_id)
             .subquery()
         )
