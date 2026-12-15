@@ -6,28 +6,32 @@ Inspected 2026-11-19. Planning only: no production frontend/backend changes. The
 
 Backend Docker excludes docs plus an explicit design-reference rule. Frontend Docker builds from frontend/; the Vercel project must retain Root Directory frontend (see hosting runbook). Root .vercelignore also excludes the prototype for root uploads. Next, ESLint, tsc, Node tests and Playwright run inside frontend and cannot discover this sibling directory through their current entry points. Make lint/typecheck target app/ and eval/; pytest testpaths is tests. Explicit Black/isort/Flake8/mypy/pytest exclusions defend recursive discovery. No global pre-commit exclusion or Gitleaks allowlist was added. Do not import prototype files into frontend or change the Vercel root. Cloud dashboard configuration was not inspected live.
 
+## Public fidelity (15.14a onward)
+
+The prototype specifies section order, grids, spacing, typography, visuals, states, interactions and themes. Preserve every slot when replacing fictional details. List every deviation and its reason in the step report. Only (1) unverifiable or false statements, (2) unsupported backend features, (3) accessibility, CSP or security and (4) real application contracts permit differences. Use tested facts, visible Sample labels, real Free limits and Planned tiers without prices or checkout. Keep evidence on Security and Changelog. See [public comparison](design-fidelity-public-report.md). The 15.12c entry below describes the earlier implementation.
+
 ## Routes and pages
 
 Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has partial/semantically different behavior; **new-UI-only** needs no new backend for the stated restricted scope; **new-needs-backend** is not implementable by styling; **out-of-scope** must not be promised. Prototype routes are not a migration instruction.
 
 | Prototype page | Existing destination | Status | Backend / constraint |
 |---|---|---|---|
-| `pages/AboutPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/BlogPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/ChangelogPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/ContactPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
+| `pages/AboutPage.tsx` | /about | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/BlogPage.tsx` | No current route | pending 15.14b | No new route approved |
+| `pages/ChangelogPage.tsx` | /changelog | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/ContactPage.tsx` | /contact | pending 15.14b | Configured mailbox only |
 | `pages/DesignSystemPage.tsx` | /design | exists-restyle | Use existing Relaymark components, no parallel token engine |
-| `pages/DevelopersPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/DocsPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/FeaturesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
-| `pages/LandingPage.tsx` | / | exists-restyle | No new API; preserve sign-in state and /demo entry |
+| `pages/DevelopersPage.tsx` | /developers | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/DocsPage.tsx` | /docs | pending 15.14b | Preserve layout with supported capabilities |
+| `pages/FeaturesPage.tsx` | /features | implemented 15.14a | Preserve layout with supported capabilities |
+| `pages/LandingPage.tsx` | / | implemented 15.14a | Session, demo and gated quick links |
 | `pages/LinkInBioPublicPage.tsx` | `/bio/[handle]` | exists-differs | Real moderated, noindex public page; initials only; existing short-link safety |
-| `pages/PricingPage.tsx` | free limits documentation | exists-differs | No billing API; use actual free caps from config |
+| `pages/PricingPage.tsx` | /pricing | implemented 15.14a | Free defaults and planned tiers only |
 | `pages/QrCodesPage.tsx` | QR dialog on table/detail | implemented subset; marketing page out-of-scope | Browser-only static QR; no scan analytics or plan counters |
 | `pages/ReportPage.tsx` | /report/[code] | exists-differs (implemented 15.12i) | POST /reports requires Turnstile; never mock submission success |
-| `pages/SecurityPage.tsx` | /abuse and security docs | exists-differs | No PGP endpoint, no unverified compliance guarantees |
+| `pages/SecurityPage.tsx` | /security | pending 15.14b | No unverified compliance guarantees |
 | `pages/StatusPage.tsx` | /health | exists-differs (implemented 15.12f) | GET /health, /status; dependency words and controls only; no totals, historical incidents or uptime SLA feed |
-| `pages/UseCasesPage.tsx` | public content / repository docs | new-UI-only | Curate factual content; contact uses configured abuse contact/report; no fake submission backend |
+| `pages/UseCasesPage.tsx` | /use-cases | pending 15.14b | Preserve layout with supported capabilities |
 | `pages/admin/AdminCustomersPage.tsx` | none | out-of-scope | No customer CRM/list/support-note API; do not expose user data |
 | `pages/admin/AdminFlaggedPage.tsx` | /flagged | exists-differs (implemented 15.12i) | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
 | `pages/admin/AdminFlagsPage.tsx` | none | out-of-scope | GET /status exposes effective flags; no toggle API, configure env on host |
@@ -235,7 +239,7 @@ Keep Turnstile /report/[code], /abuse contact, /warn/[code] continuation, malici
 
 ## Misleading claims and assets to remove before any port
 
-Remove edge-network/global-anycast/Redis-cluster claims, 12ms or other invented latency/uptime numbers, fake customers/testimonials/logos, fictional domains and personal social/contact links. Evidence may only come from docs/claims.md, performance/chaos/evaluation results with their limitations. Hosted topology is one Render process with Redis Streams and managed dependencies, not the prototype cluster.
+Replace unsupported statements in place, keeping the visual slots. Remove edge-network/global-anycast/Redis-cluster claims, 12ms or other invented latency/uptime numbers, fake customers/testimonials/logos, fictional domains and personal social/contact links. Evidence may only come from docs/claims.md, performance/chaos/evaluation results with their limitations. Hosted topology is one Render process with Redis Streams and managed dependencies, not the prototype cluster.
 
 Replace Unsplash avatars/photos with owned/licensed local assets or initials; remove the sample PGP key and fake security-report workflow in pages/SecurityPage.tsx (its disclosure examples are not proof of a reporting service). Do not publish invented DPA/refund guarantees or claims about data residency/certifications. External links and image/font references are untrusted content, not permission to contact them. Retained mock values remain solely in this excluded reference, never in production or evidence.
 

@@ -30,3 +30,7 @@ Use CPython 3.11.14 from `.python-version` (also used by Docker and CI). Follow 
 - `make demo`: isolated local Compose demo with deterministic fixtures, frontend and one-time keys; needs Docker Compose >=2.24.4 and host Python 3.9+, not a .venv. `make demo-down` removes its containers, volumes and private state. See docs/demo-script.md.
 
 Run `make check`, `make frontend-check`, and `make mcp-test` before finishing applicable changes and report actual outcomes. Gate scope and known limitations are documented in the developer guide. Unit tests use SQLite/mocks; only the integration targets validate real disposable services. MCP notification tools still require explicit authorization. Kubernetes has its own explicit kind smoke gate; the ordinary backend/MCP checks do not deploy a cluster.
+
+## Frontend fidelity
+
+The prototype specifies layout, section order, visuals, interactions and both themes. Record each deviation in the step report. The only reasons are (1) false or unverifiable claims, (2) unsupported backend features, (3) accessibility, CSP or security, and (4) real application contracts. Replace inaccurate details in place, preserving the design. Use tested claims, label sample data, show actual Free limits and mark unavailable plans Planned without prices or purchasing.

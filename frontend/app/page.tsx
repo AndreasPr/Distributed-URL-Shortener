@@ -1,7 +1,13 @@
-import { PublicPage, publicMetadata } from "../components/public/PublicPage";
+import { headers } from "next/headers";
+import { publicMetadata } from "../components/public/PublicPage";
+import { Site } from "../components/marketing/Site";
+import { Landing } from "../components/marketing/Landing";
+
 export const metadata = publicMetadata("/");
-import {headers} from "next/headers";
-import QuickShorten from "../components/QuickShorten";
 export default async function Page() {
-  return <PublicPage path="/"><QuickShorten nonce={(await headers()).get("x-nonce")||""}/></PublicPage>;
+  return (
+    <Site path="/">
+      <Landing nonce={(await headers()).get("x-nonce") || ""} />
+    </Site>
+  );
 }
