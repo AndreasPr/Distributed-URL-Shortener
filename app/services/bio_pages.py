@@ -274,7 +274,10 @@ def public_view(db, handle):
     }
 
 
-def save_page(db, principal, payload):
+def save_page(db, principal, payload, *, headers=None):
+    from app.services.link_attribution import creation_attribution
+
+    attribution = creation_attribution(principal, headers)
     from app.services.entitlements import enforce_bio_limits
 
     changed_codes = []
@@ -366,6 +369,7 @@ def save_page(db, principal, payload):
                         created_by=str(principal.id),
                         workspace_id=workspace.id,
                         created_by_user_id=user.id,
+                        attribution=attribution,
                     )
                     row = db.scalar(
                         select(URL).where(

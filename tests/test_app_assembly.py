@@ -94,7 +94,9 @@ def test_main_routes(client):
         "/shorten", json={"long_url": "https://example.com/private?token=secret"}
     )
     assert response.status_code == 200
-    assert set(response.json()) == {"short_code"}
+    assert set(response.json()) == {"short_code", "created_via", "agent_label"}
+    assert response.json()["created_via"] == "api"
+    assert response.json()["agent_label"] is None
     code = response.json()["short_code"]
     response = client.get("/" + code, follow_redirects=False)
     assert response.status_code == 307

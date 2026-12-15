@@ -161,7 +161,7 @@ def create(client, **kwargs):
 
 def test_alias_create_conflict_delete_and_list(client, db_session):
     alias = "x" * 32
-    assert create(client, custom_alias=alias).json() == {"short_code": alias}
+    assert create(client, custom_alias=alias).json() == {"short_code": alias, "created_via": "api", "agent_label": None}
     assert create(client, custom_alias=alias).status_code == 409
     assert client.get("/" + alias, follow_redirects=False).status_code == 307
     assert len(client.get("/urls").json()) == 1

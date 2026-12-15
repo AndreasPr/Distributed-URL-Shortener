@@ -27,6 +27,7 @@ from app.observability.metrics import (
 from app.repositories.url_repository import URLRepository
 from app.schemas.url_schema import URLPatch
 from app.services.code_generator import CodeGenerator
+from app.services.link_attribution import Attribution
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -107,6 +108,7 @@ class URLService:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         created_by_user_id: str | None = None,
         password: str | None = None,
+        attribution: Attribution = Attribution(),
     ) -> str:
         """Create a short URL and return the code."""
         from app.services.link_passwords import hash_password, require_enabled
@@ -132,6 +134,7 @@ class URLService:
                     created_by=created_by,
                     workspace_id=workspace_id,
                     created_by_user_id=created_by_user_id,
+                    attribution=attribution,
                 )
                 if encoded is not None:
                     from app.services.trust import audit
@@ -421,6 +424,7 @@ class URLService:
         tag: str | None = None,
         status: str = "active",
         offset: int = 0,
+        created_via: str | None = None,
     ):
         """List recent URLs with click counts for dashboard views."""
         return self.repo.list_recent(
@@ -431,4 +435,5 @@ class URLService:
             tag=tag,
             status=status,
             offset=offset,
+            created_via=created_via,
         )

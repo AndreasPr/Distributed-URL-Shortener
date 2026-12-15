@@ -66,6 +66,8 @@ def export_user(db: Session, user_id: str) -> dict:
             {
                 "short_code": row.short_code,
                 "long_url": row.long_url,
+                "created_via": row.created_via,
+                "agent_label": row.agent_label,
                 "created_at": row.created_at,
                 "deleted_at": row.deleted_at,
                 "expires_at": row.expires_at,

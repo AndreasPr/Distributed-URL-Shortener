@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import TIMESTAMP, ForeignKey, Index, Integer, String, Text, Uuid, func
+from sqlalchemy import (
+    TIMESTAMP,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -9,7 +19,12 @@ from app.models.tenant import TenantRecord
 
 class URL(TenantRecord, Base):
     __tablename__ = "urls"
-    __table_args__ = (Index("ix_urls_workspace_deleted", "workspace_id", "deleted_at"),)
+    __table_args__ = (
+        Index("ix_urls_workspace_deleted", "workspace_id", "deleted_at"),
+        CheckConstraint(
+            "created_via IN ('human', 'api', 'agent')", name="ck_urls_created_via"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     short_code: Mapped[str | None] = mapped_column(
@@ -19,6 +34,9 @@ class URL(TenantRecord, Base):
     created_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP, server_default=func.now(), nullable=True
     )
+
+    created_via: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -211,3 +211,20 @@ Suspension/deletion hides via the creator check without mutating pages. At30-day
 purge, a sole-owner page is removed; with another active admin/owner it is retained
 unpublished, creator cleared, until saved/published again. Existing URL/audit
 purge rules remain; a shared page may lose links owned by the erased user.
+
+## Informational agent attribution (15.13h)
+
+An API-key holder can send `X-Relaymark-Client: mcp` and impersonate any allowed
+agent label. Neither attribution field is authenticated agent identity, a billing
+signal, authorization input or abuse evidence. Sessions cannot claim agent origin:
+the shared helper chooses human from the authenticated Principal and ignores headers.
+Keys, scopes, verified ownership, quotas and moderation continue to decide access.
+
+Labels are bounded, NFC-normalized, ASCII-allowlisted and rendered as React text.
+Control/bidi/invisible characters, markup and oversized values are silently dropped,
+never returned in validation errors. Labels must contain no secrets or personal data;
+accepted values live in private workspace list/detail/create responses and the
+creator's data export, not logs, spans, metric labels, audits or public bio pages.
+Existing personal-link purge rules remove them with their links. NULL is unknown,
+not inferred from ownership or traffic. No MCP click attribution is implemented:
+MCP status reads do not follow redirects or create clicks.

@@ -1,6 +1,7 @@
 import ipaddress
 import re
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
@@ -161,6 +162,8 @@ class URLCreate(BaseModel):
 
 
 class URLResponse(BaseModel):
+    created_via: Literal["human", "api", "agent"] | None = None
+    agent_label: str | None = None
     short_code: str
 
 

@@ -8,6 +8,7 @@ from app.models.analytics import Analytics
 from app.models.url import URL, LinkTag
 from app.schemas.url_schema import RESERVED_CODES
 from app.services.code_generator import CodeGenerator, RandomCodeGenerator
+from app.services.link_attribution import Attribution
 
 MAX_CODE_ATTEMPTS = 10
 
@@ -35,6 +36,7 @@ class URLRepository:
         *,
         workspace_id: str,
         created_by_user_id: str | None = None,
+        attribution: Attribution = Attribution(),
     ) -> str:
         """Reserve a candidate atomically; the caller owns the transaction."""
         for _ in range(MAX_CODE_ATTEMPTS):
@@ -52,6 +54,7 @@ class URLRepository:
                     created_by=created_by,
                     workspace_id=workspace_id,
                     created_by_user_id=created_by_user_id,
+                    **attribution.fields(),
                 )
                 .on_conflict_do_nothing(index_elements=[URL.short_code])
                 .returning(URL.short_code)
@@ -167,6 +170,7 @@ class URLRepository:
         status: str = "active",
         offset: int = 0,
         code: str | None = None,
+        created_via: str | None = None,
     ):
         query = (
             db.query(URL, func.count(Analytics.id).label("click_count"))
@@ -179,6 +183,12 @@ class URLRepository:
             )
             .filter(URL.deleted_at.is_(None), URL.workspace_id == workspace_id)
         )
+        if created_via is not None:
+            query = query.filter(
+                URL.created_via.is_(None)
+                if created_via == "unknown"
+                else URL.created_via == created_via
+            )
         if status != "all":
             query = query.filter(
                 URL.archived_at.is_(None)
@@ -237,6 +247,8 @@ class URLRepository:
                 "click_count": int(count or 0),
                 "title": row.title,
                 "password_protected": row.password_hash is not None,
+                "created_via": row.created_via,
+                "agent_label": row.agent_label,
                 "tags": tags[row.id],
                 "archived_at": iso(row.archived_at),
             }

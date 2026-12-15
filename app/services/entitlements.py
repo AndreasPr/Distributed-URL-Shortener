@@ -253,7 +253,15 @@ class DeclaredView(BaseModel):
     status: Literal["active", "planned"] = "planned"
 
 
+class AttributionCounts(BaseModel):
+    human: int = 0
+    api: int = 0
+    agent: int = 0
+    unknown: int = 0
+
+
 class WorkspaceUsage(BaseModel):
+    attribution: AttributionCounts
     model_config = ConfigDict(extra="forbid", strict=True)
     plan: PlanView
     meters: list[Meter]
@@ -299,7 +307,16 @@ def workspace_usage(
             resets_at=resets_at,
         )
 
+    attribution = {
+        via or "unknown": count
+        for via, count in db.execute(
+            select(URL.created_via, func.count())
+            .where(URL.workspace_id == workspace.id, URL.deleted_at.is_(None))
+            .group_by(URL.created_via)
+        )
+    }
     return WorkspaceUsage(
+        attribution=AttributionCounts(**attribution),
         plan=PlanView(id=plan.id, status="active"),
         meters=[
             meter(

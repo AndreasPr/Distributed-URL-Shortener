@@ -6,6 +6,7 @@ import pytest
 
 import app.services.url_service as url_service_module
 from app.services.url_service import URLService
+from app.services.link_attribution import Attribution
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +25,7 @@ def test_shorten_creates_code_and_commits(monkeypatch):
     code = service.shorten(db, "https://example.com")
 
     assert code == "cb"
-    fake_repo.create_with_code.assert_called_once_with(db, "https://example.com", None, None, created_by=None, workspace_id="00000000-0000-0000-0000-000000000001", created_by_user_id=None)
+    fake_repo.create_with_code.assert_called_once_with(db, "https://example.com", None, None, created_by=None, workspace_id="00000000-0000-0000-0000-000000000001", created_by_user_id=None, attribution=Attribution())
     db.commit.assert_called_once()
 
 

@@ -91,6 +91,7 @@ def test_recorded_api_contract(client, db_session):
     response = client.post(
         "/shorten",
         json={"long_url": "https://example.com/", "custom_alias": "new-fixture"},
+        headers={"X-Relaymark-Client": "mcp", "X-Relaymark-Agent-Label": "Fixture assistant"},
     )
     assert response.status_code == 200
     responses["create"] = response.json()
