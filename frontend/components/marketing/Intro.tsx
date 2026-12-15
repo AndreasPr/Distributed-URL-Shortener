@@ -1,0 +1,82 @@
+import { contentFor } from "../../lib/content/public-pages";
+import {
+  Globe,
+  Shield,
+  Terminal,
+  Heart,
+  Lock,
+  KeyRound,
+  FileText,
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle,
+} from "lucide-react";
+import { Label } from "./Parts";
+export function Intro({
+  path,
+  label,
+  wide = false,
+  children,
+}: {
+  path: string;
+  label: string;
+  wide?: boolean;
+  children?: React.ReactNode;
+}) {
+  const { title, lead } = contentFor(path);
+  return (
+    <div
+      className={
+        wide
+          ? "text-center max-w-3xl mx-auto space-y-4"
+          : path === "/about"
+            ? "space-y-3"
+            : "text-center max-w-xl mx-auto space-y-3"
+      }
+    >
+      <Label>{label}</Label>
+      <h1
+        className={
+          "text-3xl font-extrabold tracking-tight " +
+          (wide ? "sm:text-5xl" : path === "/contact" ? "" : "sm:text-4xl")
+        }
+      >
+        {title}
+      </h1>
+      <p
+        className={
+          (wide
+            ? "text-sm sm:text-base"
+            : path === "/about"
+              ? "text-sm"
+              : "text-xs sm:text-sm") + " leading-relaxed text-muted-foreground"
+        }
+      >
+        {lead.text}
+      </p>
+      {children}
+    </div>
+  );
+}
+export function Cards({ entries }: { entries: [string, string][] }) {
+  return (
+    <div className="grid sm:grid-cols-2 gap-4">
+      {entries.map(([title, body], i) => {
+        const Icon = (
+          entries.length === 4
+            ? [Globe, Shield, Terminal, Heart]
+            : [Lock, KeyRound, ShieldCheck, AlertCircle, FileText, CheckCircle]
+        )[i];
+        return (
+          <div className="panel p-4 space-y-2" key={title}>
+            <Icon aria-hidden className="size-6 text-primary" />
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {body}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

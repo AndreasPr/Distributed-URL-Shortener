@@ -51,7 +51,7 @@ export async function Landing({ nonce }: { nonce: string }) {
         </h1>
         <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto">
           Create short links, design QR codes and bring your best work together
-          on a bio page. Automate link creation with the link API and MCP
+          on a bio page. See which links get clicks, or automate link creation with the API and MCP
           server.
         </p>
         <QuickShorten nonce={nonce} />
@@ -65,7 +65,7 @@ export async function Landing({ nonce }: { nonce: string }) {
         </div>
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground pt-2">
           <Link
-            href="/#qr"
+            href="/qr-codes"
             className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
           >
             <QrCode className="w-3.5 h-3.5 text-blue-500" />
@@ -407,7 +407,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             Everything you need in one place
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            From the first short link to a campaign with a hundred destinations.
+            Manage a single short link or prepare a campaign with a hundred destinations in one CSV file.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -524,7 +524,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           Ready to create your first short link or QR code?
         </h2>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-          Start with a free workspace, then share your first link in print or
+          Start with a free workspace, choose an address, and share your first link on a printed menu or
           online.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

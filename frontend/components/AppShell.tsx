@@ -58,7 +58,7 @@ const pages = [
   { href: "/design", label: "Design system", icon: Palette },
 ];
 const isLegacy = (path: string) => ['/login', '/signup', '/forgot-password', '/reset-password', '/terms', '/privacy', '/abuse'].includes(path) || path.startsWith('/unlock/') || path.startsWith('/warn/') || path.startsWith('/report/');
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, footer }: { children: React.ReactNode; footer?:React.ReactNode }) {
   const path = usePathname();
   const [notFound, setNotFound] = useState(false);
   useEffect(() => {
@@ -68,10 +68,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
-  const realShell = !publicPaths.includes(path) && !isLegacy(path) && path !== '/demo' && !path.startsWith('/demo/');
-  const shell = <Shell>{children}</Shell>;
-  if (isPublicBioPath(path)) return <><header className="p-4"><Link href="/" prefetch={false}>Relaymark</Link></header>{children}</>;
-  if (notFound) return <>{children}</>;
+  if (notFound || publicPaths.includes(path) || path === '/health' || /^\/(warn|unlock|report)\/[^/]+$/.test(path)) return <>{children}</>;
+  const realShell = !isLegacy(path) && path !== '/demo' && !path.startsWith('/demo/');
+  const shell = <Shell>{children}{footer}</Shell>;
+  if (isPublicBioPath(path)) return <><header className="p-4"><Link href="/" prefetch={false}>Relaymark</Link></header>{children}{footer}</>;
+
   return realShell ? <WorkspaceIdentityProvider>{shell}</WorkspaceIdentityProvider> : shell;
 }
 function Shell({ children }: { children: React.ReactNode }) {
@@ -99,7 +100,6 @@ function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
-  if (publicPaths.includes(pathname)) return <>{children}</>;
   if (publicPage) return <><header className="flex items-center justify-between border-b p-4"><Link href="/" className="font-semibold">Relaymark</Link><SessionLink /></header><div id="main-content">{children}</div></>;
   const navigation = (compact = false) => (
     <>

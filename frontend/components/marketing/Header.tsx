@@ -9,7 +9,7 @@ import { Mark } from "./Mark";
 
 const links = [
   ["Features", "/features"],
-  ["QR Codes", "/#qr"],
+  ["QR Codes", "/qr-codes"],
   ["Link in Bio", "/#bio"],
   ["Use Cases", "/use-cases"],
   ["Developers", "/developers"],
@@ -17,6 +17,7 @@ const links = [
   ["Docs", "/docs"],
 ];
 const support = [
+  ["Blog", "/blog"],
   ["About", "/about"],
   ["Changelog", "/changelog"],
   ["Contact", "/contact"],

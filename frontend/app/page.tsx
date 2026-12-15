@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { publicMetadata } from "../components/public/PublicPage";
+import { publicMetadata } from "../components/marketing/metadata";
 import { Site } from "../components/marketing/Site";
 import { Landing } from "../components/marketing/Landing";
 
