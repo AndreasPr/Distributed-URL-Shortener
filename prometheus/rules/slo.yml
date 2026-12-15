@@ -114,3 +114,19 @@ groups:
     annotations:
       summary: Worker backlog and DLQ measurements are stale or missing
       runbook: docs/runbook.md#analyticstelemetrystale
+  - alert: AnonymousDailyCapReached
+    expr: sum(increase(anonymous_shorten_total{result="cap_reached"}[10m])) > 0
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: Anonymous daily capacity refused a request
+      runbook: docs/runbook.md#anonymous-shortening
+  - alert: AnonymousFlaggedBurst
+    expr: sum(increase(anonymous_shorten_total{result="flagged"}[5m])) >= 5
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: Five or more anonymous warnings in five minutes
+      runbook: docs/runbook.md#anonymous-shortening

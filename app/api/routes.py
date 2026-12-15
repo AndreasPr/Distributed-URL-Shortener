@@ -2,8 +2,8 @@ import logging
 import os
 import re
 from collections.abc import Iterator
-from datetime import datetime, timezone
-from typing import Literal
+from datetime import datetime, timedelta, timezone
+from typing import Literal, TypedDict
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -26,6 +26,7 @@ from app.cache.redis_client import read_cache, redis_client
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.api_key import APIKey
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.observability.metrics import record_redirect
@@ -37,12 +38,13 @@ from app.schemas.url_schema import (
     URLResponse,
     normalize_tag,
 )
+from app.services import anonymous
 from app.services.activity_signals import signals
 from app.services.analytics_service import AnalyticsService, URLNotFoundError
 from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
 from app.services.bulk_links import run_bulk
 from app.services.feature_flags import FlagChange, admin_view, set_flag
-from app.services.link_attribution import creation_attribution
+from app.services.link_attribution import Attribution, creation_attribution
 from app.services.url_service import LinkExpiredError, LinkPasswordRequired, URLService
 from app.services.usage import require_usage_admin, usage_snapshot
 
@@ -50,6 +52,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 service = URLService()
 analytics_service = AnalyticsService()
+
+
+class PasswordOptions(TypedDict, total=False):
+    password: str
 
 
 @router.post(
@@ -90,11 +96,43 @@ def create_short_url(
             workspace_id=key.workspace_id,
             created_by_user_id=owner.id,
             attribution=attribution,
-            **({"password": req.password} if req.password is not None else {}),
+            **(
+                PasswordOptions(password=req.password)
+                if req.password is not None
+                else PasswordOptions()
+            ),
         )
     except AliasTakenError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"short_code": code, **attribution.fields()}
+
+
+@router.post("/shorten/anonymous")
+def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
+    try:
+        url, features = anonymous.screen(db, payload)
+        expiry = datetime.now(timezone.utc) + timedelta(days=7)
+        code = service.shorten(
+            db,
+            url,
+            expires_at=expiry,
+            workspace_id=ANONYMOUS_WORKSPACE_ID,
+            attribution=Attribution("anonymous"),
+            anonymous_screen=features,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise anonymous.refuse("error", 503, "Temporarily unavailable", 30) from None
+    anonymous.counter.labels("created").inc()
+    if features.score >= settings.ABUSE_GRAY_LOW:
+        anonymous.counter.labels("flagged").inc()
+    return {
+        "short_code": code,
+        "short_url": f"{settings.PUBLIC_WEB_URL}/s/{code}",
+        "expires_at": expiry,
+    }
 
 
 @router.post("/urls/bulk/validate", summary="Preview bulk rows without consuming quota")
@@ -446,7 +484,7 @@ def activity(
 ):
     # Explicit global lookup only after the platform-admin dependency succeeds.
     url = db.query(URL).filter_by(short_code=code).first()
-    if url is None:
+    if url is None or url.workspace_id == ANONYMOUS_WORKSPACE_ID:
         raise HTTPException(404, "Not found")
     return signals(db, code, window_minutes, workspace_id=url.workspace_id)
 

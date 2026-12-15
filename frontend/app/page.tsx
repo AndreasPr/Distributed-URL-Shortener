@@ -1,3 +1,7 @@
 import { PublicPage, publicMetadata } from "../components/public/PublicPage";
 export const metadata = publicMetadata("/");
-export default function Page() { return <PublicPage path="/" />; }
+import {headers} from "next/headers";
+import QuickShorten from "../components/QuickShorten";
+export default async function Page() {
+  return <PublicPage path="/"><QuickShorten nonce={(await headers()).get("x-nonce")||""}/></PublicPage>;
+}

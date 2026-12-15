@@ -9,7 +9,13 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.api_key import APIKey
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, Workspace, WorkspaceMember
+from app.models.identity import (
+    ANONYMOUS_WORKSPACE_ID,
+    DEFAULT_WORKSPACE_ID,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 
 SCOPES = {"read", "write", "admin"}
 ROLE_SCOPES = {
@@ -49,6 +55,8 @@ def create_key(
     )
     if workspace is None:
         raise ValueError("Workspace not found")
+    if workspace.id == ANONYMOUS_WORKSPACE_ID:
+        raise ValueError("This workspace cannot be modified")
     if created_by_user_id is not None:
         # Same workspace lock as member removal: no key can be minted after removal.
         db.scalar(

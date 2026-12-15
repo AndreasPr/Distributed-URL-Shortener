@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 from app.api.principal import Principal
 from app.core.config import settings
 from app.models.api_key import APIKey
-from app.models.identity import Workspace, WorkspaceInvite, WorkspaceMember
+from app.models.identity import (
+    ANONYMOUS_WORKSPACE_ID,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+)
 from app.models.trust import AuditLog, DailyCreation
 from app.models.url import URL
 from app.services.feature_flags import effective
@@ -207,6 +212,8 @@ def set_workspace_plan(db: Session, workspace_id: str, plan_id: str) -> None:
     )
     if workspace is None:
         raise ValueError("Workspace not found")
+    if workspace.id == ANONYMOUS_WORKSPACE_ID:
+        raise ValueError("This workspace cannot be modified")
     old = workspace.plan
     workspace.plan = plan_id
     db.add(

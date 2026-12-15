@@ -9,6 +9,7 @@ from opentelemetry import trace
 from pydantic import HttpUrl
 from sqlalchemy.orm import Session
 
+from app.abuse.heuristics import Features
 from app.abuse.persistence import enforce, enqueue_created
 from app.api.principal import Principal
 from app.cache.redis_client import acquire_lock, get_cache
@@ -16,7 +17,7 @@ from app.cache.redis_client import invalidate_cache as delete_cache
 from app.cache.redis_client import release_lock, set_cache
 from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
-from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import ANONYMOUS_WORKSPACE_ID, DEFAULT_WORKSPACE_ID
 from app.observability.metrics import (
     cache_fallback_total,
     cache_lock_wait_total,
@@ -109,6 +110,7 @@ class URLService:
         created_by_user_id: str | None = None,
         password: str | None = None,
         attribution: Attribution = Attribution(),
+        anonymous_screen: Features | None = None,
     ) -> str:
         """Create a short URL and return the code."""
         from app.services.link_passwords import hash_password, require_enabled
@@ -118,7 +120,8 @@ class URLService:
             require_enabled()
             encoded = hash_password(password)
         with tracer.start_as_current_span("url.shorten") as span:
-            _record_url_origin(span, str(long_url))
+            if workspace_id != ANONYMOUS_WORKSPACE_ID:
+                _record_url_origin(span, str(long_url))
             long_url_str = str(long_url)
             with track_shorten_latency():
                 expiry = (
@@ -158,6 +161,26 @@ class URLService:
                     workspace_id=workspace_id,
                     created_by_user_id=created_by_user_id,
                 )
+                if workspace_id == ANONYMOUS_WORKSPACE_ID:
+                    from app.core.config import settings
+                    from app.models.url_verdict import URLVerdict
+
+                    if (
+                        anonymous_screen is None
+                        or anonymous_screen.score >= settings.ABUSE_GRAY_HIGH
+                    ):
+                        raise ValueError("Anonymous screening required")
+                    if anonymous_screen.score >= settings.ABUSE_GRAY_LOW:
+                        db.add(
+                            URLVerdict(
+                                short_code=code,
+                                workspace_id=workspace_id,
+                                verdict="suspicious",
+                                score=anonymous_screen.score,
+                                reasons=anonymous_screen.reasons,
+                                source="heuristic",
+                            )
+                        )
                 if created_by_user_id:
                     from app.models.identity import User
                     from app.services.trust import probation

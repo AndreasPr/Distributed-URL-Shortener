@@ -539,6 +539,12 @@ def test_all_protected_mutations_use_verification_gate():
             {"POST", "PUT", "PATCH", "DELETE"}
         ):
             continue
+        # Public by design. The flag, Turnstile, global limits and screening protect it.
+        if route.methods == {"POST"} and route.path == "/shorten/anonymous":
+            from app.api.routes import anonymous_create
+
+            assert route.endpoint is anonymous_create
+            continue
         calls = [dep.call for dep in route.dependant.dependencies]
         assert any(
             call is require_platform_admin
@@ -546,3 +552,12 @@ def test_all_protected_mutations_use_verification_gate():
             and getattr(call, "__name__", "") == "dependency"
             for call in calls
         ), route.path
+
+
+def test_nearby_post_still_requires_verification(monkeypatch):
+    from fastapi.routing import APIRoute
+
+    extra = APIRoute("/shorten/anonymous2", lambda: None, methods=["POST"])
+    monkeypatch.setattr(router, "routes", [*router.routes, extra])
+    with pytest.raises(AssertionError, match="/shorten/anonymous2"):
+        test_all_protected_mutations_use_verification_gate()

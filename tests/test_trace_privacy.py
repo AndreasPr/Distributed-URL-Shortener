@@ -398,3 +398,26 @@ def test_agent_label_never_exported_in_spans(monkeypatch):
         assert all(sentinel not in s.to_json() for s in spans)
     finally:
         provider.shutdown()
+
+
+def test_anonymous_span_no_destination_or_token(monkeypatch,caplog,db_session):
+    from app.observability.privacy import PrivacySpanProcessor
+    from app.services import anonymous
+    from app.api import routes
+    from prometheus_client import generate_latest
+    exporter=InMemorySpanExporter()
+    provider=TracerProvider()
+    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    monkeypatch.setattr(module,"tracer",provider.get_tracer("anonymous"))
+    monkeypatch.setattr(anonymous,"reserve",Mock())
+    monkeypatch.setattr(anonymous,"verify_captcha",Mock())
+    try:
+        payload=anonymous.Input(long_url="https://sentinel-host.example.org/sentinel-path",turnstile_token="sentinel-token")
+        result=routes.anonymous_create(payload,db_session)
+        spans=exporter.get_finished_spans()
+        assert spans
+        evidence=str(result)+caplog.text+generate_latest().decode()+str([s.to_json() for s in spans])
+        for key in ("sentinel-host","sentinel-path","sentinel-token"):
+            assert key not in evidence
+    finally:
+        provider.shutdown()

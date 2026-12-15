@@ -228,13 +228,13 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
                             else 1
                         )
         assert series + 32 == cm.SERIES_BUDGET < 2000
-        assert cm.MAX_ROUTES == 47
+        assert cm.MAX_ROUTES == 48
         assert cm.BOUNDS == (0.025, 0.1, 0.5, 2.0)
-        assert cm.SERIES_BUDGET == 1952
+        assert cm.SERIES_BUDGET == 1992
         from app.main import app
 
         routes = {getattr(r, "path", "other") for r in app.routes}
-        assert len(routes) <= cm.MAX_ROUTES, "Review cardinality before adding routes"
+        assert len(routes) == cm.MAX_ROUTES, "Review cardinality before adding routes"
     finally:
         provider.shutdown()
 

@@ -63,7 +63,7 @@ function Queue() {
     {loading && <p role="status">Loading…</p>}
     {!loading && !error && !rows.length && <p>No unreviewed links on this page.</p>}
     {!error && rows.map(row => <Card key={row.short_code} className="space-y-3 p-4">
-      <h3 className="break-all text-lg font-semibold">{row.short_code}</h3><Badge variant={row.verdict === 'malicious' ? 'destructive' : 'secondary'}>{row.verdict}</Badge>
+      <h3 className="break-all text-lg font-semibold">{row.short_code}</h3><Badge variant={row.verdict === 'malicious' ? 'destructive' : 'secondary'}>{row.verdict}</Badge>{row.created_via==="anonymous" && <Badge variant="secondary">Anonymous</Badge>}
       <p className="break-all">{row.long_url}</p><p>Risk score: {row.score.toFixed(2)} · Source: {row.source}</p>
       {row.model && <p className="break-all">Model: {row.model}</p>}
       <ul className="list-disc pl-5">{row.reasons.map(reason => <li key={reason}>{reason.replaceAll('_', ' ')}</li>)}</ul>

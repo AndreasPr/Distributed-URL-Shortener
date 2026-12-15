@@ -24,6 +24,9 @@ function publicHost(host:string):boolean {
 
 // Per-tab module memory only: no storage, network, real keys or real destinations.
 export class DemoAPIClient implements URLClient {
+  async anonymousShorten(){
+    return {short_code:"sample",short_url:"https://sample.invalid/sample",expires_at:new Date(Date.now()+7*86400000).toISOString()};
+  }
   private bio:BioPage|null=sampleBio();
   async getBio(_id:string) { void _id; return {page:this.bio ? structuredClone(this.bio):null}; }
   async saveBio(_id:string,data:BioInput) { void _id;
@@ -48,7 +51,7 @@ export class DemoAPIClient implements URLClient {
     title: null, tags: [], archived_at: null, expires_at: null, created_at: '2026-01-01T12:00:00Z', click_count: (i * 17 + 12) % 100,
   }))
   private flagged: FlaggedURL[] = this.rows.slice(0, 3).map((row, i) => ({
-    ...row, verdict: i === 2 ? 'malicious' : 'suspicious', score: 0.6 + i * 0.15,
+    ...row, created_via: i === 0 ? 'anonymous' : undefined, verdict: i === 2 ? 'malicious' : 'suspicious', score: 0.6 + i * 0.15,
     reasons: [['credential_path'], ['excessive_subdomains'], ['brand_in_subdomain']][i],
     source: 'sample', model: null,
   }))

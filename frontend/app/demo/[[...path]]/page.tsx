@@ -1,3 +1,4 @@
+import QuickShorten from "../../../components/QuickShorten";
 import McpPage from "../../app/mcp/page";
 import BioEditor from "../../../components/BioEditor";
 import Flags from "../../app/admin/flags/page";
@@ -26,7 +27,7 @@ export default async function Demo({
   if (path.startsWith("links/") && path.split("/").length === 2) return <LinkDetail code={path.split("/")[1]} />;
   if (path === "app/mcp") return <McpPage />;
   if (path === "app/bio") return <BioEditor />;
-  if (path === "dashboard") return <Dashboard />;
+  if (path === "dashboard") return <><Dashboard /><div className="mx-auto max-w-3xl px-4"><QuickShorten sample nonce="" /></div></>;
   if (path === "analytics") return <Analytics />;
   if (path === "app/admin/flags") return <Flags />;
   if (path === "flagged") return <Flagged />;

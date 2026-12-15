@@ -259,3 +259,25 @@ tests:
       exp_annotations:
         summary: Worker backlog and DLQ measurements are stale or missing
         runbook: docs/runbook.md#analyticstelemetrystale
+- name: anonymous global admission
+  interval: 1m
+  input_series:
+  - series: anonymous_shorten_total{result="cap_reached"}
+    values: 0+1x10
+  - series: anonymous_shorten_total{result="flagged"}
+    values: 0+2x10
+  alert_rule_test:
+  - eval_time: 6m
+    alertname: AnonymousDailyCapReached
+    exp_alerts:
+    - exp_labels: {severity: warning}
+      exp_annotations:
+        summary: Anonymous daily capacity refused a request
+        runbook: docs/runbook.md#anonymous-shortening
+  - eval_time: 6m
+    alertname: AnonymousFlaggedBurst
+    exp_alerts:
+    - exp_labels: {severity: warning}
+      exp_annotations:
+        summary: Five or more anonymous warnings in five minutes
+        runbook: docs/runbook.md#anonymous-shortening

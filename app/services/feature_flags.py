@@ -34,6 +34,12 @@ class Definition:
 
 DEFINITIONS = (
     Definition(
+        "anonymous_shorten",
+        "ANONYMOUS_SHORTEN_ENABLED",
+        "Allow seven-day public links with Turnstile.",
+        default=False,
+    ),
+    Definition(
         "bio_publishing",
         "BIO_PUBLISHING_ENABLED",
         "Publish public bio pages; draft editing remains available.",

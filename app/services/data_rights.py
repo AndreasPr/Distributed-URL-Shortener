@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.cache.redis_client import invalidate_cache
 from app.models.analytics import Analytics
 from app.models.api_key import APIKey
-from app.models.identity import User, Workspace, WorkspaceInvite, WorkspaceMember
+from app.models.identity import (
+    ANONYMOUS_WORKSPACE_ID,
+    User,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+)
 from app.models.trust import (
     AbuseReport,
     AuditLog,
@@ -126,6 +132,13 @@ def disable_user_links(db: Session, user_id: str, actor_id: str | None = None) -
 
 
 def purge_due(db: Session) -> int:
+    expired = (
+        select(URL.id)
+        .where(URL.workspace_id == ANONYMOUS_WORKSPACE_ID, URL.expires_at <= utcnow())
+        .order_by(URL.expires_at)
+        .limit(500)
+    )
+    db.execute(delete(URL).where(URL.id.in_(expired)))
     users = list(
         db.scalars(
             select(User)

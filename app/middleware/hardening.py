@@ -11,6 +11,22 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 logger = logging.getLogger(__name__)
 
 
+def anonymous_invalid() -> JSONResponse:
+    from app.services.anonymous import counter
+
+    counter.labels("invalid").inc()
+    return JSONResponse(
+        {
+            "detail": {
+                "code": "anonymous_request_invalid",
+                "message": "Check the URL and security check.",
+            }
+        },
+        status_code=422,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 class BodyLimitMiddleware:
     def __init__(self, app: ASGIApp, limit: int) -> None:
         self.app = app
@@ -38,6 +54,12 @@ class BodyLimitMiddleware:
                         return
                     chunk = message.get("body", b"")
                     if len(body) + len(chunk) > limit:
+                        if (
+                            scope.get("method") == "POST"
+                            and scope["path"] == "/shorten/anonymous"
+                        ):
+                            await anonymous_invalid()(scope, receive, send)
+                            return
                         await JSONResponse(
                             {"detail": "Request body too large"}, status_code=413
                         )(scope, receive, send)
@@ -65,6 +87,8 @@ class BodyLimitMiddleware:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
+        if request.method == "POST" and request.scope["path"] == "/shorten/anonymous":
+            return anonymous_invalid()
         if request.url.path.startswith("/unlock/"):
             return JSONResponse(
                 {
