@@ -6,7 +6,8 @@ import { formatDate } from '../lib/link-dates';
 import { StatCard } from './ui/stat-card';
 import { EmptyState } from './ui/empty-state';
 import { Button } from './ui/button';
-import AnalyticsChart from './AnalyticsChart';
+import dynamic from 'next/dynamic';
+const AnalyticsChart = dynamic(() => import('./AnalyticsChart'), {loading: () => <div className="h-80" aria-busy="true"/>});
 export const analyticsPrivacy = 'Relaymark records click time only. Country, device, browser, referrer and unique-visitor data are not collected.';
 export function AnalyticsResults({ data }: {data: Analytics}) {
   const [days,setDays] = useState<7|30|90>(30);

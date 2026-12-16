@@ -3,7 +3,8 @@ import { Site } from "../../components/marketing/Site";
 import { publicMetadata } from "../../components/marketing/metadata";
 export const metadata = publicMetadata("/qr-codes");
 import { Intro } from "../../components/marketing/Intro";
-import { Studio } from "../../components/marketing/Studio";
+import dynamic from "next/dynamic";
+const Studio = dynamic(() => import("../../components/marketing/Studio").then(m=>m.Studio));
 import { Action } from "../../components/marketing/Parts";
 export default function Page() {
   return (

@@ -10,19 +10,19 @@ function page(path: string, title: string, text: string, evidence: string) {
 export const publicPages = [
   page(
     "/",
-    "Short links and QR codes you can trust. Simple for everyone, powerful for developers.",
-    "A short-link service with workspaces, API keys, click analytics and abuse review. Use the hosted app, or explore sample data in a one-click browser demo.",
+    "Short links and QR codes for your team",
+    "Create short links, share QR codes and track clicks with your team.",
     "docs/claims.md",
   ),
   page(
     "/features",
-    "Core Infrastructure Capabilities",
+    "Tools for sharing and managing links",
     "Link management, workspace permissions and review tools built around the same API.",
     "docs/security.md",
   ),
   page(
     "/docs",
-    "Quickstart",
+    "Quickstart Guide",
     "Use the repository documentation for API behavior, authentication and operating limits.",
     "docs/api-changes.md",
   ),
@@ -52,20 +52,20 @@ export const publicPages = [
   ),
   page(
     "/security",
-    "Controls, with clear boundaries.",
-    "Authentication, tenant permissions and abuse controls reduce risk. They do not establish a guarantee that every destination is safe.",
+    "How we protect your links",
+    "Sign-in, workspace roles and abuse checks help protect your links. Always check an unfamiliar destination before you continue.",
     "docs/threat-model.md",
   ),
   page(
     "/contact",
-    "Contact the operator.",
+    "Contact Relaymark",
     "Tell us about a suspicious link or ask about your data. Choose the channel that fits your request.",
     "frontend/app/abuse/page.tsx",
   ),
   page(
     "/pricing",
     "Plans for individuals, businesses, & developers",
-    `Documented defaults: ${freeDefaults.daily} links per user per day and ${freeDefaults.total} links per workspace; ${freeDefaults.bio_pages} bio page with up to ${freeDefaults.bio_links} links; the operator can change these.`,
+    `Free includes ${freeDefaults.daily} links per user per day and ${freeDefaults.total} links per workspace, ${freeDefaults.bio_pages} bio page with up to ${freeDefaults.bio_links} links by default.`,
     "app/core/config.py",
   ),
 
@@ -120,7 +120,7 @@ export const publicPages = [
   page(
     "/blog/shared-limits",
     "Why quick links share a global limit",
-    "How we bound anonymous creation when visitors share a proxy.",
+    "Why visitors who share an address also share a limit on quick links.",
     "docs/adr/0064-anonymous-quick-shorten.md",
   ),
   page(

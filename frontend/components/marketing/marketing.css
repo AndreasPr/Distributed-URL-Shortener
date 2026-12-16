@@ -168,3 +168,11 @@
     letter-spacing: -0.045em;
   }
 }
+
+.marketing [data-pricing] [data-plan] {
+  font-size: 1rem;
+}
+.marketing[data-public-page="/docs"] .example button {
+  font-size: .6875rem;
+  font-weight: 400;
+}

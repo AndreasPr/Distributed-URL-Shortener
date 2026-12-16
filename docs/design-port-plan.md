@@ -443,3 +443,8 @@ Landing card and sample implemented behind service controls. Public creation shi
 ### 15.14c app route inventory
 
 The reference route table above describes the prototype. Relaymark now serves the protected overview at `/dashboard` and the full list at `/links`, with local samples at `/demo/dashboard` and `/demo/links`. Detail still uses `/links/[code]`. Usage is a fragment at `/settings#usage`. See the [app comparison](design-fidelity-app-report.md) for the measured scope.
+
+## Production readiness (15.14e)
+
+- Implemented public metadata, app and auth recovery, in-shell app 404s, 11 route skeletons and local performance budgets. See [ADR 0067](adr/0067-production-readiness.md), [web measurements](web-performance.md) and the [public](design-fidelity-public-report.md) and [app](design-fidelity-app-report.md) reports.
+- Keep source dates current in `frontend/lib/content/public-dates.ts`. Renew security.txt before the 30-day gate. Local comparisons do not establish field performance or visual identity.

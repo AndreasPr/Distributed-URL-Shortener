@@ -3,6 +3,7 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <>
+      <a className="skip-content" href="#main-content">Skip to content</a>
       <header className="p-4">
         <BrandMark />
       </header>

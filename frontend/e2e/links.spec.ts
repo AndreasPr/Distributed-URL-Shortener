@@ -26,7 +26,7 @@ test('viewer is read-only using shared identity', async ({page}) => {
 test('loading, list failure, retry and empty state', async ({page}) => {
   let release!: () => void; const held = new Promise<void>(resolve => {release=resolve}); let fail=true;
   await page.route('http://127.0.0.1:3199/urls', async route => { await held; await route.fulfill(fail ? {status:503,json:{detail:'Unavailable'}} : {json:[]}); });
-  await login(page); await expect(page.getByRole('status',{name:'Loading links'})).toBeVisible(); release(); await expect(page.getByText('The service is temporarily unavailable. Please retry.')).toBeVisible(); fail=false; await page.getByRole('button',{name:'Retry',exact:true}).click(); await expect(page.getByText('No links yet')).toBeVisible(); await page.getByRole('button',{name:'Go to create form'}).click();await expect(page.getByRole('dialog').getByLabel('Long URL',{exact:true})).toBeVisible();
+  await login(page); await expect(page.getByRole('status',{name:'Loading links'})).toBeVisible(); release(); await expect(page.getByText('The service is temporarily unavailable. Please retry.')).toBeVisible(); fail=false; await page.getByRole('button',{name:'Retry',exact:true}).click(); await expect(page.getByText('No links yet')).toBeVisible(); await page.getByRole('button',{name:'Create your first link'}).click();await expect(page.getByRole('dialog').getByLabel('Long URL',{exact:true})).toBeVisible();
 });
 for (const theme of ['light','dark']) test(`dashboard and delete dialog axe, phone layout: ${theme}`,async ({page}) => {
   await page.addInitScript(theme => localStorage.setItem('relaymark-theme',theme),theme);

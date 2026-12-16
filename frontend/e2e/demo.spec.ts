@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test('metadata stays in head and assets load', async ({ page }) => {
   await page.goto('/demo')
-  await expect(page).toHaveTitle('Relaymark | Links with clarity')
+  await expect(page).toHaveTitle('Relaymark | Short links and click analytics')
   expect(await page.locator('head').evaluate(el => getComputedStyle(el).display)).toBe('none')
   await expect(page.locator('head meta[property="og:image"]')).toHaveAttribute('content', /opengraph-image/)
   expect((await page.request.get('/icon.svg')).ok()).toBeTruthy()

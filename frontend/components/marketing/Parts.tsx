@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { CodeBlock } from "../ui/code-block";
+import dynamic from "next/dynamic";
+const CodeBlock = dynamic(() => import("../ui/code-block").then(m => m.CodeBlock));
 import { contentFor } from "../../lib/content/public-pages";
 import { createExample } from "../../lib/marketing";
 import { freeDefaults as free } from "../../lib/entitlements";
@@ -87,15 +88,17 @@ export const curl = [
 ].join(" \\\n");
 export const mcp = createExample();
 export function Example({
+  caption = false,
   code = curl,
   title = "Create a short link",
 }: {
+  caption?: boolean;
   code?: string;
   title?: string;
 }) {
   return (
     <div className="example min-w-0">
-      <CodeBlock
+      <CodeBlock caption={caption}
         title={(code === curl ? "BASH" : "JSON") + " · " + title}
         code={code}
       />

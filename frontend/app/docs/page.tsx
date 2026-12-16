@@ -3,47 +3,47 @@ import { publicMetadata } from "../../components/marketing/metadata";
 export const metadata = publicMetadata("/docs");
 import Link from "next/link";
 import { Example, Label, mcp } from "../../components/marketing/Parts";
-import { evidenceUrl } from "../../lib/content/public-pages";
+import { contentFor, evidenceUrl } from "../../lib/content/public-pages";
 import { freeDefaults as free } from "../../lib/entitlements";
 const topics = [
   [
     "quickstart",
     "Quickstart",
-    "Create a key with write access in your workspace. Set API_ORIGIN to your API host and replace the placeholder privately. Save the returned short code for later requests.",
+    "Create a workspace key with write access, then send your first link.",
     "API notes",
     "docs/api-changes.md",
   ],
   [
     "authentication",
-    "Authentication",
-    "Use a verified session with Authorization: Bearer and X-Workspace-ID, or send X-API-Key alone. Combining the two authentication methods returns 400.",
+    "Authentication & Headers",
+    "Choose one sign-in method per request. Combining both returns HTTP 400.",
     "Sign-in guide",
     "docs/auth.md",
   ],
   [
     "api-reference",
-    "API reference",
-    "Use read access to list links and inspect click analytics. Write access is required for creation. Workspace permissions still apply.",
+    "API Reference Sample",
+    "Read access covers links and analytics. Creating links requires write access.",
     "API behavior",
     "docs/api-changes.md",
   ],
   [
     "mcp-guide",
-    "MCP guide",
-    "Run the MCP server separately. Set MCP_API_BASE_URL and supply MCP_API_KEY privately. Writes are off until you explicitly allow them.",
+    "Model Context Protocol (MCP) Guide",
+    "Run the MCP server separately. Supply MCP_API_BASE_URL and MCP_API_KEY privately. Writes are off by default.",
     "MCP setup",
     "docs/mcp.md",
   ],
   [
     "rate-limits",
-    "Rate limits and quotas",
+    "Rate Limits & Quotas",
     `Free defaults to ${free.daily} links per user per day and ${free.total} per workspace. Keys share their owner’s daily allowance. Check Settings for current usage.`,
     "Free limits",
     "/pricing",
   ],
   [
     "error-codes",
-    "Error codes",
+    "HTTP Status & Error Codes",
     "Check the response before retrying. If a write times out, check your links before submitting it again.",
     "Troubleshooting",
     "docs/api-changes.md",
@@ -55,14 +55,14 @@ export default function Page() {
       <div className="w-full max-w-7xl mx-auto py-10 px-4 sm:px-6 grid lg:grid-cols-4 gap-8">
         <nav
           aria-label="Documentation"
-          className="lg:sticky top-24 self-start grid gap-1 text-sm"
+          className="lg:sticky top-20 self-start grid gap-1 text-xs"
         >
           <strong className="uppercase tracking-wider text-xs">
             On this page
           </strong>
           {topics.map(([id, name]) => (
             <a
-              className="flex items-center rounded-md px-3 hover:bg-muted"
+              className="flex min-h-11 items-center rounded-lg px-3 hover:bg-muted"
               key={id}
               href={"#" + id}
             >
@@ -83,22 +83,27 @@ export default function Page() {
                 <h2 className="text-xl font-bold tracking-tight">{name}</h2>
               ) : (
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  {name}
+                  {contentFor("/docs").title}
                 </h1>
               )}
               <p
                 className={
                   i === 0
-                    ? "text-xs sm:text-sm leading-relaxed"
-                    : "text-xs leading-relaxed"
+                    ? "text-sm leading-5"
+                    : "text-xs leading-4"
                 }
               >
                 {text}
               </p>
               {!i && (
                 <>
-                  <Example />
-                  <p className="rounded-lg bg-muted p-4 text-sm">
+                  <ol className="grid gap-3 rounded-lg border border-divider bg-card p-4 text-xs">
+                    <li>1. Open API keys and copy your new key before closing the dialog.</li>
+                    <li>2. Set API_ORIGIN to your API address and supply the key privately.</li>
+                    <li>3. Save the short code in the response to look up clicks later.</li>
+                  </ol>
+                  <Example caption />
+                  <p className="rounded-lg border border-divider bg-card p-4 text-xs leading-relaxed">
                     Choose a destination you control. Replace the sample address
                     before running the command. Keep the key out of your shell
                     history.
@@ -106,14 +111,15 @@ export default function Page() {
                 </>
               )}
               {i === 1 && (
-                <p className="rounded-lg bg-muted p-4 text-sm">
+                <p className="rounded-lg border border-divider bg-card p-4 text-xs leading-relaxed">
+                  For a signed-in user, send Authorization: Bearer with X-Workspace-ID. For an integration, use X-API-Key alone.
                   Revoke a compromised key from API keys and replace it in every
                   integration that used it.
                 </p>
               )}
               {i === 3 && (
                 <>
-                  <Example code={mcp} title="MCP tool call" />
+                  <Example caption code={mcp} title="MCP tool call" />
                   <p className="text-sm">
                     Enable writes only for a client you trust. Ask for
                     confirmation before using create_short_url.
@@ -121,7 +127,7 @@ export default function Page() {
                 </>
               )}
               {i === 4 && (
-                <p className="text-sm">
+                <p className="rounded-lg border border-divider bg-card p-4 text-xs leading-4">
                   A preview checks import rows without spending the daily
                   creation allowance. Archived links still take up workspace
                   space.
@@ -144,7 +150,7 @@ export default function Page() {
                         "429|Wait for Retry-After",
                       ]
                   ).map((line) => (
-                    <div key={line} className="grid sm:grid-cols-2 p-4 gap-2">
+                    <div key={line} className="grid sm:grid-cols-2 p-4 gap-2 leading-relaxed">
                       <dt className="font-mono">{line.split("|")[0]}</dt>
                       <dd>{line.split("|")[1]}</dd>
                     </div>

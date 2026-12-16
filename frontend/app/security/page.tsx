@@ -53,8 +53,7 @@ export default function Page() {
         <section className="space-y-3 text-sm">
           <h2 className="text-lg font-bold">How we verify this</h2>
           <p>
-            On December 15, 2026, 212 browser tests passed on the previous
-            release in a local build. One separate error fixture was skipped.
+            We test sign-in, workspace permissions and link reporting locally.
             These checks cover selected flows and cannot guarantee security.
           </p>
           <div className="flex flex-wrap gap-4">

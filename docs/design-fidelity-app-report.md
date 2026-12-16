@@ -166,3 +166,20 @@ The comparison above records the original 15.14c measurements. [ADR 0066](adr/00
 - The public bio 404 uses its own static mark to preserve the session-free boundary (reason 4). The mark in a branded Studio frame sits below the QR quiet zone. The same SVG is used for both color schemes.
 
 Browser verification uses the local production build, fixture identity and both themes. The heading checks measure computed size and weight. They do not establish pixel parity or remeasure the old document offsets.
+
+## 15.14e — Recovery and loading
+
+The protected `/app/[...missing]` catch-all uses the nested missing page. The sidebar and palette remain available. Unknown public paths keep the existing public marker. No proxy or route-auth changes. Auth and workspace screens use segment boundaries with reset and Home. The existing root and global boundaries share the branded SystemPage. The reliability banner remains the source of actual API state where providers survive. The global boundary replaces the layout and cannot read that state.
+
+The marketing shell loads WorkspaceFrame separately. The signed-in layout reserves workspace controls, and the CSV trigger stays disabled until it can accept clicks. The bio editor preview uses a subordinate heading while the standalone bio retains its H1. Real streamed screens are held behind a local test gate for axe and layout checks in both themes. See [performance and fixture procedure](web-performance.md) for limitations.
+
+### Existing tests changed
+
+| File in frontend/e2e | Reason |
+|---|---|
+| app-fidelity.spec.ts | Match the new default title on the app shell. |
+| demo.spec.ts | Match the same product title in the demo. |
+| links.spec.ts | Follow the empty-state action from “Go to create form” to “Create your first link”. |
+| public.spec.ts | Check the new page title suffix. |
+
+No baseline image or tolerance changed. New coverage lives in readiness.spec.ts, fixture-readiness.spec.ts and web-performance.spec.ts.

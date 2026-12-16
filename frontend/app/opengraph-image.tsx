@@ -1,6 +1,6 @@
 import { brand, BrandMark } from "../components/Brand";
 import { ImageResponse } from "next/og";
-export const alt = "Relaymark — browser demo, local real stack";
+export const alt = "Relaymark — Short links and click analytics";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export default function Image() {
@@ -34,7 +34,7 @@ export default function Image() {
           Links · Analytics · Abuse review
         </div>
         <div style={{ fontSize: 26, marginTop: 40 }}>
-          Explore the demo. Run the real stack locally.
+          Create short links and track clicks with your team.
         </div>
       </div>
     ),

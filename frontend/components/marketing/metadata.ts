@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { contentFor, siteOrigin } from "../../lib/content/public-pages";
 export function publicMetadata(path: string): Metadata {
   const content = contentFor(path);
-  const title = `Relaymark | ${content.title.replace(/\.$/, "")}`;
+  const title = `${content.title.replace(/\.$/, "")} | Relaymark`;
   const url = new URL(path, siteOrigin).href;
   return {
-    title,
+    title:
+      path === "/" ? { absolute: title } : content.title.replace(/\.$/, ""),
+    robots: { index: true, follow: true },
     description: content.lead.text,
     alternates: { canonical: url },
     openGraph: {
@@ -17,6 +19,7 @@ export function publicMetadata(path: string): Metadata {
     },
     twitter: {
       card: "summary_large_image",
+      images: ["/opengraph-image"],
       title,
       description: content.lead.text,
     },
@@ -25,7 +28,7 @@ export function publicMetadata(path: string): Metadata {
 
 export function privateMetadata(title: string, description: string): Metadata {
   return {
-    title: "Relaymark | " + title,
+    title,
     description,
     robots: { index: false },
     openGraph: { title, description, images: ["/opengraph-image"] },

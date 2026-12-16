@@ -61,7 +61,7 @@ export function WorkspaceSwitcher() {
         Workspace
       </label>
       <select
-        className="min-h-11 min-w-0 max-w-44 rounded-lg border bg-muted px-3 text-sm font-medium"
+        className="min-h-11 min-w-0 w-36 max-w-full rounded-lg border bg-muted px-3 text-sm font-medium"
         id="workspace"
         disabled={busy || !current}
         value={current}
@@ -73,6 +73,7 @@ export function WorkspaceSwitcher() {
           </option>
         ))}
       </select>
+      {!shared?.identity && !shared?.error && <span aria-hidden className="h-11 w-28" />}
       {shared?.identity?.role === "owner" && !shared.error && <Button ref={createButton} className="min-h-11 text-xs" size="sm" variant="ghost" onClick={() => { setName(""); setSlug(""); setEdited(false); setCreateError(""); setOpen(true); }}>New workspace</Button>}
       <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
         <DialogContent data-design="v2" className={`${designFont.variable} [&>button]:min-h-11 [&>button]:min-w-11`} onCloseAutoFocus={event => {event.preventDefault();createButton.current?.focus();}}>
