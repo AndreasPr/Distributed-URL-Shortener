@@ -2,12 +2,10 @@
 
 from app.core.config import settings
 from app.llm.base import LLMProvider
-from app.llm.providers import (
-    ClaudeProvider,
-    FakeProvider,
-    GeminiProvider,
-    OllamaProvider,
-)
+from app.llm.providers import ClaudeProvider
+from app.llm.providers import FakeProvider
+from app.llm.providers import GeminiProvider
+from app.llm.providers import OllamaProvider
 
 
 def get_provider() -> LLMProvider:

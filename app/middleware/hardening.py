@@ -3,10 +3,15 @@
 import asyncio
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp
+from starlette.types import Message
+from starlette.types import Receive
+from starlette.types import Scope
+from starlette.types import Send
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +37,9 @@ class BodyLimitMiddleware:
         self.app = app
         self.limit = limit
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def __call__(
+        self, scope: Scope, receive: Receive, send: Send
+    ) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -61,16 +68,17 @@ class BodyLimitMiddleware:
                             await anonymous_invalid()(scope, receive, send)
                             return
                         await JSONResponse(
-                            {"detail": "Request body too large"}, status_code=413
+                            {"detail": "Request body too large"},
+                            status_code=413,
                         )(scope, receive, send)
                         return
                     body.extend(chunk)
                     if not message.get("more_body", False):
                         break
         except TimeoutError:
-            await JSONResponse({"detail": "Request body timed out"}, status_code=408)(
-                scope, receive, send
-            )
+            await JSONResponse(
+                {"detail": "Request body timed out"}, status_code=408
+            )(scope, receive, send)
             return
         delivered = False
 
@@ -79,7 +87,11 @@ class BodyLimitMiddleware:
             if delivered:
                 return await receive()
             delivered = True
-            return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return {
+                "type": "http.request",
+                "body": bytes(body),
+                "more_body": False,
+            }
 
         await self.app(scope, replay, send)
 
@@ -87,7 +99,10 @@ class BodyLimitMiddleware:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
-        if request.method == "POST" and request.scope["path"] == "/shorten/anonymous":
+        if (
+            request.method == "POST"
+            and request.scope["path"] == "/shorten/anonymous"
+        ):
             return anonymous_invalid()
         if request.url.path.startswith("/unlock/"):
             return JSONResponse(
@@ -103,7 +118,10 @@ def install_error_handlers(app: FastAPI) -> None:
                 status_code=422,
                 headers={"Cache-Control": "no-store"},
             )
-        if request.url.path.rstrip("/") in {"/urls/bulk", "/urls/bulk/validate"}:
+        if request.url.path.rstrip("/") in {
+            "/urls/bulk",
+            "/urls/bulk/validate",
+        }:
             return JSONResponse(
                 {
                     "detail": {
@@ -132,7 +150,11 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             {
                 "detail": [
-                    {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+                    {
+                        "loc": error["loc"],
+                        "msg": error["msg"],
+                        "type": error["type"],
+                    }
                     for error in exc.errors()
                 ]
             },
@@ -142,4 +164,6 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception):
         logger.error("Unhandled request error (%s)", type(exc).__name__)
-        return JSONResponse({"detail": "Internal server error"}, status_code=500)
+        return JSONResponse(
+            {"detail": "Internal server error"}, status_code=500
+        )

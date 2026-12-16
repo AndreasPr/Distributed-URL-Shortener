@@ -1,9 +1,9 @@
 from datetime import timedelta
 from uuid import uuid4
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 
 from app.api.auth import get_principal
@@ -11,11 +11,16 @@ from app.api.principal import Principal
 from app.api.routes import router
 from app.core.config import settings
 from app.db.database import get_db
-from app.middleware.hardening import BodyLimitMiddleware, install_error_handlers
+from app.middleware.hardening import BodyLimitMiddleware
+from app.middleware.hardening import install_error_handlers
 from app.models.identity import DEFAULT_WORKSPACE_ID as W
-from app.models.identity import User, WorkspaceMember
-from app.models.trust import AuditLog, DailyCreation, DeniedDomain
-from app.models.url import URL, LinkTag
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
+from app.models.trust import AuditLog
+from app.models.trust import DailyCreation
+from app.models.trust import DeniedDomain
+from app.models.url import LinkTag
+from app.models.url import URL
 from app.models.url_verdict import AbuseOutbox
 from app.services.api_keys import utcnow
 from app.services.reliability import ReliabilityControls
@@ -30,7 +35,9 @@ def bulk_client(db_session, monkeypatch):
         created_at=utcnow() - timedelta(days=2),
     )
     db_session.add(user)
-    db_session.add(WorkspaceMember(workspace_id=W, user_id=user.id, role="owner"))
+    db_session.add(
+        WorkspaceMember(workspace_id=W, user_id=user.id, role="owner")
+    )
     db_session.commit()
     principal = Principal(
         W, "owner", frozenset(), "user", user_id=user.id, email_verified=True
@@ -44,7 +51,9 @@ def bulk_client(db_session, monkeypatch):
     install_error_handlers(app)
     monkeypatch.setattr("app.api.auth.limit_write", lambda *a: None)
     monkeypatch.setattr("app.services.bulk_links.delete_cache", lambda *a: None)
-    monkeypatch.setattr("app.services.url_service.delete_cache", lambda *a: None)
+    monkeypatch.setattr(
+        "app.services.url_service.delete_cache", lambda *a: None
+    )
     return TestClient(app), user, principal
 
 
@@ -81,11 +90,16 @@ def test_preview_and_commit(bulk_client, db_session):
     assert db_session.scalar(select(AuditLog)).target == "2 links"
     for secret in ["example.com", "private", "Private title", "alias0"]:
         assert (
-            secret not in client.post("/urls/bulk/validate", json={"rows": rows()}).text
+            secret
+            not in client.post(
+                "/urls/bulk/validate", json={"rows": rows()}
+            ).text
         )
     assert all(
         r["workspace_id"] == W
-        for r in [dict(workspace_id=u.workspace_id) for u in db_session.query(URL)]
+        for r in [
+            dict(workspace_id=u.workspace_id) for u in db_session.query(URL)
+        ]
     )
 
 
@@ -136,7 +150,9 @@ def test_quota_boundaries(
         assert int(response.headers["Retry-After"]) > 0
 
 
-def test_late_failure_rolls_back_everything(bulk_client, db_session, monkeypatch):
+def test_late_failure_rolls_back_everything(
+    bulk_client, db_session, monkeypatch
+):
     client, _, _ = bulk_client
     from app.services import bulk_links
 
@@ -168,7 +184,10 @@ def test_aliases_metadata_denied_and_cap(bulk_client, db_session, monkeypatch):
             {"long_url": "https://denied.example"},
             {"long_url": "https://example.com", "title": "x" * 121},
             {"long_url": "https://example.com", "tags": ["bad tag"]},
-            {"long_url": "https://example.com", "expires_at": "2000-01-01T00:00:00Z"},
+            {
+                "long_url": "https://example.com",
+                "expires_at": "2000-01-01T00:00:00Z",
+            },
         ]
     }
     result = client.post("/urls/bulk/validate", json=body).json()["rows"]
@@ -181,7 +200,9 @@ def test_aliases_metadata_denied_and_cap(bulk_client, db_session, monkeypatch):
         "invalid_tags",
         "invalid_expiry",
     ]
-    assert client.post("/urls/bulk", json={"rows": rows(101)}).status_code == 422
+    assert (
+        client.post("/urls/bulk", json={"rows": rows(101)}).status_code == 422
+    )
     assert (
         client.post(
             "/urls/bulk", json={"workspace_id": str(uuid4()), "rows": rows()}
@@ -195,10 +216,15 @@ def test_aliases_metadata_denied_and_cap(bulk_client, db_session, monkeypatch):
         == 413
     )
     monkeypatch.setattr(settings, "BULK_IMPORT_ENABLED", False)
-    assert client.post("/urls/bulk/validate", json={"rows": rows()}).status_code == 503
+    assert (
+        client.post("/urls/bulk/validate", json={"rows": rows()}).status_code
+        == 503
+    )
 
 
-@pytest.mark.parametrize("state", ["unverified", "suspended", "deleted", "viewer"])
+@pytest.mark.parametrize(
+    "state", ["unverified", "suspended", "deleted", "viewer"]
+)
 def test_owner_state(bulk_client, db_session, state):
     client, user, principal = bulk_client
     if state == "unverified":
@@ -217,21 +243,34 @@ def test_creation_switch_routes(bulk_client, db_session, monkeypatch):
     monkeypatch.setattr(settings, "LINK_CREATION_ENABLED", False)
     responses = [
         client.post(path, json={"rows": rows()})
-        for path in ["/shorten", "/urls/bulk", "/urls/bulk/validate", "/urls/bulk/"]
+        for path in [
+            "/shorten",
+            "/urls/bulk",
+            "/urls/bulk/validate",
+            "/urls/bulk/",
+        ]
     ]
     assert all(
-        r.status_code == 503 and r.json() == responses[0].json() for r in responses
+        r.status_code == 503 and r.json() == responses[0].json()
+        for r in responses
     )
     assert counts(db_session) == [0] * 5
     assert client.get("/urls").status_code == 200
-    assert client.patch("/urls/missing", json={"title": "Test"}).status_code == 404
+    assert (
+        client.patch("/urls/missing", json={"title": "Test"}).status_code == 404
+    )
     assert client.post("/urls/bulk/other", json={}).status_code != 503
     monkeypatch.setattr(settings, "LINK_CREATION_ENABLED", True)
     assert (
-        client.post("/shorten", json={"long_url": "https://example.com/"}).status_code
+        client.post(
+            "/shorten", json={"long_url": "https://example.com/"}
+        ).status_code
         == 200
     )
-    assert client.post("/urls/bulk/validate", json={"rows": rows()}).status_code == 200
+    assert (
+        client.post("/urls/bulk/validate", json={"rows": rows()}).status_code
+        == 200
+    )
     assert client.post("/urls/bulk", json={"rows": rows()}).status_code == 200
 
 
@@ -259,7 +298,8 @@ def test_bulk_bucket_is_separate(isolated_cache, monkeypatch):
         with pytest.raises(HTTPException) as exc:
             limit_write(request, "user:test")
         assert (
-            exc.value.status_code == 429 and int(exc.value.headers["Retry-After"]) > 0
+            exc.value.status_code == 429
+            and int(exc.value.headers["Retry-After"]) > 0
         )
     request = Request(
         {
@@ -297,7 +337,9 @@ def test_key_scope_and_tenant(bulk_client, db_session, scope, status):
         assert row.workspace_id == W and row.created_by_user_id == user.id
 
 
-def test_archived_counts_and_preview_no_locks(bulk_client, db_session, monkeypatch):
+def test_archived_counts_and_preview_no_locks(
+    bulk_client, db_session, monkeypatch
+):
     from sqlalchemy import event
 
     client, _, _ = bulk_client
@@ -349,7 +391,8 @@ def test_row_errors_do_not_echo_cells_or_unknown_fields(bulk_client):
             and "private-destination" not in response.text
         )
         response = client.post(
-            endpoint, json={"rows": rows(1), "private-destination": "secret-cell"}
+            endpoint,
+            json={"rows": rows(1), "private-destination": "secret-cell"},
         )
         assert response.status_code == 422
         assert (
@@ -359,7 +402,8 @@ def test_row_errors_do_not_echo_cells_or_unknown_fields(bulk_client):
 
 
 def test_alias_race_rolls_back(bulk_client, db_session, monkeypatch):
-    from app.repositories.url_repository import AliasTakenError, URLRepository
+    from app.repositories.url_repository import AliasTakenError
+    from app.repositories.url_repository import URLRepository
 
     client, _, _ = bulk_client
     original = URLRepository.create_with_code
@@ -398,6 +442,9 @@ def test_disabled_creation_does_not_change_reads_or_edit(
         ]:
             assert client.get(path).status_code == 200
         assert (
-            client.patch("/urls/existing", json={"title": "Updated"}).status_code == 200
+            client.patch(
+                "/urls/existing", json={"title": "Updated"}
+            ).status_code
+            == 200
         )
         assert client.post("/URLS/BULK", json={}).status_code != 200

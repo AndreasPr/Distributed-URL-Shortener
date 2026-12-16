@@ -2,15 +2,21 @@
 
 import base64
 import binascii
+from collections import Counter
 import ipaddress
 import math
 import re
 import unicodedata
-from collections import Counter
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import parse_qsl
+from urllib.parse import unquote
+from urllib.parse import urlsplit
 
-BRANDS = frozenset({"paypal", "google", "microsoft", "apple", "amazon", "facebook"})
-SHORTENERS = frozenset({"bit.ly", "tinyurl.com", "t.co", "is.gd", "ow.ly", "buff.ly"})
+BRANDS = frozenset(
+    {"paypal", "google", "microsoft", "apple", "amazon", "facebook"}
+)
+SHORTENERS = frozenset(
+    {"bit.ly", "tinyurl.com", "t.co", "is.gd", "ow.ly", "buff.ly"}
+)
 # Deliberately small confusable skeleton, not a complete Unicode
 # security library.
 CONFUSABLES = str.maketrans(
@@ -96,9 +102,13 @@ def shortener_chain(domain: str, path: str, query: str) -> bool:
     if domain in SHORTENERS:
         return True
     # Recognize explicit nested URLs without following or fetching them.
-    for value in re.findall(r'https?://[^\s<>"\']+', unquote(path + "?" + query)):
+    for value in re.findall(
+        r'https?://[^\s<>"\']+', unquote(path + "?" + query)
+    ):
         try:
-            if (urlsplit(value).hostname or "").lower().rstrip(".") in SHORTENERS:
+            if (urlsplit(value).hostname or "").lower().rstrip(
+                "."
+            ) in SHORTENERS:
                 return True
         except ValueError:
             continue
@@ -109,7 +119,9 @@ def base64_query(query: str) -> bool:
     if len(query) < 128:
         return False
     for _, value in parse_qsl(query, keep_blank_values=True):
-        if len(value) < 64 or not re.fullmatch(r"[A-Za-z0-9+/_-]+={0,2}", value):
+        if len(value) < 64 or not re.fullmatch(
+            r"[A-Za-z0-9+/_-]+={0,2}", value
+        ):
             continue
         try:
             decoded = base64.b64decode(

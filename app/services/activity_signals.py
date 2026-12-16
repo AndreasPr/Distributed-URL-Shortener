@@ -1,8 +1,10 @@
 """Bounded per-code telemetry; independent of token-bucket storage format."""
 
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import re
 import time
-from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -76,7 +78,10 @@ def signals(
     except Exception:
         db.rollback()
         status["analytics"] = "failed"
-    keys = [f"activity:429:{code}:{m}" for m in range(minute - window_minutes, minute)]
+    keys = [
+        f"activity:429:{code}:{m}"
+        for m in range(minute - window_minutes, minute)
+    ]
     try:
         counts = cache.read_cache(lambda: cache.redis_client.mget(keys))
         if counts is None:
@@ -94,11 +99,12 @@ def signals(
         "click_velocity": (
             clicks / (window_minutes * 60) if clicks is not None else None
         ),
-        "rolling_average_velocity": baseline / 86400 if baseline is not None else None,
+        "rolling_average_velocity": (
+            baseline / 86400 if baseline is not None else None
+        ),
         "rate_limit_rejections": rejections,
         "sources_status": status,
         "coverage": (
-            'best_effort_since_deployment; completed_minutes; '
-            'async_clicks'
+            "best_effort_since_deployment; completed_minutes; " "async_clicks"
         ),
     }

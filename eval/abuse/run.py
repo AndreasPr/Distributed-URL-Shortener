@@ -2,24 +2,35 @@
  fetch URLs."""
 
 import argparse
+from datetime import datetime
+from datetime import timezone
 import hashlib
 import importlib.metadata
 import json
+from pathlib import Path
 import platform
 import shlex
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
-from pathlib import Path
 from typing import Literal
 
 from app.abuse.classifier import Classifier
 from app.core.config import settings
-from app.llm.base import Classification, HTTPError, LLMError, T
+from app.llm.base import Classification
+from app.llm.base import HTTPError
+from app.llm.base import LLMError
+from app.llm.base import T
 from app.llm.limits import Limits
-from app.llm.providers import FakeProvider, GeminiProvider, OllamaProvider, Provider
-from eval.abuse.loader import Example, fingerprint, load, select, split
+from app.llm.providers import FakeProvider
+from app.llm.providers import GeminiProvider
+from app.llm.providers import OllamaProvider
+from app.llm.providers import Provider
+from eval.abuse.loader import Example
+from eval.abuse.loader import fingerprint
+from eval.abuse.loader import load
+from eval.abuse.loader import select
+from eval.abuse.loader import split
 from eval.abuse.metrics import summarize
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +41,9 @@ Variant = Literal["heuristics", "llm", "combined"]
 class TrackedProvider:
     def __init__(self, name: str):
         self.name = name
-        self.limits = Limits(settings.LLM_CONCURRENCY, settings.LLM_DAILY_BUDGET)
+        self.limits = Limits(
+            settings.LLM_CONCURRENCY, settings.LLM_DAILY_BUDGET
+        )
         self.instance: Provider | None = None
         self.calls = self.input_tokens = self.output_tokens = 0
         self.input_known = self.output_known = 0
@@ -59,7 +72,9 @@ class TrackedProvider:
                     self.instance = GeminiProvider(limits=self.limits)
                 else:
                     self.instance = OllamaProvider(limits=self.limits)
-            result = self.instance.classify_json(system_prompt, user_content, schema)
+            result = self.instance.classify_json(
+                system_prompt, user_content, schema
+            )
         except LLMError as exc:
             key = (
                 f"HTTP_{exc.status_code}"
@@ -101,7 +116,12 @@ def measure(
         verdicts.append(assessment.verdict)
     result = summarize([r.label for r in rows], verdicts, latencies)
     after = tracker.snapshot()
-    for key in ("llm_calls_made", "llm_attempts", "input_known", "output_known"):
+    for key in (
+        "llm_calls_made",
+        "llm_attempts",
+        "input_known",
+        "output_known",
+    ):
         result[key] = after[key] - before[key]
     for key, known in (
         ("input_tokens", "input_known"),
@@ -135,7 +155,9 @@ def evaluate(
     # Reject accidental train/test/challenge overlap rather than
     # double-count it.
     if {r.group for r in rows} & {r.group for r in injections}:
-        raise ValueError("Injection hosts must be separate from main dataset hosts")
+        raise ValueError(
+            "Injection hosts must be separate from main dataset hosts"
+        )
     challenges = select(injections, seed, limit)
     tracker = TrackedProvider(provider)
     classifier = Classifier(
@@ -204,11 +226,12 @@ def evaluate(
         "metrics": metrics,
         "injection": injection_metrics,
         "policy": (
-            "flagged = suspicious or malicious; " "cache disabled; host-grouped holdout"
+            "flagged = suspicious or malicious; "
+            "cache disabled; host-grouped holdout"
         ),
         "warning": (
-            'Synthetic fixtures and constant fake responses '
-                'are regression checks, '
+            "Synthetic fixtures and constant fake responses "
+            "are regression checks, "
             "not real-world accuracy or injection immunity."
         ),
     }
@@ -254,7 +277,9 @@ def markdown(report: dict) -> str:
         "input_known",
         "output_known",
     ):
-        lines.append(f"| {key} | {result[key] if result[key] is not None else 'N/A'} |")
+        lines.append(
+            f"| {key} | {result[key] if result[key] is not None else 'N/A'} |"
+        )
     lines += [
         "",
         f"Confusion matrix: `{json.dumps(result['confusion_matrix'])}`",
@@ -298,7 +323,9 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=HERE / "config.json")
     parser.add_argument("--output-dir", type=Path, default=HERE / "results")
     args = parser.parse_args()
-    command = shlex.join([sys.executable, "-m", "eval.abuse.run", *sys.argv[1:]])
+    command = shlex.join(
+        [sys.executable, "-m", "eval.abuse.run", *sys.argv[1:]]
+    )
     try:
         report = evaluate(
             args.variant,
@@ -312,7 +339,9 @@ def main() -> None:
         )
     except (ValueError, OSError, KeyError) as exc:
         # Don't emit a CSV's content or JSONDecodeError document on failure.
-        parser.exit(2, f"Evaluation input/configuration error ({type(exc).__name__})\n")
+        parser.exit(
+            2, f"Evaluation input/configuration error ({type(exc).__name__})\n"
+        )
     args.output_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{args.variant}-{args.provider}-{args.split}"
     (args.output_dir / (stem + ".json")).write_text(

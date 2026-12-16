@@ -5,7 +5,10 @@ import re
 
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp
+from starlette.types import Receive
+from starlette.types import Scope
+from starlette.types import Send
 
 from app.core.config import settings
 from app.services.feature_flags import effective
@@ -22,7 +25,9 @@ def anonymous_open() -> bool:
 def public_controls() -> dict[str, bool]:
     return {
         "anonymous_shorten_enabled": anonymous_open()
-        and bool(settings.TURNSTILE_SECRET_KEY and settings.TURNSTILE_HOSTNAMES),
+        and bool(
+            settings.TURNSTILE_SECRET_KEY and settings.TURNSTILE_HOSTNAMES
+        ),
         "signups_enabled": effective("signups") and not settings.READ_ONLY_MODE,
         "link_creation_enabled": effective("link_creation")
         and not settings.READ_ONLY_MODE,
@@ -49,7 +54,9 @@ class ReliabilityControls:
     def __init__(self, app: ASGIApp):
         self.app = app
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def __call__(
+        self, scope: Scope, receive: Receive, send: Send
+    ) -> None:
         if scope["type"] == "http" and scope["method"] in {
             "POST",
             "PUT",
@@ -82,8 +89,12 @@ class ReliabilityControls:
             if (
                 settings.READ_ONLY_MODE
                 and path != "/auth/dev-login"
-                and not re.fullmatch(r"/warnings/[A-Za-z0-9_-]{1,32}/continue", path)
-                and not (scope["method"] == "POST" and template == "/unlock/{code}")
+                and not re.fullmatch(
+                    r"/warnings/[A-Za-z0-9_-]{1,32}/continue", path
+                )
+                and not (
+                    scope["method"] == "POST" and template == "/unlock/{code}"
+                )
             ):
                 code = "read_only_mode"
             elif (

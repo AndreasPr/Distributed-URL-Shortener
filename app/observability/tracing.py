@@ -6,7 +6,9 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
+    OTLPSpanExporter,
+)
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.redis import RedisInstrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
@@ -17,12 +19,11 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from requests import PreparedRequest
 
 from app.core.config import settings
-from app.observability.cloud_metrics import init_cloud_metrics, shutdown_cloud_metrics
-from app.observability.export_health import (
-    install_export_throttle,
-    sdk_disabled,
-    startup_check,
-)
+from app.observability.cloud_metrics import init_cloud_metrics
+from app.observability.cloud_metrics import shutdown_cloud_metrics
+from app.observability.export_health import install_export_throttle
+from app.observability.export_health import sdk_disabled
+from app.observability.export_health import startup_check
 from app.observability.privacy import PrivacySpanProcessor
 from app.observability.sampling import RequestSampler
 
@@ -81,10 +82,13 @@ def init_tracing(service_name: str = "api"):
         if service_name == "api" and settings.ENVIRONMENT == "production":
             init_cloud_metrics(resource, settings.OTEL_EXPORTER_OTLP_ENDPOINT)
         exporter = OTLPSpanExporter(
-            endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT.rstrip("/") + "/v1/traces",
+            endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT.rstrip("/")
+            + "/v1/traces",
             timeout=5,
         )
-        _provider.add_span_processor(PrivacySpanProcessor(BatchSpanProcessor(exporter)))
+        _provider.add_span_processor(
+            PrivacySpanProcessor(BatchSpanProcessor(exporter))
+        )
         trace.set_tracer_provider(_provider)
         RedisInstrumentor().instrument(request_hook=_redact_redis_arguments)
         RequestsInstrumentor().instrument(request_hook=_redact_http_url)

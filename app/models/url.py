@@ -1,17 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import (
-    TIMESTAMP,
-    CheckConstraint,
-    ForeignKey,
-    Index,
-    Integer,
-    String,
-    Text,
-    Uuid,
-    func,
-)
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint
+from sqlalchemy import ForeignKey
+from sqlalchemy import func
+from sqlalchemy import Index
+from sqlalchemy import Integer
+from sqlalchemy import String
+from sqlalchemy import Text
+from sqlalchemy import TIMESTAMP
+from sqlalchemy import Uuid
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
 
 from app.models.base import Base
 from app.models.tenant import TenantRecord
@@ -40,17 +39,29 @@ class URL(TenantRecord, Base):
     agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    password_set_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
-    archived_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
-    deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    password_set_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP, nullable=True
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP, nullable=True
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP, nullable=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP, nullable=True
+    )
     created_by: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class LinkTag(Base):
     __tablename__ = "link_tags"
-    __table_args__ = (Index("ix_link_tags_workspace_tag", "workspace_id", "tag"),)
+    __table_args__ = (
+        Index("ix_link_tags_workspace_tag", "workspace_id", "tag"),
+    )
 
     url_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("urls.id", ondelete="CASCADE"), primary_key=True

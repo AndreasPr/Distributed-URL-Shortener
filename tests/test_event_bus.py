@@ -2,12 +2,13 @@
 
 import base64
 import json
+from threading import Event
+from threading import Thread
 import time
-from threading import Event, Thread
 from unittest.mock import Mock
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 from redis.exceptions import ResponseError
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
@@ -15,11 +16,13 @@ from sqlalchemy.exc import OperationalError
 from app.core.config import settings
 from app.events.base import Delivery
 from app.events.memory import InMemoryEventBus
-from app.events.models import ClickEvent, DeadLetter
+from app.events.models import ClickEvent
+from app.events.models import DeadLetter
 from app.events.publisher import BackgroundPublisher
 from app.models.analytics import Analytics
 from app.models.url import URL
-from app.observability.metrics import events_dropped_total, events_failed_total
+from app.observability.metrics import events_dropped_total
+from app.observability.metrics import events_failed_total
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.workers.analytics_worker import AnalyticsWorker
 
@@ -40,7 +43,9 @@ def buffer(worker, bus, *events):
     worker.buffer.extend(bus.poll(0, 100))
 
 
-def test_duplicate_delivery_one_row_and_commit_before_ack(db_session, bus, monkeypatch):
+def test_duplicate_delivery_one_row_and_commit_before_ack(
+    db_session, bus, monkeypatch
+):
     db_session.add(URL(short_code="abc123", long_url="https://example.com"))
     db_session.commit()
     order = []
@@ -69,7 +74,9 @@ def test_malformed_or_unknown_version_dlq_after_three_attempts(
     db_session, bus, payload, monkeypatch
 ):
     sleeps = []
-    monkeypatch.setattr("app.workers.analytics_worker.time.sleep", sleeps.append)
+    monkeypatch.setattr(
+        "app.workers.analytics_worker.time.sleep", sleeps.append
+    )
     worker = AnalyticsWorker(bus, db_session, backoff=0.01)
     before = events_failed_total._value.get()
     buffer(worker, bus, payload)
@@ -88,8 +95,12 @@ def test_malformed_or_unknown_version_dlq_after_three_attempts(
 def test_poison_row_does_not_discard_healthy_batch_rows(db_session, bus):
     repository = Mock(spec=AnalyticsRepository)
     repository.create_event.side_effect = [ValueError("poison")] * 3 + [None]
-    worker = AnalyticsWorker(bus, db_session, repository=repository, backoff=0.001)
-    buffer(worker, bus, ClickEvent(short_code="bad"), ClickEvent(short_code="good"))
+    worker = AnalyticsWorker(
+        bus, db_session, repository=repository, backoff=0.001
+    )
+    buffer(
+        worker, bus, ClickEvent(short_code="bad"), ClickEvent(short_code="good")
+    )
     worker.flush()
     assert repository.create_event.call_count == 4
     assert len(bus.messages[settings.EVENT_DLQ_TOPIC]) == 1
@@ -101,7 +112,9 @@ def test_database_error_never_acknowledges_or_deadletters(db_session, bus):
     repository.create_event.side_effect = OperationalError(
         "insert", {}, Exception("offline")
     )
-    worker = AnalyticsWorker(bus, db_session, repository=repository, backoff=0.001)
+    worker = AnalyticsWorker(
+        bus, db_session, repository=repository, backoff=0.001
+    )
     buffer(worker, bus, ClickEvent(short_code="abc123"))
     for _ in range(3):
         with pytest.raises(OperationalError):
@@ -123,7 +136,9 @@ def test_commit_failure_does_not_ack(db_session, bus, monkeypatch):
     assert len(worker.buffer) == 1
 
 
-def test_dlq_publish_failure_does_not_advance_offset(db_session, bus, monkeypatch):
+def test_dlq_publish_failure_does_not_advance_offset(
+    db_session, bus, monkeypatch
+):
     worker = AnalyticsWorker(bus, db_session, repository=Mock(), backoff=0.001)
     buffer(worker, bus, ClickEvent(short_code="abc123"), b"bad")
     publish = bus.publish
@@ -172,10 +187,12 @@ def test_idle_timer_and_shutdown_flush(db_session, bus, shutdown):
     assert not worker.buffer
 
 
-def test_slow_broker_and_full_queue_do_not_block_redirects(db_session, monkeypatch):
+def test_slow_broker_and_full_queue_do_not_block_redirects(
+    db_session, monkeypatch
+):
+    from app.db.database import get_db
     import app.events.publisher as module
     import app.main as main
-    from app.db.database import get_db
 
     entered, release = Event(), Event()
     slow = Mock()
@@ -198,11 +215,16 @@ def test_slow_broker_and_full_queue_do_not_block_redirects(db_session, monkeypat
     main.app.dependency_overrides[get_db] = lambda: db_session
     try:
         with TestClient(main.app) as client:
-            assert client.get("/abc123", follow_redirects=False).status_code == 307
+            assert (
+                client.get("/abc123", follow_redirects=False).status_code == 307
+            )
             assert entered.wait(1)
             started = time.monotonic()
             for _ in range(5):
-                assert client.get("/abc123", follow_redirects=False).status_code == 307
+                assert (
+                    client.get("/abc123", follow_redirects=False).status_code
+                    == 307
+                )
             assert time.monotonic() - started < 0.3  # broker is still blocked
             assert events_dropped_total._value.get() - before >= 4
             release.set()
@@ -236,7 +258,9 @@ def test_kafka_raw_poll_and_explicit_offsets(monkeypatch):
     assert messages[0].payload == b"invalid-json"
     adapter.ack(messages)
     assert (
-        consumer.commit.call_args.kwargs["offsets"][TopicPartition("clicks", 2)].offset
+        consumer.commit.call_args.kwargs["offsets"][
+            TopicPartition("clicks", 2)
+        ].offset
         == 8
     )
     adapter.close()
@@ -247,8 +271,14 @@ def test_redis_groups_recover_pending_before_new_reads():
     from app.events.redis_streams import RedisStreamsEventBus
 
     client = Mock()
-    client.xgroup_create.side_effect = ResponseError("BUSYGROUP Consumer Group exists")
-    client.xautoclaim.return_value = [b"1-1", [(b"1-0", {b"event": b"broken"})], []]
+    client.xgroup_create.side_effect = ResponseError(
+        "BUSYGROUP Consumer Group exists"
+    )
+    client.xautoclaim.return_value = [
+        b"1-1",
+        [(b"1-0", {b"event": b"broken"})],
+        [],
+    ]
     adapter = RedisStreamsEventBus(client)
     adapter.subscribe("clicks", "analytics")
     messages = adapter.poll(0.01, 10)
@@ -258,7 +288,9 @@ def test_redis_groups_recover_pending_before_new_reads():
     adapter.ack(messages)
     client.xack.assert_called_once_with("clicks", "analytics", "1-0")
     client.xautoclaim.return_value = [b"0-0", [], []]
-    client.xreadgroup.return_value = [(b"clicks", [(b"2-0", {b"event": b"new"})])]
+    client.xreadgroup.return_value = [
+        (b"clicks", [(b"2-0", {b"event": b"new"})])
+    ]
     assert adapter.poll(0.01, 10)[0].payload == b"new"
     assert client.xautoclaim.call_args.kwargs["start_id"] == "1-1"
     adapter.publish("clicks", ClickEvent(short_code="abc123"))
@@ -283,7 +315,9 @@ def test_dlq_list_and_replay_preserve_event_id(bus, capsys):
         settings.EVENT_DLQ_TOPIC,
         DeadLetter(
             source_topic=settings.EVENT_TOPIC,
-            payload_base64=base64.b64encode(event.model_dump_json().encode()).decode(),
+            payload_base64=base64.b64encode(
+                event.model_dump_json().encode()
+            ).decode(),
             error="IntegrityError",
         ),
     )
@@ -365,7 +399,9 @@ def real_redis(monkeypatch):
     )
     try:
         port = (
-            subprocess.check_output(["docker", "port", name, "6379/tcp"], text=True)
+            subprocess.check_output(
+                ["docker", "port", name, "6379/tcp"], text=True
+            )
             .strip()
             .rsplit(":", 1)[1]
         )
@@ -383,7 +419,9 @@ def real_redis(monkeypatch):
         yield client
         client.close()
     finally:
-        subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
+        subprocess.run(
+            ["docker", "rm", "-f", name], check=True, capture_output=True
+        )
 
 
 @pytest.mark.docker
@@ -451,8 +489,7 @@ def test_real_kafka_delivery_commit_and_dlq(db_session, monkeypatch):
         "KAFKA_PROCESS_ROLES": "broker,controller",
         "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@localhost:29093",
         "KAFKA_LISTENERS": (
-            'PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:290'
-            '93'
+            "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:290" "93"
         ),
         "KAFKA_ADVERTISED_LISTENERS": f"PLAINTEXT://127.0.0.1:{port}",
         "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": (
@@ -479,7 +516,9 @@ def test_real_kafka_delivery_commit_and_dlq(db_session, monkeypatch):
     subprocess.run(command, check=True, capture_output=True)
     adapter = KafkaEventBus()
     try:
-        monkeypatch.setattr(settings, "KAFKA_BOOTSTRAP_SERVERS", f"127.0.0.1:{port}")
+        monkeypatch.setattr(
+            settings, "KAFKA_BOOTSTRAP_SERVERS", f"127.0.0.1:{port}"
+        )
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
             try:
@@ -521,7 +560,9 @@ def test_real_kafka_delivery_commit_and_dlq(db_session, monkeypatch):
         adapter.ack(messages)
     finally:
         adapter.close()
-        subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
+        subprocess.run(
+            ["docker", "rm", "-f", name], check=True, capture_output=True
+        )
 
 
 def test_idle_timer_flushes_even_when_later_polls_fail(db_session, bus):
@@ -597,4 +638,6 @@ def test_publish_retry_exhaustion_is_bounded():
         publisher.close()
     assert bus.publish.call_count == 3
     assert events_dropped_total._value.get() == before + 1
-    assert len({call.args[1].event_id for call in bus.publish.call_args_list}) == 1
+    assert (
+        len({call.args[1].event_id for call in bus.publish.call_args_list}) == 1
+    )

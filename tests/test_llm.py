@@ -1,39 +1,35 @@
 """Offline contract tests. Every HTTP send is intercepted; no\
  credentials needed."""
 
-import json
-import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+import json
 from pathlib import Path
+import threading
+import time
 
+from pydantic import BaseModel
+from pydantic import ConfigDict
 import pytest
 import requests
-from pydantic import BaseModel, ConfigDict
 
 from app.core.config import settings
 from app.llm import get_provider
-from app.llm.base import (
-    BudgetExceeded,
-    HTTPError,
-    InvalidOutput,
-    LLMError,
-    LLMTimeout,
-    NotConfigured,
-)
-from app.llm.limits import GLOBAL_LIMITS, Limits
-from app.llm.providers import (
-    ClaudeProvider,
-    FakeProvider,
-    GeminiProvider,
-    OllamaProvider,
-)
-from app.observability.metrics import (
-    llm_budget_remaining,
-    llm_errors_total,
-    llm_requests_total,
-)
+from app.llm.base import BudgetExceeded
+from app.llm.base import HTTPError
+from app.llm.base import InvalidOutput
+from app.llm.base import LLMError
+from app.llm.base import LLMTimeout
+from app.llm.base import NotConfigured
+from app.llm.limits import GLOBAL_LIMITS
+from app.llm.limits import Limits
+from app.llm.providers import ClaudeProvider
+from app.llm.providers import FakeProvider
+from app.llm.providers import GeminiProvider
+from app.llm.providers import OllamaProvider
+from app.observability.metrics import llm_budget_remaining
+from app.observability.metrics import llm_errors_total
+from app.observability.metrics import llm_requests_total
 
 
 class Verdict(BaseModel):
@@ -79,7 +75,11 @@ def http(monkeypatch, replies):
 
 
 def ollama(text='{"safe":true}'):
-    return {"message": {"content": text}, "prompt_eval_count": 4, "eval_count": 3}
+    return {
+        "message": {"content": text},
+        "prompt_eval_count": 4,
+        "eval_count": 3,
+    }
 
 
 def test_fake_deterministic_and_factory(monkeypatch):
@@ -91,7 +91,10 @@ def test_fake_deterministic_and_factory(monkeypatch):
     assert result.metadata.provider == "fake"
     assert result.metadata.input_tokens is None
     assert result.metadata.latency_ms >= 0
-    assert provider.classify_json("ignored", "different", Verdict).value == result.value
+    assert (
+        provider.classify_json("ignored", "different", Verdict).value
+        == result.value
+    )
 
 
 @pytest.mark.parametrize(
@@ -100,22 +103,31 @@ def test_fake_deterministic_and_factory(monkeypatch):
         (
             GeminiProvider,
             {
-                "candidates": [{"content": {"parts": [{"text": '{"safe":true}'}]}}],
-                "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 3},
+                "candidates": [
+                    {"content": {"parts": [{"text": '{"safe":true}'}]}}
+                ],
+                "usageMetadata": {
+                    "promptTokenCount": 4,
+                    "candidatesTokenCount": 3,
+                },
             },
         ),
         (OllamaProvider, ollama()),
         (
             ClaudeProvider,
             json.loads(
-                (Path(__file__).parent / "fixtures/llm/claude_message.json").read_text()
+                (
+                    Path(__file__).parent / "fixtures/llm/claude_message.json"
+                ).read_text()
             ),
         ),
     ],
 )
 def test_recorded_contracts(monkeypatch, provider, reply):
     calls = http(monkeypatch, [(200, reply)])
-    result = provider(limits=Limits(1, 10)).classify_json("system", "user", Verdict)
+    result = provider(limits=Limits(1, 10)).classify_json(
+        "system", "user", Verdict
+    )
     assert result.value.safe
     assert result.metadata.model.startswith("fixture-")
     assert result.metadata.input_tokens > 0
@@ -134,7 +146,10 @@ def test_recorded_contracts(monkeypatch, provider, reply):
         assert body["format"] == Verdict.model_json_schema()
         assert body["stream"] is False
     else:
-        assert body["output_config"]["format"]["schema"] == Verdict.model_json_schema()
+        assert (
+            body["output_config"]["format"]["schema"]
+            == Verdict.model_json_schema()
+        )
         assert request.headers["anthropic-version"] == "2023-06-01"
 
 
@@ -156,7 +171,9 @@ def test_backoff_jitter_and_budget_per_attempt(monkeypatch, status):
 )
 def test_single_schema_repair(monkeypatch, bad):
     calls = http(monkeypatch, [(200, ollama(bad)), (200, ollama())])
-    result = OllamaProvider(limits=Limits(1, 2)).classify_json("s", "u", Verdict)
+    result = OllamaProvider(limits=Limits(1, 2)).classify_json(
+        "s", "u", Verdict
+    )
     assert result.value.safe and len(calls) == 2
     assert result.metadata.input_tokens == 8
     assert result.metadata.output_tokens == 6
@@ -168,7 +185,9 @@ def test_single_schema_repair(monkeypatch, bad):
 def test_bad_envelope_repaired_once(monkeypatch):
     calls = http(monkeypatch, [(200, {}), (200, ollama())])
     assert (
-        OllamaProvider(limits=Limits(1, 2)).classify_json("s", "u", Verdict).value.safe
+        OllamaProvider(limits=Limits(1, 2))
+        .classify_json("s", "u", Verdict)
+        .value.safe
     )
     assert len(calls) == 2
 
@@ -183,7 +202,8 @@ def test_invalid_output_does_not_leak(caplog):
 
 
 @pytest.mark.parametrize(
-    "failure", [requests.Timeout("secret-key"), requests.ConnectionError("secret-key")]
+    "failure",
+    [requests.Timeout("secret-key"), requests.ConnectionError("secret-key")],
 )
 def test_transport_errors_sanitized_no_retry(monkeypatch, failure):
     calls = http(monkeypatch, [failure])
@@ -212,7 +232,9 @@ def test_budget_includes_repairs_and_is_shared(monkeypatch):
     with pytest.raises(BudgetExceeded):
         OllamaProvider(limits=limits).classify_json("s", "u", Verdict)
     with pytest.raises(BudgetExceeded):
-        FakeProvider('{"safe":true}', limits=limits).classify_json("s", "u", Verdict)
+        FakeProvider('{"safe":true}', limits=limits).classify_json(
+            "s", "u", Verdict
+        )
     assert FakeProvider().limits is GLOBAL_LIMITS
     assert GeminiProvider().limits is GLOBAL_LIMITS
 
@@ -248,7 +270,9 @@ def test_global_concurrency_across_instances():
     with ThreadPoolExecutor(max_workers=10) as pool:
         results = list(
             pool.map(
-                lambda _: SlowFake(limits=limits).classify_json("s", "u", Verdict),
+                lambda _: SlowFake(limits=limits).classify_json(
+                    "s", "u", Verdict
+                ),
                 range(20),
             )
         )
@@ -300,13 +324,16 @@ def test_attempt_metrics():
     before = llm_requests_total.labels("fake")._value.get()
     errors = llm_errors_total.labels("fake", "schema")._value.get()
     with pytest.raises(InvalidOutput):
-        FakeProvider("bad", limits=Limits(1, 3)).classify_json("s", "u", Verdict)
+        FakeProvider("bad", limits=Limits(1, 3)).classify_json(
+            "s", "u", Verdict
+        )
     assert llm_requests_total.labels("fake")._value.get() == before + 2
     assert llm_errors_total.labels("fake", "schema")._value.get() == errors + 2
 
 
 def test_http_privacy_suppresses_instrumentation(monkeypatch, caplog):
-    from opentelemetry.context import _SUPPRESS_INSTRUMENTATION_KEY, get_value
+    from opentelemetry.context import _SUPPRESS_INSTRUMENTATION_KEY
+    from opentelemetry.context import get_value
 
     calls = []
     original = http(monkeypatch, [(200, ollama())])
@@ -381,7 +408,11 @@ def test_gemini_paces_retries_repairs_and_shared_instances(monkeypatch):
 
     monkeypatch.setattr(GeminiProvider, "_generate", generate)
     for _ in range(2):
-        assert GeminiProvider(limits=limits).classify_json("s", "u", Verdict).value.safe
+        assert (
+            GeminiProvider(limits=limits)
+            .classify_json("s", "u", Verdict)
+            .value.safe
+        )
     assert len(starts) == 4
     assert all(b - a >= 5 for a, b in zip(starts, starts[1:]))
     assert limits.used == 4

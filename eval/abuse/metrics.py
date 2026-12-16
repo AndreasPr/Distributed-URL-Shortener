@@ -2,7 +2,9 @@ import math
 import statistics
 
 
-def summarize(labels: list[str], verdicts: list[str], latencies: list[float]) -> dict:
+def summarize(
+    labels: list[str], verdicts: list[str], latencies: list[float]
+) -> dict:
     if not len(labels) == len(verdicts) == len(latencies):
         raise ValueError("Mismatched evaluation lengths")
     # Detection includes reviewable suspicious links; it is not blocking recall.
@@ -23,14 +25,17 @@ def summarize(labels: list[str], verdicts: list[str], latencies: list[float]) ->
         "f1": ratio(2 * tp, 2 * tp + fp + fn),
         "false_positive_rate": ratio(fp, fp + tn),
         "confusion_matrix": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
-        "median_latency_ms": statistics.median(latencies) if latencies else None,
+        "median_latency_ms": (
+            statistics.median(latencies) if latencies else None
+        ),
         "p95_latency_ms": (
             sorted(latencies)[math.ceil(len(latencies) * 0.95) - 1]
             if latencies
             else None
         ),
         "blocked_malicious": sum(
-            y == "malicious" and v == "malicious" for y, v in zip(labels, verdicts)
+            y == "malicious" and v == "malicious"
+            for y, v in zip(labels, verdicts)
         ),
         "blocked_benign": sum(
             y == "benign" and v == "malicious" for y, v in zip(labels, verdicts)

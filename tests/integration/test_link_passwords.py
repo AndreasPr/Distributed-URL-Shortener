@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
+from sqlalchemy import text
 
 from alembic import command
 from alembic.config import Config
@@ -15,7 +16,9 @@ def test_password_migration_existing_rows(pg_engine):
     with pg_engine.connect() as connection:
         transaction = connection.begin()
         try:
-            cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+            cfg = Config(
+                str(Path(__file__).resolve().parents[2] / "alembic.ini")
+            )
             cfg.attributes["connection"] = connection
             command.downgrade(cfg, "0010")
             connection.execute(
@@ -32,14 +35,17 @@ def test_password_migration_existing_rows(pg_engine):
                 )
             ).one() == (None, None)
             assert connection.scalar(
-                text((
-                    'SELECT relrowsecurity FROM pg_class WHERE '
-                    "oid='urls'::regclass"
-                ))
+                text(
+                    (
+                        "SELECT relrowsecurity FROM pg_class WHERE "
+                        "oid='urls'::regclass"
+                    )
+                )
             )
             command.downgrade(cfg, "0010")
             assert "password_hash" not in {
-                column["name"] for column in inspect(connection).get_columns("urls")
+                column["name"]
+                for column in inspect(connection).get_columns("urls")
             }
             assert (
                 connection.scalar(
@@ -75,12 +81,15 @@ def test_real_redis_password_lifecycle(stack, monkeypatch):
     ]:
         public = client.get(path, headers={"X-API-Key": ""})
         assert public.status_code == 401
-        assert "example.com" not in public.text and "password_hash" not in public.text
+        assert (
+            "example.com" not in public.text
+            and "password_hash" not in public.text
+        )
     for _ in range(2):
         prompt = client.get("/" + code, follow_redirects=False)
-        assert prompt.status_code == 307 and prompt.headers["location"].endswith(
-            "/unlock/" + code
-        )
+        assert prompt.status_code == 307 and prompt.headers[
+            "location"
+        ].endswith("/unlock/" + code)
     assert client.get("/warnings/" + code).status_code == 404
     assert client.post("/warnings/" + code + "/continue").status_code == 404
     for index in range(5):
@@ -88,17 +97,24 @@ def test_real_redis_password_lifecycle(stack, monkeypatch):
         assert result.status_code == (429 if index == 4 else 401)
     assert int(result.headers["retry-after"]) == 30
     assert (
-        client.post("/unlock/" + code, json={"password": "synthetic-only"}).status_code
+        client.post(
+            "/unlock/" + code, json={"password": "synthetic-only"}
+        ).status_code
         == 429
     )
     assert (
-        client.patch("/urls/" + code, json={"password": "replacement-only"}).status_code
+        client.patch(
+            "/urls/" + code, json={"password": "replacement-only"}
+        ).status_code
         == 200
     )
     assert client.post(
         "/unlock/" + code, json={"password": "replacement-only"}
     ).json() == {"redirect_url": "https://example.com/"}
-    assert client.patch("/urls/" + code, json={"password": None}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"password": None}).status_code
+        == 200
+    )
     assert (
         client.get("/" + code, follow_redirects=False).headers["location"]
         == "https://example.com/"

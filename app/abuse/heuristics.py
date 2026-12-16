@@ -14,7 +14,10 @@ extract = tldextract.TLDExtract(
 )
 TLDS = {
     line.strip()
-    for line in Path(__file__).with_name("suspicious_tlds.txt").read_text().splitlines()
+    for line in Path(__file__)
+    .with_name("suspicious_tlds.txt")
+    .read_text()
+    .splitlines()
     if line.strip() and not line.startswith("#")
 }
 # Transparent additive weights; deliberately not a probability estimate.
@@ -66,7 +69,9 @@ def analyze(url: str) -> Features:
         "long_url": len(url) > 180,
         "many_digits": digits >= 12,
         "many_specials": specials >= 15,
-        "brand_subdomain": lexical.brand_subdomain(parts.subdomain, parts.domain),
+        "brand_subdomain": lexical.brand_subdomain(
+            parts.subdomain, parts.domain
+        ),
         "shortener_chain": lexical.shortener_chain(domain, path, parsed.query),
         "credential_path": lexical.credential_path(path),
         "random_label": lexical.random_label(host),

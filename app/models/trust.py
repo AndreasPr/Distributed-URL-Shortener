@@ -1,20 +1,20 @@
 """Trust-control records. Reports intentionally contain no free text or IPs."""
 
-from datetime import date, datetime
+from datetime import date
+from datetime import datetime
 
-from sqlalchemy import (
-    JSON,
-    TIMESTAMP,
-    Boolean,
-    Date,
-    ForeignKey,
-    Index,
-    Integer,
-    String,
-    Uuid,
-    func,
-)
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean
+from sqlalchemy import Date
+from sqlalchemy import ForeignKey
+from sqlalchemy import func
+from sqlalchemy import Index
+from sqlalchemy import Integer
+from sqlalchemy import JSON
+from sqlalchemy import String
+from sqlalchemy import TIMESTAMP
+from sqlalchemy import Uuid
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
 
 from app.models.base import Base
 from app.models.identity import new_id
@@ -35,7 +35,9 @@ class DailyCreation(Base):
 class DeniedDomain(Base):
     __tablename__ = "denied_domains"
     domain: Mapped[str] = mapped_column(String(253), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, server_default=func.now()
+    )
 
 
 class AbuseReport(TenantRecord, Base):
@@ -47,7 +49,9 @@ class AbuseReport(TenantRecord, Base):
         String(32), ForeignKey("urls.short_code", ondelete="CASCADE")
     )
     category: Mapped[str] = mapped_column(String(32))
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, server_default=func.now()
+    )
 
 
 class AuditLog(Base):
@@ -63,7 +67,9 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64))
     target: Mapped[str | None] = mapped_column(String(100))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, server_default=func.now()
+    )
 
 
 class DeletedIdentity(Base):
@@ -75,7 +81,9 @@ class FeatureFlag(Base):
     __tablename__ = "feature_flags"
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, server_default=func.now()
+    )
     updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False))
 
 
@@ -88,8 +96,12 @@ class FeatureFlagEvent(Base):
     new_value: Mapped[bool] = mapped_column(Boolean, nullable=False)
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
     # Deliberately no FK: account erasure cannot mutate the audit history.
-    actor_user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    actor_user_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, server_default=func.now()
+    )
 
 
 class BioPage(Base):
@@ -100,7 +112,10 @@ class BioPage(Base):
         Uuid(as_uuid=False), primary_key=True, default=new_id
     )
     workspace_id: Mapped[str] = mapped_column(
-        Uuid(as_uuid=False), ForeignKey("workspaces.id"), unique=True, nullable=False
+        Uuid(as_uuid=False),
+        ForeignKey("workspaces.id"),
+        unique=True,
+        nullable=False,
     )
     created_by_user_id: Mapped[str | None] = mapped_column(
         Uuid(as_uuid=False), nullable=True
@@ -109,8 +124,12 @@ class BioPage(Base):
     display_name: Mapped[str] = mapped_column(String(60), nullable=False)
     bio: Mapped[str] = mapped_column(String(280), nullable=False, default="")
     theme: Mapped[str] = mapped_column(String(30), nullable=False)
-    published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    disabled_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+    published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    disabled_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP, nullable=False, server_default=func.now()
     )

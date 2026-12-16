@@ -1,9 +1,9 @@
 """Rendered deployment contracts; live kind smoke is a separate CI gate."""
 
+from pathlib import Path
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 import yaml
@@ -16,14 +16,17 @@ def rendered(request):
     if not shutil.which("kubectl"):
         pytest.skip("kubectl required; kind CI validates both overlays")
     output = subprocess.check_output(
-        ["kubectl", "kustomize", str(ROOT / "k8s/overlays" / request.param)], text=True
+        ["kubectl", "kustomize", str(ROOT / "k8s/overlays" / request.param)],
+        text=True,
     )
     return request.param, list(yaml.safe_load_all(output))
 
 
 def test_overlay_contract(rendered):
     mode, docs = rendered
-    workloads = [d for d in docs if d["kind"] in {"Deployment", "StatefulSet", "Job"}]
+    workloads = [
+        d for d in docs if d["kind"] in {"Deployment", "StatefulSet", "Job"}
+    ]
     names = {d["metadata"]["name"] for d in workloads}
     assert {
         "api",
@@ -38,9 +41,12 @@ def test_overlay_contract(rendered):
     config = next(
         d
         for d in docs
-        if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "url-shortener-config"
+        if d["kind"] == "ConfigMap"
+        and d["metadata"]["name"] == "url-shortener-config"
     )
-    assert config["data"]["EVENT_BUS"] == ("redis_streams" if mode == "ci" else "kafka")
+    assert config["data"]["EVENT_BUS"] == (
+        "redis_streams" if mode == "ci" else "kafka"
+    )
     assert ("kafka" in names) == (mode == "local")
     assert any(d["kind"] == "Ingress" for d in docs) == (mode == "local")
     assert any(d["kind"] == "HorizontalPodAutoscaler" for d in docs) == (
@@ -74,7 +80,9 @@ def test_overlay_contract(rendered):
     assert job["spec"]["activeDeadlineSeconds"] <= 300
     postgres = next(d for d in workloads if d["metadata"]["name"] == "postgres")
     pc = postgres["spec"]["template"]["spec"]["containers"][0]
-    assert {e["name"]: e.get("value") for e in pc["env"]}["PGDATA"].endswith("/pgdata")
+    assert {e["name"]: e.get("value") for e in pc["env"]}["PGDATA"].endswith(
+        "/pgdata"
+    )
     assert all("subPath" not in m for m in pc["volumeMounts"])
     worker = next(d for d in workloads if d["metadata"]["name"] == "worker")
     wc = worker["spec"]["template"]["spec"]["containers"][0]
@@ -89,7 +97,9 @@ def test_overlay_contract(rendered):
         )
         assert kafka["spec"]["publishNotReadyAddresses"] is True
     assert {"api", "worker", "abuse-worker"} <= {
-        d["metadata"]["name"] for d in docs if d["kind"] == "PodDisruptionBudget"
+        d["metadata"]["name"]
+        for d in docs
+        if d["kind"] == "PodDisruptionBudget"
     }
 
 

@@ -1,20 +1,20 @@
 """Hosted consumers use isolated sessions, cooperative stops and\
  bounded joins."""
 
+from collections.abc import Callable
 import logging
 import math
+from threading import Event
+from threading import Lock
+from threading import Thread
 import time
-from collections.abc import Callable
-from threading import Event, Lock, Thread
 from typing import Protocol
 
-from app.observability.metrics import (
-    hosted_shutdown_timeouts_total,
-    hosted_worker_alive,
-    hosted_worker_healthy,
-    hosted_worker_lag,
-    hosted_worker_restarts_total,
-)
+from app.observability.metrics import hosted_shutdown_timeouts_total
+from app.observability.metrics import hosted_worker_alive
+from app.observability.metrics import hosted_worker_healthy
+from app.observability.metrics import hosted_worker_lag
+from app.observability.metrics import hosted_worker_restarts_total
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +57,12 @@ class Supervisor:
                 self.prepare()
                 break
             except Exception as exc:
-                logger.error("Hosted migration unavailable (%s)", type(exc).__name__)
-                self.stop.wait(min(self.cap, self.backoff * 2 ** min(attempt, 10)))
+                logger.error(
+                    "Hosted migration unavailable (%s)", type(exc).__name__
+                )
+                self.stop.wait(
+                    min(self.cap, self.backoff * 2 ** min(attempt, 10))
+                )
                 attempt += 1
         with self.lock:
             if self.stop.is_set():
@@ -66,7 +70,10 @@ class Supervisor:
             self.ready.set()
             for name, factory in self.factories.items():
                 thread = Thread(
-                    target=self._run, args=(name, factory), daemon=True, name=name
+                    target=self._run,
+                    args=(name, factory),
+                    daemon=True,
+                    name=name,
                 )
                 self.threads[name] = thread
                 thread.start()
@@ -138,8 +145,8 @@ class Supervisor:
             hosted_shutdown_timeouts_total.inc()
             logger.error(
                 (
-                    'Hosted shutdown deadline reached; pending events '
-                    'remain unacknowledged'
+                    "Hosted shutdown deadline reached; pending events "
+                    "remain unacknowledged"
                 )
             )
         self.snapshot()
@@ -175,6 +182,9 @@ def hosted_supervisor() -> Supervisor:
             raise
 
     return Supervisor(
-        {"analytics": lambda: create("analytics"), "abuse": lambda: create("abuse")},
+        {
+            "analytics": lambda: create("analytics"),
+            "abuse": lambda: create("abuse"),
+        },
         prepare=prepare,
     )

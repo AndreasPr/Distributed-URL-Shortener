@@ -1,12 +1,13 @@
 """Disposable local performance run. Never prints or persists the\
  generated API key."""
 
+from datetime import datetime
+from datetime import timezone
 import json
 import os
+from pathlib import Path
 import subprocess
 import time
-from datetime import datetime, timezone
-from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -14,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def query(expression):
-    url = "http://localhost:19090/api/v1/query?" + urlencode({"query": expression})
+    url = "http://localhost:19090/api/v1/query?" + urlencode(
+        {"query": expression}
+    )
     with urlopen(url, timeout=5) as response:
         payload = json.load(response)
     if payload["status"] != "success":
@@ -35,11 +38,13 @@ def report(summary, ratio, status):
         "p50 (ms)": latency.get("med"),
         "p95 (ms)": latency.get("p(95)"),
         "p99 (ms)": latency.get("p(99)"),
-        "Unexpected-status error fraction": metrics.get("workload_errors", {}).get(
-            "value"
-        ),
+        "Unexpected-status error fraction": metrics.get(
+            "workload_errors", {}
+        ).get("value"),
         "Cache hit ratio (Prometheus last 1m)": ratio,
-        "Dropped iterations": metrics.get("dropped_iterations", {}).get("count", 0),
+        "Dropped iterations": metrics.get("dropped_iterations", {}).get(
+            "count", 0
+        ),
     }
     lines = [
         "# Local performance result",
@@ -58,15 +63,28 @@ def report(summary, ratio, status):
 
 def main():
     os.chdir(ROOT)
-    out = ROOT / "perf/results" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out = (
+        ROOT
+        / "perf/results"
+        / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    )
     out.mkdir(parents=True)
-    compose = ["docker", "compose", "-p", "shortener-perf", "-f", "perf/compose.yml"]
+    compose = [
+        "docker",
+        "compose",
+        "-p",
+        "shortener-perf",
+        "-f",
+        "perf/compose.yml",
+    ]
     status = 1
     try:
         subprocess.run(compose + ["up", "--build", "-d"], check=True)
         for _ in range(120):
             try:
-                with urlopen("http://localhost:18000/health", timeout=2) as response:
+                with urlopen(
+                    "http://localhost:18000/health", timeout=2
+                ) as response:
                     if response.status == 200:
                         break
             except OSError:
@@ -134,8 +152,8 @@ def main():
         try:
             ratio = query(
                 "sum(rate(cache_hits_total[1m])) / "
-                '(sum(rate(cache_hits_total[1m])) + '
-                    'sum(rate(cache_misses_total[1m])))'
+                "(sum(rate(cache_hits_total[1m])) + "
+                "sum(rate(cache_misses_total[1m])))"
             )
             if ratio is not None and not 0 <= ratio <= 1:
                 ratio = None

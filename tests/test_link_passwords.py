@@ -1,19 +1,20 @@
 """Destination disclosure, resource bounds and role isolation for\
  password links."""
 
+from datetime import timedelta
 import math
 import os
 import subprocess
 import sys
 import threading
-from datetime import timedelta
 from unittest.mock import Mock
 from uuid import uuid4
 
-import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+import pytest
 
 from app.api.auth import get_principal
 from app.api.principal import Principal
@@ -23,11 +24,16 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.middleware.hardening import install_error_handlers
 from app.models.identity import DEFAULT_WORKSPACE_ID as W
-from app.models.identity import User, Workspace, WorkspaceMember
-from app.models.trust import AuditLog, DeniedDomain
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
+from app.models.trust import AuditLog
+from app.models.trust import DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
-from app.schemas.url_schema import BulkRow, URLCreate, URLPatch
+from app.schemas.url_schema import BulkRow
+from app.schemas.url_schema import URLCreate
+from app.schemas.url_schema import URLPatch
 from app.services import link_passwords as pw
 from app.services.api_keys import utcnow
 from app.services.data_rights import export_user
@@ -53,7 +59,9 @@ class CounterRedis:
             _, global_key, now, cap = args
             if until > now:
                 return [0, math.ceil(until - now)]
-            self.global_counts[global_key] = self.global_counts.get(global_key, 0) + 1
+            self.global_counts[global_key] = (
+                self.global_counts.get(global_key, 0) + 1
+            )
             return (
                 [1, 0]
                 if self.global_counts[global_key] <= cap
@@ -96,10 +104,19 @@ def protected_client(db_session, monkeypatch, counters):
         created_at=utcnow() - timedelta(days=2),
     )
     db_session.add(user)
-    db_session.add(WorkspaceMember(workspace_id=W, user_id=user.id, role="owner"))
+    db_session.add(
+        WorkspaceMember(workspace_id=W, user_id=user.id, role="owner")
+    )
     db_session.commit()
     identity = [
-        Principal(W, "owner", frozenset(), "user", user_id=user.id, email_verified=True)
+        Principal(
+            W,
+            "owner",
+            frozenset(),
+            "user",
+            user_id=user.id,
+            email_verified=True,
+        )
     ]
     app = FastAPI()
     app.include_router(trust_router)
@@ -116,7 +133,9 @@ def protected_client(db_session, monkeypatch, counters):
         "app.services.url_service.acquire_lock", lambda code: (None, False)
     )
     monkeypatch.setattr("app.services.url_service.get_cache", lambda code: None)
-    monkeypatch.setattr("app.services.url_service.delete_cache", lambda code: None)
+    monkeypatch.setattr(
+        "app.services.url_service.delete_cache", lambda code: None
+    )
     click = Mock()
     monkeypatch.setattr("app.services.url_service.publish_click_event", click)
     return TestClient(app), user, identity, click
@@ -125,7 +144,11 @@ def protected_client(db_session, monkeypatch, counters):
 def create(client, **extra):
     result = client.post(
         "/shorten",
-        json={"long_url": "https://example.com/safe", "password": PASSWORD, **extra},
+        json={
+            "long_url": "https://example.com/safe",
+            "password": PASSWORD,
+            **extra,
+        },
     )
     assert result.status_code == 200, result.text
     return result.json()["short_code"]
@@ -148,7 +171,9 @@ def test_hash_roundtrip_salts_format_compare_and_bounds(monkeypatch):
         assert pw.validate_password(value) == value
     assert (
         "password"
-        not in URLCreate(long_url="https://example.com", password=PASSWORD).model_dump()
+        not in URLCreate(
+            long_url="https://example.com", password=PASSWORD
+        ).model_dump()
     )
     assert PASSWORD not in repr(URLPatch(password=PASSWORD))
     for body in [{"password": PASSWORD}, {"password": None}]:
@@ -174,7 +199,9 @@ def test_lockout_math_cap_reset_generation_and_global(counters, monkeypatch):
     for level, expected in enumerate([30, 60, 120, 240, 480, 900, 900]):
         for i in range(5):
             attempts.admit("code", "generation")
-            assert attempts.failed("code", "generation") == (expected if i == 4 else 0)
+            assert attempts.failed("code", "generation") == (
+                expected if i == 4 else 0
+            )
         with pytest.raises(HTTPException) as exc:
             attempts.admit("code", "generation")
         assert exc.value.status_code == 429
@@ -213,14 +240,22 @@ def test_cold_warm_new_password_and_warning_bypasses(
     for cached in [
         None,
         json.dumps(
-            {"version": 1, "kind": "url", "url": row.long_url, "expires_at": None}
+            {
+                "version": 1,
+                "kind": "url",
+                "url": row.long_url,
+                "expires_at": None,
+            }
         ),
     ]:
-        monkeypatch.setattr("app.services.url_service.get_cache", lambda c: cached)
+        monkeypatch.setattr(
+            "app.services.url_service.get_cache", lambda c: cached
+        )
         response = client.get("/" + code, follow_redirects=False)
         assert response.status_code == 307
         assert (
-            response.headers["location"] == settings.PUBLIC_WEB_URL + "/unlock/" + code
+            response.headers["location"]
+            == settings.PUBLIC_WEB_URL + "/unlock/" + code
         )
         assert response.headers["cache-control"] == "no-store"
         assert row.long_url not in response.text
@@ -228,7 +263,9 @@ def test_cold_warm_new_password_and_warning_bypasses(
         assert client.post("/warnings/" + code + "/continue").status_code == 404
     click.assert_not_called()
     assert (
-        client.post("/unlock/" + code, json={"password": "wrong-one"}).status_code
+        client.post(
+            "/unlock/" + code, json={"password": "wrong-one"}
+        ).status_code
         == 401
     )
     click.assert_not_called()
@@ -245,12 +282,18 @@ def test_cold_warm_new_password_and_warning_bypasses(
         assert PASSWORD not in response.text and encoded not in response.text
     assert "password_hash" not in str(export_user(db_session, user.id))
     assert client.get("/urls/" + code).json()["password_protected"]
-    assert client.patch("/urls/" + code, json={"password": None}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"password": None}).status_code
+        == 200
+    )
     assert (
         client.get("/" + code, follow_redirects=False).headers["location"]
         == row.long_url
     )
-    assert client.patch("/urls/" + code, json={"password": PASSWORD}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"password": PASSWORD}).status_code
+        == 200
+    )
     assert (
         client.get("/" + code, follow_redirects=False)
         .headers["location"]
@@ -335,13 +378,15 @@ def test_review_required_then_allow_block(protected_client, db_session):
     verdict.review_decision = "allow"
     db_session.commit()
     assert (
-        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code == 200
+        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code
+        == 200
     )
     assert click.call_count == 1
     verdict.review_decision = "block"
     db_session.commit()
     assert (
-        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code == 451
+        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code
+        == 451
     )
     assert click.call_count == 1
 
@@ -379,16 +424,23 @@ def test_missing_dummy_locked_no_hash_readonly_and_redis_down(
         client.post("/unlock/" + code, json={"password": "wrong-password"})
     calls = verify.call_count
     response = client.post("/unlock/" + code, json={"password": PASSWORD})
-    assert response.status_code == 429 and response.headers["retry-after"] == "30"
+    assert (
+        response.status_code == 429 and response.headers["retry-after"] == "30"
+    )
     assert verify.call_count == calls
-    assert client.patch("/urls/" + code, json={"password": PASSWORD}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"password": PASSWORD}).status_code
+        == 200
+    )
     monkeypatch.setattr(settings, "READ_ONLY_MODE", True)
     assert (
-        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code == 200
+        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code
+        == 200
     )
     counters[0].down = True
     assert (
-        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code == 503
+        client.post("/unlock/" + code, json={"password": PASSWORD}).status_code
+        == 503
     )
     assert click.call_count == 1
 
@@ -428,7 +480,9 @@ def test_password_edit_authorization(
     )
     for password in ["new-password", "changed-password", None]:
         assert (
-            client.patch("/urls/" + code, json={"password": password}).status_code
+            client.patch(
+                "/urls/" + code, json={"password": password}
+            ).status_code
             == status
         )
 
@@ -438,20 +492,36 @@ def test_cross_tenant_flag_and_privacy(
 ):
     client, user, identity, _ = protected_client
     code = create(client)
-    encoded = db_session.query(URL).filter_by(short_code=code).one().password_hash
+    encoded = (
+        db_session.query(URL).filter_by(short_code=code).one().password_hash
+    )
     other = str(uuid4())
     db_session.add(Workspace(id=other, name="Other", slug="other"))
     db_session.commit()
     identity[0] = Principal(
-        other, "owner", frozenset(), "user", user_id=user.id, email_verified=True
+        other,
+        "owner",
+        frozenset(),
+        "user",
+        user_id=user.id,
+        email_verified=True,
     )
-    assert client.patch("/urls/" + code, json={"password": None}).status_code == 404
+    assert (
+        client.patch("/urls/" + code, json={"password": None}).status_code
+        == 404
+    )
     identity[0] = Principal(
         W, "owner", frozenset(), "user", user_id=user.id, email_verified=True
     )
     monkeypatch.setattr(settings, "PASSWORD_LINKS_ENABLED", False)
-    assert client.patch("/urls/" + code, json={"password": PASSWORD}).status_code == 503
-    assert client.patch("/urls/" + code, json={"password": None}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"password": PASSWORD}).status_code
+        == 503
+    )
+    assert (
+        client.patch("/urls/" + code, json={"password": None}).status_code
+        == 200
+    )
     for body in [
         {"password": PASSWORD, "extra": PASSWORD},
         {"password": PASSWORD * 20},
@@ -460,7 +530,9 @@ def test_cross_tenant_flag_and_privacy(
         response = client.post("/unlock/" + code, json=body)
         assert response.status_code == 422 and PASSWORD not in response.text
     for row in db_session.query(AuditLog):
-        assert PASSWORD not in str(row.__dict__) and encoded not in str(row.__dict__)
+        assert PASSWORD not in str(row.__dict__) and encoded not in str(
+            row.__dict__
+        )
     assert PASSWORD not in caplog.text and encoded not in caplog.text
 
 
@@ -482,7 +554,10 @@ def test_settings_fail_safely(key, value):
         capture_output=True,
         text=True,
     )
-    assert result.returncode != 0 and "Invalid password-link limits" in result.stderr
+    assert (
+        result.returncode != 0
+        and "Invalid password-link limits" in result.stderr
+    )
     assert "secret-sentinel" not in result.stderr
 
 
@@ -495,19 +570,21 @@ def test_password_settings_defaults():
         "PASSWORD_GLOBAL_PER_MINUTE",
         "PASSWORD_VERIFY_CONCURRENCY",
     ]
-    environment = {key: value for key, value in os.environ.items() if key not in names}
+    environment = {
+        key: value for key, value in os.environ.items() if key not in names
+    }
     result = subprocess.run(
         [
             sys.executable,
             "-c",
             (
-                'from app.core.config import settings; '
-                'print(settings.PASSWORD_LINKS_ENABLED, '
-                'settings.PASSWORD_FAILURE_THRESHOLD, '
-                'settings.PASSWORD_LOCK_SECONDS, '
-                'settings.PASSWORD_MAX_LOCK_SECONDS, '
-                'settings.PASSWORD_GLOBAL_PER_MINUTE, '
-                'settings.PASSWORD_VERIFY_CONCURRENCY)'
+                "from app.core.config import settings; "
+                "print(settings.PASSWORD_LINKS_ENABLED, "
+                "settings.PASSWORD_FAILURE_THRESHOLD, "
+                "settings.PASSWORD_LOCK_SECONDS, "
+                "settings.PASSWORD_MAX_LOCK_SECONDS, "
+                "settings.PASSWORD_GLOBAL_PER_MINUTE, "
+                "settings.PASSWORD_VERIFY_CONCURRENCY)"
             ),
         ],
         env=environment,
@@ -573,11 +650,16 @@ def test_password_validation_and_database_errors_are_safe(
         db_session,
         "scalar",
         Mock(
-            side_effect=OperationalError("private sql", {}, Exception("private error"))
+            side_effect=OperationalError(
+                "private sql", {}, Exception("private error")
+            )
         ),
     )
     result = client.post("/unlock/" + code, json={"password": PASSWORD})
-    assert result.status_code == 503 and result.headers["cache-control"] == "no-store"
+    assert (
+        result.status_code == 503
+        and result.headers["cache-control"] == "no-store"
+    )
     assert "private sql" not in result.text + caplog.text
 
 
@@ -590,6 +672,10 @@ def test_protected_warning_returns_missing_even_if_ip_bucket_is_unavailable(
         "app.api.trust.public_limit",
         Mock(side_effect=HTTPException(503, "unavailable")),
     )
-    assert client.get("/warnings/" + code).json() == {"detail": "Link not found"}
+    assert client.get("/warnings/" + code).json() == {
+        "detail": "Link not found"
+    }
     result = client.post("/warnings/" + code + "/continue")
-    assert result.status_code == 404 and result.json() == {"detail": "Link not found"}
+    assert result.status_code == 404 and result.json() == {
+        "detail": "Link not found"
+    }

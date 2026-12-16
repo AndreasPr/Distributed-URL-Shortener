@@ -1,24 +1,32 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from unittest.mock import Mock
 
-import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+import pytest
 
-from app.api import routes, trust, workspaces
+from app.api import routes
+from app.api import trust
+from app.api import workspaces
 from app.api.auth import get_principal
 from app.api.principal import Principal
 from app.core.config import settings
 from app.db.database import get_db
-from app.middleware.hardening import BodyLimitMiddleware, install_error_handlers
+from app.middleware.hardening import BodyLimitMiddleware
+from app.middleware.hardening import install_error_handlers
 from app.models.identity import ANONYMOUS_WORKSPACE_ID as SYSTEM
-from app.models.identity import DEFAULT_WORKSPACE_ID, Workspace
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import Workspace
 from app.models.trust import AuditLog
 from app.models.url import URL
 from app.observability.metrics import links_created_total
 from app.services import anonymous as anon
 from app.services import feature_flags as flags
-from app.services.feature_flags import REGISTRY, Snapshot
+from app.services.feature_flags import REGISTRY
+from app.services.feature_flags import Snapshot
 from app.services.reliability import ReliabilityControls
 
 
@@ -29,7 +37,8 @@ def test_default_off():
 
 
 @pytest.mark.parametrize(
-    "name", ["ANON_ATTEMPTS_PER_MINUTE", "ANON_CREATES_PER_MINUTE", "ANON_DAILY_CAP"]
+    "name",
+    ["ANON_ATTEMPTS_PER_MINUTE", "ANON_CREATES_PER_MINUTE", "ANON_DAILY_CAP"],
 )
 def test_bad_limits(name):
     import os
@@ -59,7 +68,9 @@ BODY = {
 
 @pytest.fixture
 def web(db_session, monkeypatch, auth_key):
-    db_session.add(Workspace(id=SYSTEM, name="System", slug="_anonymous_system"))
+    db_session.add(
+        Workspace(id=SYSTEM, name="System", slug="_anonymous_system")
+    )
     db_session.commit()
     monkeypatch.setattr(flags, "snapshot", Snapshot())
     for k, v in dict(
@@ -112,7 +123,9 @@ def test_gate(web, switch, monkeypatch):
         monkeypatch.setattr(settings, switch, switch == "READ_ONLY_MODE")
     assert not web.get("/status").json()["anonymous_shorten_enabled"]
     response = web.post(PATH, json={})
-    assert response.status_code == 404 and response.json() == {"detail": "Not Found"}
+    assert response.status_code == 404 and response.json() == {
+        "detail": "Not Found"
+    }
     anon.verify_captcha.assert_not_called()
     anon.cache.redis_client.eval.assert_not_called()
 
@@ -145,10 +158,13 @@ def test_invalid(web, caplog):
     ]
     before = metric("invalid")
     responses = [
-        web.post(PATH, json={**BODY, **item} if item else {}) for item in invalid
+        web.post(PATH, json={**BODY, **item} if item else {})
+        for item in invalid
     ]
     responses.extend(
-        web.post(PATH, content=raw, headers={"content-type": "application/json"})
+        web.post(
+            PATH, content=raw, headers={"content-type": "application/json"}
+        )
         for raw in ("{", "x" * 17000)
     )
     for r in responses:
@@ -194,7 +210,8 @@ def test_limit(web, values, label, status, db_session):
     r = web.post(PATH, json=BODY)
     assert r.status_code == status and int(r.headers["Retry-After"]) > 0
     assert (
-        metric(label) == before[0] + 1 and links_created_total._value.get() == before[1]
+        metric(label) == before[0] + 1
+        and links_created_total._value.get() == before[1]
     )
     assert (
         anon.verify_captcha.call_count == len(values) - 1
@@ -205,7 +222,8 @@ def test_limit(web, values, label, status, db_session):
 def test_lifecycle(web, db_session, caplog):
     from prometheus_client import generate_latest
 
-    from app.services.data_rights import export_user, purge_due
+    from app.services.data_rights import export_user
+    from app.services.data_rights import purge_due
 
     before = metric("created"), links_created_total._value.get()
     start = datetime.now(timezone.utc)
@@ -264,8 +282,12 @@ def test_lifecycle(web, db_session, caplog):
         )
         == 0
     )
-    assert "sentinel" not in caplog.text + generate_latest().decode() + r.text + str(
-        [a.details for a in db_session.query(AuditLog)]
+    assert (
+        "sentinel"
+        not in caplog.text
+        + generate_latest().decode()
+        + r.text
+        + str([a.details for a in db_session.query(AuditLog)])
     )
     row.expires_at = datetime.utcnow() - timedelta(seconds=1)
     db_session.commit()
@@ -291,12 +313,18 @@ def test_screen(web, db_session, monkeypatch):
         )
     features = anon.analyze(BODY["long_url"])
     monkeypatch.setattr(
-        anon, "analyze", lambda _: replace(features, score=settings.ABUSE_GRAY_HIGH)
+        anon,
+        "analyze",
+        lambda _: replace(features, score=settings.ABUSE_GRAY_HIGH),
     )
-    assert web.post(PATH, json=BODY).json() == {"detail": "destination_not_allowed"}
+    assert web.post(PATH, json=BODY).json() == {
+        "detail": "destination_not_allowed"
+    }
     assert not db_session.query(URL).count()
     monkeypatch.setattr(
-        anon, "analyze", lambda _: replace(features, score=settings.ABUSE_GRAY_LOW)
+        anon,
+        "analyze",
+        lambda _: replace(features, score=settings.ABUSE_GRAY_LOW),
     )
     code = web.post(PATH, json=BODY).json()["short_code"]
     assert (
@@ -317,14 +345,22 @@ def test_moderation(web, db_session, monkeypatch):
     assert (
         web.post(
             "/reports",
-            json={"short_code": code, "category": "spam", "captcha_token": "fixture"},
+            json={
+                "short_code": code,
+                "category": "spam",
+                "captcha_token": "fixture",
+            },
         ).status_code
         == 202
     )
     for i, via in enumerate(["human", "api", "agent", None]):
         alias = f"regular{i}"
         db_session.add(
-            URL(short_code=alias, long_url="https://example.org", created_via=via)
+            URL(
+                short_code=alias,
+                long_url="https://example.org",
+                created_via=via,
+            )
         )
         db_session.flush()
         db_session.add(
@@ -339,7 +375,9 @@ def test_moderation(web, db_session, monkeypatch):
     db_session.commit()
     user = web.app.dependency_overrides[get_principal]()
     for role in ("owner", "admin"):
-        web.app.dependency_overrides[get_principal] = lambda: replace(user, role=role)
+        web.app.dependency_overrides[get_principal] = lambda: replace(
+            user, role=role
+        )
         assert web.get("/admin/flagged").status_code == 403
         assert web.get("/admin/reports/" + code).status_code == 403
     web.app.dependency_overrides[get_principal] = lambda: replace(
@@ -365,32 +403,48 @@ def test_moderation(web, db_session, monkeypatch):
 
 
 def test_operator_guards_and_usage(web, db_session, monkeypatch):
-    import sys
     from contextlib import nullcontext
+    import sys
 
     from app import cli
     from app.services import usage
     from app.services.api_keys import create_key
-    from app.services.entitlements import resolve_plan, set_workspace_plan
+    from app.services.entitlements import resolve_plan
+    from app.services.entitlements import set_workspace_plan
 
     monkeypatch.setattr(usage, "read_cache", lambda _: None)
     monkeypatch.setattr(cli, "SessionLocal", lambda: nullcontext(db_session))
     monkeypatch.setattr(
         sys,
         "argv",
-        ["app.cli", "keys", "create", "--name", "fixture", "--workspace", SYSTEM],
+        [
+            "app.cli",
+            "keys",
+            "create",
+            "--name",
+            "fixture",
+            "--workspace",
+            SYSTEM,
+        ],
     )
     n = db_session.query(AuditLog).count()
     for call in (
         cli.main,
-        lambda: create_key(db_session, "fixture", ["read"], workspace_id=SYSTEM),
+        lambda: create_key(
+            db_session, "fixture", ["read"], workspace_id=SYSTEM
+        ),
         lambda: set_workspace_plan(db_session, SYSTEM, "free"),
         lambda: set_workspace_plan(db_session, SYSTEM.replace("-", ""), "free"),
         lambda: create_key(
-            db_session, "fixture", ["read"], workspace_id=SYSTEM.replace("-", "")
+            db_session,
+            "fixture",
+            ["read"],
+            workspace_id=SYSTEM.replace("-", ""),
         ),
     ):
-        with pytest.raises(ValueError, match="This workspace cannot be modified"):
+        with pytest.raises(
+            ValueError, match="This workspace cannot be modified"
+        ):
             call()
     assert db_session.query(AuditLog).count() == n
     assert resolve_plan(db_session.get(Workspace, SYSTEM).plan).id == "free"
@@ -403,11 +457,15 @@ def test_operator_guards_and_usage(web, db_session, monkeypatch):
                 long_url="https://example.org",
                 created_via="anonymous",
                 deleted_at=datetime.utcnow() if i == 1 else None,
-                expires_at=datetime.utcnow() - timedelta(days=1) if i == 2 else None,
+                expires_at=(
+                    datetime.utcnow() - timedelta(days=1) if i == 2 else None
+                ),
             )
         )
     db_session.commit()
-    values = {x["name"]: x["used"] for x in usage.usage_snapshot(db_session)["limits"]}
+    values = {
+        x["name"]: x["used"] for x in usage.usage_snapshot(db_session)["limits"]
+    }
     assert values["active_links"] == values["largest_workspace_links"] == 1
 
 
@@ -421,12 +479,19 @@ def test_existing_invalid_responses(web):
         response = web.post(path, json={})
         expected = {
             "detail": [
-                {"loc": ["body", field], "msg": "Field required", "type": "missing"}
+                {
+                    "loc": ["body", field],
+                    "msg": "Field required",
+                    "type": "missing",
+                }
                 for field in fields
             ]
         }
         assert response.status_code == 422
-        assert response.content == json.dumps(expected, separators=(",", ":")).encode()
+        assert (
+            response.content
+            == json.dumps(expected, separators=(",", ":")).encode()
+        )
 
 
 def test_missing_server_captcha_hides_card_and_fails_closed(
@@ -444,7 +509,8 @@ def test_missing_server_captcha_hides_card_and_fails_closed(
 
 
 @pytest.mark.parametrize(
-    "change", [{"hostname": "wrong.example"}, {"action": "wrong"}, {"success": False}]
+    "change",
+    [{"hostname": "wrong.example"}, {"action": "wrong"}, {"success": False}],
 )
 def test_real_verifier_with_fake_provider(web, monkeypatch, change):
     import json

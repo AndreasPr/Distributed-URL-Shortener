@@ -3,15 +3,22 @@
 import time
 from typing import Literal
 
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Response
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+from pydantic import ConfigDict
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.database import get_db
-from app.services.jwt_auth import InvalidToken, local_key
-from app.services.user_auth import DEMO_USERS, seed_demo_users, user_principal
+from app.services.jwt_auth import InvalidToken
+from app.services.jwt_auth import local_key
+from app.services.user_auth import DEMO_USERS
+from app.services.user_auth import seed_demo_users
+from app.services.user_auth import user_principal
 
 router = APIRouter(prefix="/auth", tags=["Local demo authentication"])
 
@@ -32,7 +39,9 @@ def dev_users(
 ) -> list[dict[str, str]]:
     response.headers["Cache-Control"] = "no-store"
     seed_demo_users(db)
-    return [{"name": name, "id": subject} for name, subject in DEMO_USERS.items()]
+    return [
+        {"name": name, "id": subject} for name, subject in DEMO_USERS.items()
+    ]
 
 
 @router.post("/dev-login", dependencies=[Depends(local_only)])

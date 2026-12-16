@@ -1,18 +1,25 @@
 """Small explicit OTLP metric set. Never forward the entire Prometheus\
  registry."""
 
-import time
 from collections.abc import Iterable
+import time
 
-from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import (
+    OTLPMetricExporter,
+)
 from opentelemetry.metrics import Observation
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
-from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation
+from opentelemetry.sdk.metrics.view import View
 from opentelemetry.sdk.resources import Resource
 from prometheus_client import REGISTRY
 from starlette.routing import compile_path
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp
+from starlette.types import Message
+from starlette.types import Receive
+from starlette.types import Scope
+from starlette.types import Send
 
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
@@ -50,11 +57,15 @@ def counter_value(sample_name: str) -> Iterable[Observation]:
 def worker_lag(options=None) -> Iterable[Observation]:
     for family in REGISTRY.collect():
         for sample in family.samples:
-            if sample.name == "hosted_worker_lag" and sample.labels.get("worker") in {
+            if sample.name == "hosted_worker_lag" and sample.labels.get(
+                "worker"
+            ) in {
                 "analytics",
                 "abuse",
             }:
-                yield Observation(sample.value, {"worker": sample.labels["worker"]})
+                yield Observation(
+                    sample.value, {"worker": sample.labels["worker"]}
+                )
 
 
 def pool_usage(options=None) -> Iterable[Observation]:
@@ -72,7 +83,9 @@ def init_cloud_metrics(resource: Resource, endpoint: str) -> None:
     if sdk_disabled() or _provider is not None:
         return
     reader = PeriodicExportingMetricReader(
-        OTLPMetricExporter(endpoint=endpoint.rstrip("/") + "/v1/metrics", timeout=5),
+        OTLPMetricExporter(
+            endpoint=endpoint.rstrip("/") + "/v1/metrics", timeout=5
+        ),
         export_interval_millis=60000,
         export_timeout_millis=5000,
     )
@@ -88,14 +101,18 @@ def init_cloud_metrics(resource: Resource, endpoint: str) -> None:
     )
     meter = _provider.get_meter(__name__)
     _request_count = meter.create_counter("relaymark_requests")
-    _request_latency = meter.create_histogram("relaymark_request_duration", unit="s")
+    _request_latency = meter.create_histogram(
+        "relaymark_request_duration", unit="s"
+    )
     for source, name in COUNTERS.items():
 
         def callback(options, source=source):
             return counter_value(source)
 
         meter.create_observable_counter(name, callbacks=[callback])
-    meter.create_observable_gauge("relaymark_event_bus_lag", callbacks=[worker_lag])
+    meter.create_observable_gauge(
+        "relaymark_event_bus_lag", callbacks=[worker_lag]
+    )
     meter.create_observable_gauge(
         "relaymark_db_pool_connections", callbacks=[pool_usage]
     )
@@ -111,8 +128,8 @@ def shutdown_cloud_metrics() -> None:
 
 class CloudRequestMetrics:
     (
-        'Outside exception middleware: include failures, '
-        'never raw paths/headers.'
+        "Outside exception middleware: include failures, "
+        "never raw paths/headers."
     )
 
     def __init__(self, app: ASGIApp, routes: tuple[str, ...]):
@@ -124,7 +141,9 @@ class CloudRequestMetrics:
             if route in self.routes
         ]
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def __call__(
+        self, scope: Scope, receive: Receive, send: Send
+    ) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

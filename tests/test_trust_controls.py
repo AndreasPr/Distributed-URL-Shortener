@@ -4,9 +4,9 @@ from datetime import timedelta
 from unittest.mock import Mock
 from uuid import uuid4
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 
 from app.api.auth import get_principal
@@ -16,17 +16,20 @@ from app.api.trust import router
 from app.api.workspaces import router as workspace_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
-from app.models.trust import (
-    AbuseReport,
-    AuditLog,
-    DailyCreation,
-    DeletedIdentity,
-)
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
+from app.models.trust import AbuseReport
+from app.models.trust import AuditLog
+from app.models.trust import DailyCreation
+from app.models.trust import DeletedIdentity
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
-from app.services.api_keys import authenticate, create_key, utcnow
-from app.services.data_rights import purge_due, subject_hash
+from app.services.api_keys import authenticate
+from app.services.api_keys import create_key
+from app.services.api_keys import utcnow
+from app.services.data_rights import purge_due
+from app.services.data_rights import subject_hash
 from app.services.jwt_auth import InvalidToken
 from app.services.user_auth import user_principal
 
@@ -62,7 +65,9 @@ def trust_client(db_session, monkeypatch):
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_principal] = lambda: principal
     monkeypatch.setattr("app.api.auth.limit_write", lambda *args: None)
-    monkeypatch.setattr("app.services.url_service.publish_click_event", lambda *_: None)
+    monkeypatch.setattr(
+        "app.services.url_service.publish_click_event", lambda *_: None
+    )
     return TestClient(app), user, principal
 
 
@@ -71,7 +76,9 @@ def create(client, url="https://example.com/", **extra):
 
 
 @pytest.mark.parametrize("state", ["unverified", "suspended", "deleted"])
-def test_creation_requires_active_verified_owner(trust_client, db_session, state):
+def test_creation_requires_active_verified_owner(
+    trust_client, db_session, state
+):
     client, user, principal = trust_client
     if state == "unverified":
         user.email_verified = False
@@ -86,7 +93,9 @@ def test_legacy_keys_cannot_create_but_owned_verified_keys_can(
 ):
     client, user, principal = trust_client
     for owner, status in [(None, 403), (user.id, 200)]:
-        key, _ = create_key(db_session, "test", ["write"], created_by_user_id=owner)
+        key, _ = create_key(
+            db_session, "test", ["write"], created_by_user_id=owner
+        )
         client.app.dependency_overrides[get_principal] = lambda: Principal(
             workspace_id=DEFAULT_WORKSPACE_ID,
             role="member",
@@ -129,7 +138,8 @@ def test_workspace_cap_and_failed_alias_does_not_consume_quota(
 
 
 @pytest.mark.parametrize(
-    "destination", ["https://short.example.test/a", "https://sub.api.example.test/a"]
+    "destination",
+    ["https://short.example.test/a", "https://sub.api.example.test/a"],
 )
 def test_product_hosts_rejected(trust_client, monkeypatch, destination):
     client, _, _ = trust_client
@@ -150,12 +160,16 @@ def test_denylist_is_platform_only_and_blocks_existing_redirects(
         principal, platform_admin=False
     )
     assert (
-        client.post("/admin/denylist", json={"domain": "example.com"}).status_code
+        client.post(
+            "/admin/denylist", json={"domain": "example.com"}
+        ).status_code
         == 403
     )
     client.app.dependency_overrides[get_principal] = lambda: principal
     assert (
-        client.post("/admin/denylist", json={"domain": "EXAMPLE.COM."}).status_code
+        client.post(
+            "/admin/denylist", json={"domain": "EXAMPLE.COM."}
+        ).status_code
         == 201
     )
     assert create(client).status_code == 422
@@ -189,7 +203,9 @@ def test_probation_warning_continue_and_later_block(
     assert client.post("/warnings/" + code + "/continue").status_code == 451
 
 
-def test_old_account_not_probation_flagged(trust_client, db_session, monkeypatch):
+def test_old_account_not_probation_flagged(
+    trust_client, db_session, monkeypatch
+):
     from types import SimpleNamespace
 
     client, _, _ = trust_client
@@ -211,15 +227,20 @@ def test_report_requires_captcha_and_enters_queue(
     client, _, _ = trust_client
     code = create(client).json()["short_code"]
     monkeypatch.setattr(
-        "app.api.trust.verify_captcha", Mock(side_effect=HTTPException(400, "invalid"))
+        "app.api.trust.verify_captcha",
+        Mock(side_effect=HTTPException(400, "invalid")),
     )
-    payload = {"short_code": code, "category": "phishing", "captcha_token": "fixture"}
+    payload = {
+        "short_code": code,
+        "category": "phishing",
+        "captcha_token": "fixture",
+    }
     assert client.post("/reports", json=payload).status_code == 400
     assert db_session.query(AbuseReport).count() == 0
     monkeypatch.setattr("app.api.trust.verify_captcha", lambda *args: None)
-    client.app.dependency_overrides[get_principal] = lambda: (_ for _ in ()).throw(
-        AssertionError("Reports must be public")
-    )
+    client.app.dependency_overrides[get_principal] = lambda: (
+        _ for _ in ()
+    ).throw(AssertionError("Reports must be public"))
     assert client.post("/reports", json=payload).status_code == 202
     assert db_session.query(AbuseReport).count() == 1
     assert db_session.get(URLVerdict, code).verdict == "suspicious"
@@ -235,22 +256,38 @@ def test_report_rate_limit(trust_client, monkeypatch):
 
     client, _, _ = trust_client
     monkeypatch.setattr(
-        "app.api.trust.check_bucket", lambda *a: BucketResult(False, 0, 60, 60, 10)
+        "app.api.trust.check_bucket",
+        lambda *a: BucketResult(False, 0, 60, 60, 10),
     )
     response = client.post(
         "/reports",
-        json={"short_code": "any", "category": "spam", "captcha_token": "fixture"},
+        json={
+            "short_code": "any",
+            "category": "spam",
+            "captcha_token": "fixture",
+        },
     )
-    assert response.status_code == 429 and response.headers["retry-after"] == "60"
+    assert (
+        response.status_code == 429 and response.headers["retry-after"] == "60"
+    )
 
 
 @pytest.mark.parametrize(
     "body,status",
     [
-        ({"success": True, "hostname": "example.test", "action": "report"}, None),
+        (
+            {"success": True, "hostname": "example.test", "action": "report"},
+            None,
+        ),
         ({"success": False}, 400),
-        ({"success": True, "hostname": "attacker.test", "action": "report"}, 400),
-        ({"success": True, "hostname": "example.test", "action": "signup"}, 400),
+        (
+            {"success": True, "hostname": "attacker.test", "action": "report"},
+            400,
+        ),
+        (
+            {"success": True, "hostname": "example.test", "action": "signup"},
+            400,
+        ),
     ],
 )
 def test_turnstile_checks_trusted_response(monkeypatch, body, status):
@@ -282,7 +319,9 @@ def test_turnstile_checks_trusted_response(monkeypatch, body, status):
 def test_suspend_disables_links_keys_and_audits(trust_client, db_session):
     client, user, _ = trust_client
     code = create(client).json()["short_code"]
-    key, raw = create_key(db_session, "owned", ["write"], created_by_user_id=user.id)
+    key, raw = create_key(
+        db_session, "owned", ["write"], created_by_user_id=user.id
+    )
     assert client.post(f"/admin/users/{user.id}/suspend").status_code == 204
     assert authenticate(db_session, raw) is None
     assert client.get("/" + code).status_code == 404
@@ -294,13 +333,17 @@ def test_export_and_purge_after_thirty_days(trust_client, db_session):
     client, user, _ = trust_client
     subject = user.id
     code = create(client).json()["short_code"]
-    _, raw = create_key(db_session, "export-key", ["read"], created_by_user_id=user.id)
+    _, raw = create_key(
+        db_session, "export-key", ["read"], created_by_user_id=user.id
+    )
     exported = client.get("/me/export")
     assert exported.status_code == 200
     assert raw not in exported.text and "key_hash" not in exported.text
     assert exported.json()["links"][0]["short_code"] == code
     assert (
-        client.request("DELETE", "/me", json={"confirmation": "DELETE"}).status_code
+        client.request(
+            "DELETE", "/me", json={"confirmation": "DELETE"}
+        ).status_code
         == 204
     )
     assert client.get("/" + code).status_code == 404
@@ -324,7 +367,10 @@ def test_audit_workspace_boundary_and_role(trust_client, db_session):
     client.app.dependency_overrides[get_principal] = lambda: replace(
         principal, role="member"
     )
-    assert client.get(f"/workspaces/{DEFAULT_WORKSPACE_ID}/audit").status_code == 403
+    assert (
+        client.get(f"/workspaces/{DEFAULT_WORKSPACE_ID}/audit").status_code
+        == 403
+    )
 
 
 def test_moderation_history_disable_and_denylist_lifecycle(
@@ -333,7 +379,11 @@ def test_moderation_history_disable_and_denylist_lifecycle(
     client, user, _ = trust_client
     code = create(client).json()["short_code"]
     monkeypatch.setattr("app.api.trust.verify_captcha", lambda *a: None)
-    payload = {"short_code": code, "category": "spam", "captcha_token": "fixture"}
+    payload = {
+        "short_code": code,
+        "category": "spam",
+        "captcha_token": "fixture",
+    }
     assert client.post("/reports", json=payload).status_code == 202
     assert client.post("/reports", json=payload).status_code == 202
     assert len(client.get("/admin/reports/" + code).json()) == 2
@@ -349,7 +399,9 @@ def test_moderation_history_disable_and_denylist_lifecycle(
         == 422
     )
     assert (
-        client.post("/admin/denylist", json={"domain": "example.com"}).status_code
+        client.post(
+            "/admin/denylist", json={"domain": "example.com"}
+        ).status_code
         == 201
     )
     assert "example.com" in client.get("/admin/denylist").json()
@@ -367,7 +419,9 @@ def test_warning_expiry_and_public_rate_store_failure(
     row.expires_at = utcnow() - timedelta(seconds=1)
     db_session.commit()
     assert client.get("/warnings/" + code).status_code == 410
-    monkeypatch.setattr("app.api.trust.check_bucket", Mock(side_effect=RuntimeError))
+    monkeypatch.setattr(
+        "app.api.trust.check_bucket", Mock(side_effect=RuntimeError)
+    )
     assert client.post("/warnings/" + code + "/continue").status_code == 410
     row.expires_at = None
     db_session.commit()
@@ -378,13 +432,15 @@ def test_warning_expiry_and_public_rate_store_failure(
     "failure", ["missing", "timeout", "oversized", "malformed", "upstream"]
 )
 def test_captcha_failure_is_closed(monkeypatch, failure):
-    import requests
     from fastapi import HTTPException
+    import requests
 
     from app.services.turnstile import verify_captcha
 
     monkeypatch.setattr(
-        settings, "TURNSTILE_SECRET_KEY", "" if failure == "missing" else "fixture"
+        settings,
+        "TURNSTILE_SECRET_KEY",
+        "" if failure == "missing" else "fixture",
     )
     monkeypatch.setattr(settings, "TURNSTILE_HOSTNAMES", ("example.test",))
     response = Mock(status_code=503 if failure == "upstream" else 200)
@@ -426,7 +482,9 @@ def test_worker_provider_is_explicit_and_budgeted(monkeypatch, db_session):
 
 def test_export_is_private_and_excludes_other_users(trust_client, db_session):
     client, user, principal = trust_client
-    db_session.add(URL(short_code="other-owner", long_url="https://example.org/"))
+    db_session.add(
+        URL(short_code="other-owner", long_url="https://example.org/")
+    )
     db_session.commit()
     response = client.get("/me/export")
     assert response.headers["cache-control"] == "no-store"
@@ -443,8 +501,12 @@ def test_key_revocation_audit_identifies_actor(trust_client, db_session):
     from app.services.api_keys import revoke_key
 
     _, user, _ = trust_client
-    key, _ = create_key(db_session, "audit-key", ["read"], created_by_user_id=user.id)
+    key, _ = create_key(
+        db_session, "audit-key", ["read"], created_by_user_id=user.id
+    )
     assert revoke_key(db_session, key.id, actor_id=user.id)
-    record = db_session.scalar(select(AuditLog).where(AuditLog.action == "key.revoked"))
+    record = db_session.scalar(
+        select(AuditLog).where(AuditLog.action == "key.revoked")
+    )
     assert record.actor_id == user.id
     assert record.target == str(key.id)

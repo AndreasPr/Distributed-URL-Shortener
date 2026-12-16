@@ -5,33 +5,36 @@ from datetime import timezone
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func
+from sqlalchemy import select
 
 from app.abuse.persistence import enqueue_created
-from app.models.identity import Workspace, WorkspaceMember
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
 from app.models.trust import DailyCreation
 from app.models.url import URL
 from app.observability.metrics import links_created_total
-from app.repositories.url_repository import AliasTakenError, URLRepository
-from app.schemas.url_schema import RESERVED_CODES, BulkRow, URLCreate
+from app.repositories.url_repository import AliasTakenError
+from app.repositories.url_repository import URLRepository
+from app.schemas.url_schema import BulkRow
+from app.schemas.url_schema import RESERVED_CODES
+from app.schemas.url_schema import URLCreate
 from app.services.api_keys import utcnow
-from app.services.entitlements import (
-    enforce_bulk_enabled,
-    enforce_bulk_rows,
-    resolve_plan,
-)
-from app.services.trust import (
-    audit,
-    consume_creations,
-    creation_user,
-    destination_denied,
-    probation,
-)
-from app.services.url_service import delete_cache, loads
+from app.services.entitlements import enforce_bulk_enabled
+from app.services.entitlements import enforce_bulk_rows
+from app.services.entitlements import resolve_plan
+from app.services.trust import audit
+from app.services.trust import consume_creations
+from app.services.trust import creation_user
+from app.services.trust import destination_denied
+from app.services.trust import probation
+from app.services.url_service import delete_cache
+from app.services.url_service import loads
 
 MESSAGES = {
     "invalid_url": (
-        "Use a public HTTP(S) URL without credentials, " "at most 2048 characters."
+        "Use a public HTTP(S) URL without credentials, "
+        "at most 2048 characters."
     ),
     "destination_denied": "This destination is not allowed.",
     "alias_reserved": "This alias is reserved.",
@@ -39,8 +42,7 @@ MESSAGES = {
     "alias_taken": "This alias is already allocated.",
     "invalid_alias": "Use 3–32 letters, digits, hyphens or underscores.",
     "invalid_title": (
-        'Use a title up to 120 characters without control '
-        'characters.'
+        "Use a title up to 120 characters without control " "characters."
     ),
     "invalid_tags": "Use at most 10 valid tags.",
     "invalid_expiry": "Use a future ISO timestamp with timezone.",
@@ -160,7 +162,9 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
                 str(item.long_url),
                 item.custom_alias,
                 (
-                    item.expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+                    item.expires_at.astimezone(timezone.utc).replace(
+                        tzinfo=None
+                    )
                     if item.expires_at
                     else None
                 ),
@@ -171,7 +175,8 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
             )
             row = db.scalar(
                 select(URL).where(
-                    URL.short_code == code, URL.workspace_id == principal.workspace_id
+                    URL.short_code == code,
+                    URL.workspace_id == principal.workspace_id,
                 )
             )
             row.title = item.title
@@ -184,7 +189,9 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
                 workspace_id=principal.workspace_id,
                 created_by_user_id=user.id,
             )
-            probation(db, code, str(item.long_url), user, principal.workspace_id)
+            probation(
+                db, code, str(item.long_url), user, principal.workspace_id
+            )
             created.append(code)
         audit(
             db,
@@ -196,7 +203,9 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
         db.commit()
     except AliasTakenError:
         db.rollback()
-        raise HTTPException(409, {"rows": [failure(number, "alias_taken")]}) from None
+        raise HTTPException(
+            409, {"rows": [failure(number, "alias_taken")]}
+        ) from None
     except HTTPException:
         db.rollback()
         raise
@@ -207,8 +216,8 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
             {
                 "code": "bulk_failed",
                 "message": (
-                    'Bulk creation unavailable. Check results before '
-                    'retrying.'
+                    "Bulk creation unavailable. Check results before "
+                    "retrying."
                 ),
             },
         ) from None
@@ -218,7 +227,12 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
         delete_cache(code)
     return {
         "rows": [
-            {"row": i, "status": "created", "short_code": code, **attribution.fields()}
+            {
+                "row": i,
+                "status": "created",
+                "short_code": code,
+                **attribution.fields(),
+            }
             for i, code in enumerate(created, 1)
         ]
     }

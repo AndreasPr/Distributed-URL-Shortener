@@ -5,23 +5,26 @@ from datetime import timedelta
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.abuse.heuristics import analyze
 from app.api.principal import Principal
 from app.core.config import settings
 from app.models.api_key import APIKey
-from app.models.identity import User, Workspace, WorkspaceMember
-from app.models.trust import AuditLog, DailyCreation, DeniedDomain
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
+from app.models.trust import AuditLog
+from app.models.trust import DailyCreation
+from app.models.trust import DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.services.api_keys import utcnow
-from app.services.entitlements import (
-    enforce_daily,
-    enforce_workspace_links,
-    resolve_plan,
-)
+from app.services.entitlements import enforce_daily
+from app.services.entitlements import enforce_workspace_links
+from app.services.entitlements import resolve_plan
 
 
 def audit(
@@ -44,7 +47,9 @@ def audit(
     )
 
 
-def creation_user(db: Session, principal: Principal, *, lock: bool = True) -> User:
+def creation_user(
+    db: Session, principal: Principal, *, lock: bool = True
+) -> User:
     owner = principal.user_id
     if principal.api_key_id is not None:
         key = db.scalar(
@@ -55,7 +60,9 @@ def creation_user(db: Session, principal: Principal, *, lock: bool = True) -> Us
         )
         owner = key.created_by_user_id if key else None
     statement = (
-        select(User).where(User.id == owner).execution_options(populate_existing=True)
+        select(User)
+        .where(User.id == owner)
+        .execution_options(populate_existing=True)
     )
     if lock:
         statement = statement.with_for_update()
@@ -66,8 +73,8 @@ def creation_user(db: Session, principal: Principal, *, lock: bool = True) -> Us
             detail={
                 "code": "verified_owner_required",
                 "message": (
-                    'Creation requires an active verified user or '
-                    'their API key'
+                    "Creation requires an active verified user or "
+                    "their API key"
                 ),
             },
         )
@@ -86,7 +93,9 @@ def consume_creation(db: Session, user: User, workspace_id: str) -> None:
     consume_creations(db, user, workspace_id, 1)
 
 
-def consume_creations(db: Session, user: User, workspace_id: str, count: int) -> None:
+def consume_creations(
+    db: Session, user: User, workspace_id: str, count: int
+) -> None:
     if count < 1:
         raise ValueError("Creation count must be positive")
     # Caller holds user row lock, then workspace lock. Count and INSERT
@@ -126,11 +135,14 @@ def destination_denied(db: Session, url: str) -> bool:
         | set(db.scalars(select(DeniedDomain.domain)))
     )
     return any(
-        domain and (host == domain or host.endswith("." + domain)) for domain in domains
+        domain and (host == domain or host.endswith("." + domain))
+        for domain in domains
     )
 
 
-def probation(db: Session, code: str, url: str, user: User, workspace: str) -> None:
+def probation(
+    db: Session, code: str, url: str, user: User, workspace: str
+) -> None:
     features = analyze(url)
     if (
         utcnow() - user.created_at < timedelta(hours=24)

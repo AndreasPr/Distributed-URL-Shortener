@@ -12,8 +12,12 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column("urls", sa.Column("created_via", sa.String(16), nullable=True))
-    op.add_column("urls", sa.Column("agent_label", sa.String(40), nullable=True))
+    op.add_column(
+        "urls", sa.Column("created_via", sa.String(16), nullable=True)
+    )
+    op.add_column(
+        "urls", sa.Column("agent_label", sa.String(40), nullable=True)
+    )
     with op.batch_alter_table("urls") as batch:
         batch.create_check_constraint(
             "ck_urls_created_via", "created_via IN ('human', 'api', 'agent')"

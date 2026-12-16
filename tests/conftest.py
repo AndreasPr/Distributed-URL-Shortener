@@ -6,7 +6,8 @@ import time
 import uuid
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -15,8 +16,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-import app.models.api_key  # noqa: E402,F401 - register after path setup
 import app.models.analytics  # noqa: E402 - register after path setup
+import app.models.api_key  # noqa: E402,F401 - register after path setup
 from app.models.url import Base  # noqa: E402 - after path setup
 
 
@@ -30,8 +31,14 @@ def db_session():
     Base.metadata.create_all(bind=engine)
     SessionLocal = sessionmaker(bind=engine)
     session = SessionLocal()
-    from app.models.identity import Workspace, DEFAULT_WORKSPACE_ID
-    session.add(Workspace(id=DEFAULT_WORKSPACE_ID, name="Legacy workspace", slug="legacy"))
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.models.identity import Workspace
+
+    session.add(
+        Workspace(
+            id=DEFAULT_WORKSPACE_ID, name="Legacy workspace", slug="legacy"
+        )
+    )
     session.commit()
 
     try:
@@ -71,7 +78,9 @@ def postgres():
     engine = None
     try:
         port = (
-            subprocess.check_output(["docker", "port", name, "5432/tcp"], text=True)
+            subprocess.check_output(
+                ["docker", "port", name, "5432/tcp"], text=True
+            )
             .strip()
             .rsplit(":", 1)[1]
         )
@@ -87,12 +96,16 @@ def postgres():
             except OperationalError:
                 time.sleep(0.5)
         else:
-            pytest.fail("Disposable PostgreSQL did not become ready in 30 seconds")
+            pytest.fail(
+                "Disposable PostgreSQL did not become ready in 30 seconds"
+            )
         yield engine
     finally:
         if engine is not None:
             engine.dispose()
-        subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
+        subprocess.run(
+            ["docker", "rm", "-f", name], check=True, capture_output=True
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -100,33 +113,43 @@ def isolated_cache(monkeypatch):
     # Prevent global breaker/flight state leaking between tests or real
     # Redis I/O.
     from cache_fakes import FakeRedis
-    import app.cache.redis_client as cache
+
     import app.api.routes as routes
-    import app.services.url_service as service
     from app.cache.circuit_breaker import CircuitBreaker
+    import app.cache.redis_client as cache
     from app.cache.singleflight import SingleFlight
     from app.observability.metrics import circuit_breaker_state
+    import app.services.url_service as service
 
     fake = FakeRedis()
-    monkeypatch.setattr(cache, 'redis_client', fake)
-    monkeypatch.setattr(routes, 'redis_client', fake)
-    monkeypatch.setattr(cache, 'breaker', CircuitBreaker())
-    monkeypatch.setattr(service, 'loads', SingleFlight())
+    monkeypatch.setattr(cache, "redis_client", fake)
+    monkeypatch.setattr(routes, "redis_client", fake)
+    monkeypatch.setattr(cache, "breaker", CircuitBreaker())
+    monkeypatch.setattr(service, "loads", SingleFlight())
     circuit_breaker_state.set(0)
     return fake
 
 
 @pytest.fixture
 def auth_key(db_session):
-    from app.services.api_keys import create_key
-    from app.services.user_auth import seed_demo_users, DEMO_USERS
+    from datetime import datetime
+    from datetime import timedelta
+
     from app.models.identity import User
-    from datetime import datetime, timedelta
+    from app.services.api_keys import create_key
+    from app.services.user_auth import DEMO_USERS
+    from app.services.user_auth import seed_demo_users
+
     seed_demo_users(db_session)
     owner = db_session.get(User, DEMO_USERS["owner"])
     owner.created_at = datetime.utcnow() - timedelta(days=2)
     db_session.commit()
-    return create_key(db_session, "test client", ["read", "write"], created_by_user_id=owner.id)
+    return create_key(
+        db_session,
+        "test client",
+        ["read", "write"],
+        created_by_user_id=owner.id,
+    )
 
 
 def pytest_addoption(parser):
@@ -140,7 +163,9 @@ def pytest_addoption(parser):
 
 def pytest_collection_modifyitems(config, items):
     if not config.getoption("--run-integration"):
-        skip = pytest.mark.skip(reason="Use make test-integration (Docker required)")
+        skip = pytest.mark.skip(
+            reason="Use make test-integration (Docker required)"
+        )
         for item in items:
             if "integration" in item.keywords:
                 item.add_marker(skip)
@@ -149,18 +174,39 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture
 def owned_key(db_session):
     (
-        'Real verified-owner API keys for endpoint tests '
-        '(legacy keys remain testable).'
+        "Real verified-owner API keys for endpoint tests "
+        "(legacy keys remain testable)."
     )
-    from datetime import datetime, timedelta
-    from app.models.identity import User, WorkspaceMember, DEFAULT_WORKSPACE_ID
+    from datetime import datetime
+    from datetime import timedelta
+
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.models.identity import User
+    from app.models.identity import WorkspaceMember
     from app.services.api_keys import create_key
 
     def create(db, name, scopes, *, workspace_id=DEFAULT_WORKSPACE_ID):
         subject = str(uuid.uuid4())
-        db.add(User(id=subject, email="fixture@example.test", email_verified=True,
-                    created_at=datetime.utcnow() - timedelta(days=2)))
-        db.add(WorkspaceMember(workspace_id=workspace_id, user_id=subject, role="owner"))
+        db.add(
+            User(
+                id=subject,
+                email="fixture@example.test",
+                email_verified=True,
+                created_at=datetime.utcnow() - timedelta(days=2),
+            )
+        )
+        db.add(
+            WorkspaceMember(
+                workspace_id=workspace_id, user_id=subject, role="owner"
+            )
+        )
         db.commit()
-        return create_key(db, name, scopes, workspace_id=workspace_id, created_by_user_id=subject)
+        return create_key(
+            db,
+            name,
+            scopes,
+            workspace_id=workspace_id,
+            created_by_user_id=subject,
+        )
+
     return create

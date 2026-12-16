@@ -1,17 +1,24 @@
 """Verified identities acquire authority only through stored memberships."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL
+from uuid import uuid5
 
-from sqlalchemy import select, update
+from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.api.principal import Principal
 from app.core.config import settings
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, Workspace, WorkspaceMember
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
 from app.observability.metrics import signups_total
 from app.services.email_verification import confirmed_email
 from app.services.jwt_auth import InvalidToken
@@ -23,10 +30,17 @@ DEMO_USERS = {
 
 
 def insert_once(db: Session, model: Any, values: dict[str, Any]) -> bool:
-    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    insert = (
+        pg_insert
+        if db.get_bind().dialect.name == "postgresql"
+        else sqlite_insert
+    )
     return (
         db.execute(
-            insert(model).values(**values).on_conflict_do_nothing().returning(model.id)
+            insert(model)
+            .values(**values)
+            .on_conflict_do_nothing()
+            .returning(model.id)
         ).scalar_one_or_none()
         is not None
     )
@@ -63,18 +77,28 @@ def user_principal(
         },
     )
     user = db.scalar(select(User).where(User.id == subject).with_for_update())
-    if user is None or user.suspended_at is not None or user.deleted_at is not None:
+    if (
+        user is None
+        or user.suspended_at is not None
+        or user.deleted_at is not None
+    ):
         db.rollback()
         raise InvalidToken("disabled_user")
     personal_id = str(uuid5(NAMESPACE_URL, "relaymark:personal:" + subject))
     if created:
         db.add(
             Workspace(
-                id=personal_id, name="Personal workspace", slug="personal-" + subject
+                id=personal_id,
+                name="Personal workspace",
+                slug="personal-" + subject,
             )
         )
         db.flush()
-        db.add(WorkspaceMember(workspace_id=personal_id, user_id=subject, role="owner"))
+        db.add(
+            WorkspaceMember(
+                workspace_id=personal_id, user_id=subject, role="owner"
+            )
+        )
         db.flush()
     user.last_login_at = now
     refresh_email = (
@@ -133,18 +157,30 @@ def seed_demo_users(db: Session) -> None:
     insert_once(
         db,
         Workspace,
-        {"id": DEFAULT_WORKSPACE_ID, "name": "Legacy workspace", "slug": "legacy"},
+        {
+            "id": DEFAULT_WORKSPACE_ID,
+            "name": "Legacy workspace",
+            "slug": "legacy",
+        },
     )
     for role, subject in DEMO_USERS.items():
         if insert_once(
             db,
             User,
-            {"id": subject, "email": f"{role}@example.test", "email_verified": True},
+            {
+                "id": subject,
+                "email": f"{role}@example.test",
+                "email_verified": True,
+            },
         ):
             db.add(
                 WorkspaceMember(
-                    workspace_id=DEFAULT_WORKSPACE_ID, user_id=subject, role=role
+                    workspace_id=DEFAULT_WORKSPACE_ID,
+                    user_id=subject,
+                    role=role,
                 )
             )
-        db.execute(update(User).where(User.id == subject).values(email_verified=True))
+        db.execute(
+            update(User).where(User.id == subject).values(email_verified=True)
+        )
     db.commit()

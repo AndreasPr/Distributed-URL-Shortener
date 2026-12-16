@@ -6,7 +6,6 @@ import json
 import logging
 from unittest.mock import Mock
 
-import pytest
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
@@ -16,17 +15,24 @@ from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
+)
 from opentelemetry.trace import SpanKind
+import pytest
 
-# Register redirect policy tables before db_session creates them.
-import app.models.trust  # noqa: F401 - register tables
 from app.core.config import settings
 from app.events.memory import InMemoryEventBus
 from app.events.models import ClickEvent
 from app.events.publisher import BackgroundPublisher
-from app.observability.context import event_span, inject_context, extract_context
-from app.observability.logging import JSONFormatter, TraceIDFilter
+
+# Register redirect policy tables before db_session creates them.
+import app.models.trust  # noqa: F401 - register tables
+from app.observability.context import event_span
+from app.observability.context import extract_context
+from app.observability.context import inject_context
+from app.observability.logging import JSONFormatter
+from app.observability.logging import TraceIDFilter
 from app.observability.privacy import PrivacySpanProcessor
 from app.workers.analytics_worker import AnalyticsWorker
 
@@ -38,8 +44,12 @@ def telemetry(monkeypatch):
     old_factory = logging.getLogRecordFactory()
     logging.setLogRecordFactory(log_module._record_factory)
     exporter = InMemorySpanExporter()
-    provider = TracerProvider(resource=Resource({"service.name": "test-process"}))
-    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    provider = TracerProvider(
+        resource=Resource({"service.name": "test-process"})
+    )
+    provider.add_span_processor(
+        PrivacySpanProcessor(SimpleSpanProcessor(exporter))
+    )
     monkeypatch.setattr(
         trace, "get_tracer", lambda *args, **kwargs: provider.get_tracer("test")
     )
@@ -64,9 +74,12 @@ def test_w3c_event_roundtrip_and_invalid_context_isolation(telemetry):
             .trace_id
             == producer.get_span_context().trace_id
         )
-    with event_span("consumer", wire.trace_context, SpanKind.CONSUMER) as consumer:
+    with event_span(
+        "consumer", wire.trace_context, SpanKind.CONSUMER
+    ) as consumer:
         assert (
-            consumer.get_span_context().trace_id == producer.get_span_context().trace_id
+            consumer.get_span_context().trace_id
+            == producer.get_span_context().trace_id
         )
     with event_span(
         "unrelated", {"traceparent": "invalid"}, SpanKind.CONSUMER
@@ -75,13 +88,17 @@ def test_w3c_event_roundtrip_and_invalid_context_isolation(telemetry):
             unrelated.get_span_context().trace_id
             != producer.get_span_context().trace_id
         )
-    span = next(s for s in exporter.get_finished_spans() if s.name == "consumer")
+    span = next(
+        s for s in exporter.get_finished_spans() if s.name == "consumer"
+    )
     assert span.parent.span_id == producer.get_span_context().span_id
     assert span.links[0].context.span_id == producer.get_span_context().span_id
 
 
 @pytest.mark.parametrize("service", ["api", "worker", "abuse-worker"])
-def test_json_log_has_active_trace_and_no_secrets(telemetry, monkeypatch, service):
+def test_json_log_has_active_trace_and_no_secrets(
+    telemetry, monkeypatch, service
+):
     import app.observability.logging as log_module
 
     monkeypatch.setattr(log_module, "_service", service)
@@ -96,9 +113,9 @@ def test_json_log_has_active_trace_and_no_secrets(telemetry, monkeypatch, servic
         with provider.get_tracer("test").start_as_current_span("work") as span:
             logger.warning(
                 (
-                    'GET https://example.com/private?token=secret '
-                    'X-API-Key: key-value Authorization: Bearer '
-                    'credential'
+                    "GET https://example.com/private?token=secret "
+                    "X-API-Key: key-value Authorization: Bearer "
+                    "credential"
                 )
             )
             expected = format(span.get_span_context().trace_id, "032x")
@@ -126,9 +143,13 @@ def test_json_log_has_active_trace_and_no_secrets(telemetry, monkeypatch, servic
 def test_privacy_export_boundary_for_every_process(service):
     exporter = InMemorySpanExporter()
     provider = TracerProvider(
-        resource=Resource({"service.name": service, "secret": "Bearer resource-secret"})
+        resource=Resource(
+            {"service.name": service, "secret": "Bearer resource-secret"}
+        )
     )
-    provider.add_span_processor(PrivacySpanProcessor(SimpleSpanProcessor(exporter)))
+    provider.add_span_processor(
+        PrivacySpanProcessor(SimpleSpanProcessor(exporter))
+    )
     key = "A" * 43
     try:
         with provider.get_tracer("test").start_as_current_span(
@@ -144,8 +165,8 @@ def test_privacy_export_boundary_for_every_process(service):
                 span.set_attribute(
                     name,
                     (
-                        'https://example.com/private?token=secret Bearer '
-                        'private-token '
+                        "https://example.com/private?token=secret Bearer "
+                        "private-token "
                     )
                     + key,
                 )
@@ -191,11 +212,16 @@ def test_redirect_publish_consume_sql_share_one_trace(
 
     provider, exporter = telemetry
     db_session.add(
-        URL(short_code="sample", long_url="https://example.com/private?token=secret")
+        URL(
+            short_code="sample",
+            long_url="https://example.com/private?token=secret",
+        )
     )
     db_session.commit()
     instrumentor = SQLAlchemyInstrumentor()
-    instrumentor.instrument(engine=db_session.get_bind(), tracer_provider=provider)
+    instrumentor.instrument(
+        engine=db_session.get_bind(), tracer_provider=provider
+    )
     bus = InMemoryEventBus()
     publisher = BackgroundPublisher(factory=lambda: bus)
     monkeypatch.setattr(service, "publish_click_event", publisher.enqueue)
@@ -248,7 +274,9 @@ def test_redirect_publish_consume_sql_share_one_trace(
         ]:
             assert messages[message].trace_id == expected_trace
             assert messages[message].span_id != "0" * 16
-        emitted_logs = " ".join(record.getMessage() for record in caplog.records)
+        emitted_logs = " ".join(
+            record.getMessage() for record in caplog.records
+        )
         assert not any(
             secret in emitted_logs
             for secret in ["https://", "?token=", "private-token", "A" * 43]
@@ -264,7 +292,13 @@ def test_redirect_publish_consume_sql_share_one_trace(
         emitted = str([(s.name, dict(s.attributes), s.events) for s in spans])
         assert not any(
             secret in emitted
-            for secret in ["https://", "?token=", "private-token", "A" * 43, "/private"]
+            for secret in [
+                "https://",
+                "?token=",
+                "private-token",
+                "A" * 43,
+                "/private",
+            ]
         )
     finally:
         publisher.close()
@@ -306,9 +340,9 @@ def test_init_instruments_existing_engine_and_uses_configured_otlp(monkeypatch):
     )
     from app.db.database import engine
 
-    factories["SQLAlchemyInstrumentor"].return_value.instrument.assert_called_once_with(
-        engine=engine
-    )
+    factories[
+        "SQLAlchemyInstrumentor"
+    ].return_value.instrument.assert_called_once_with(engine=engine)
     assert factories["RedisInstrumentor"].return_value.instrument.called
     assert factories["RequestsInstrumentor"].return_value.instrument.called
 
@@ -317,6 +351,14 @@ def test_init_instruments_existing_engine_and_uses_configured_otlp(monkeypatch):
 def test_event_traceparent_rejects_oversized_untrusted_values(suffix):
     """CVE-2026-126360: JSON event carriers can preserve whitespace/newlines."""
     parent = "01-" + "1" * 32 + "-" + "2" * 16 + "-01"
-    assert trace.get_current_span(extract_context({"traceparent": parent})).get_span_context().is_valid
+    assert (
+        trace.get_current_span(extract_context({"traceparent": parent}))
+        .get_span_context()
+        .is_valid
+    )
     carrier = json.loads(json.dumps({"traceparent": parent + suffix}))
-    assert not trace.get_current_span(extract_context(carrier)).get_span_context().is_valid
+    assert (
+        not trace.get_current_span(extract_context(carrier))
+        .get_span_context()
+        .is_valid
+    )

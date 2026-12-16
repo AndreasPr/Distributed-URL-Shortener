@@ -19,7 +19,9 @@ def test_workspace_boundary_with_real_postgres_and_redis(stack):
     with stack.db() as db:
         db.add(
             Workspace(
-                id=workspace_id, name="Other tenant", slug="tenant-" + workspace_id
+                id=workspace_id,
+                name="Other tenant",
+                slug="tenant-" + workspace_id,
             )
         )
         db.flush()
@@ -62,4 +64,7 @@ def test_workspace_boundary_with_real_postgres_and_redis(stack):
     assert response.status_code == 200 and response.json()["total_clicks"] == 1
     response = stack.client.get("/me", headers={"X-API-Key": secret})
     assert response.json()["workspace_id"] == workspace_id
-    assert stack.client.get("/privateTenant", follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/privateTenant", follow_redirects=False).status_code
+        == 307
+    )

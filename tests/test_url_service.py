@@ -4,9 +4,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import app.services.url_service as url_service_module
-from app.services.url_service import URLService
 from app.services.link_attribution import Attribution
+from app.services.url_service import URLService
+import app.services.url_service as url_service_module
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,16 @@ def test_shorten_creates_code_and_commits(monkeypatch):
     code = service.shorten(db, "https://example.com")
 
     assert code == "cb"
-    fake_repo.create_with_code.assert_called_once_with(db, "https://example.com", None, None, created_by=None, workspace_id="00000000-0000-0000-0000-000000000001", created_by_user_id=None, attribution=Attribution())
+    fake_repo.create_with_code.assert_called_once_with(
+        db,
+        "https://example.com",
+        None,
+        None,
+        created_by=None,
+        workspace_id="00000000-0000-0000-0000-000000000001",
+        created_by_user_id=None,
+        attribution=Attribution(),
+    )
     db.commit.assert_called_once()
 
 
@@ -35,12 +44,17 @@ def test_resolve_returns_cached_value_and_records_click(monkeypatch):
     fake_repo.get_public_lifecycle.return_value = (None, None, None, False)
     service.repo = fake_repo
     fake_repo.get_public_by_code.return_value = SimpleNamespace(
-        deleted_at=None, expires_at=None, archived_at=None, long_url="https://cached.example.com"
+        deleted_at=None,
+        expires_at=None,
+        archived_at=None,
+        long_url="https://cached.example.com",
     )
     publish_mock = MagicMock()
     monkeypatch.setattr(url_service_module, "publish_click_event", publish_mock)
     monkeypatch.setattr(
-        url_service_module, "get_cache", lambda code: "https://cached.example.com"
+        url_service_module,
+        "get_cache",
+        lambda code: "https://cached.example.com",
     )
     db = MagicMock()
 
@@ -57,7 +71,10 @@ def test_resolve_caches_database_value_on_miss(monkeypatch):
     fake_repo = MagicMock()
     fake_repo.get_public_lifecycle.return_value = (None, None, None, False)
     fake_repo.get_public_by_code.return_value = SimpleNamespace(
-        deleted_at=None, expires_at=None, archived_at=None, long_url="https://example.com"
+        deleted_at=None,
+        expires_at=None,
+        archived_at=None,
+        long_url="https://example.com",
     )
     service.repo = fake_repo
     publish_mock = MagicMock()
@@ -71,7 +88,10 @@ def test_resolve_caches_database_value_on_miss(monkeypatch):
 
     assert result == "https://example.com"
     set_cache_mock.assert_called_once()
-    assert json.loads(set_cache_mock.call_args.args[1])["url"] == "https://example.com"
+    assert (
+        json.loads(set_cache_mock.call_args.args[1])["url"]
+        == "https://example.com"
+    )
     assert set_cache_mock.call_args.kwargs["ttl"] == service.CACHE_TTL
     assert set_cache_mock.call_args.kwargs["lock_token"]
     publish_mock.assert_called_once_with("abc")

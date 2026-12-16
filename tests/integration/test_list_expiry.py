@@ -1,7 +1,8 @@
 """Real PostgreSQL grouping, expiry serialization and tenancy for GET\
  /urls data."""
 
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 from uuid import uuid4
 
 import pytest
@@ -37,7 +38,7 @@ def test_list_expiry_postgres(database):
         by_code = {row["short_code"]: row for row in rows}
         assert set(by_code) == {"noexpiry", "withexpiry"}
         assert by_code["noexpiry"]["expires_at"] is None
-        assert datetime.fromisoformat(by_code["withexpiry"]["expires_at"]) == datetime(
-            2030, 3, 10, 7, tzinfo=timezone.utc
-        )
+        assert datetime.fromisoformat(
+            by_code["withexpiry"]["expires_at"]
+        ) == datetime(2030, 3, 10, 7, tzinfo=timezone.utc)
         assert all(row["click_count"] == 0 for row in rows)

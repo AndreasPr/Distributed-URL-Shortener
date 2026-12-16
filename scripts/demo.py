@@ -4,15 +4,17 @@
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import secrets
 import socket
 import subprocess
 import sys
 import time
-from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import build_opener
+from urllib.request import HTTPRedirectHandler
+from urllib.request import Request
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".demo"
@@ -100,7 +102,12 @@ def compose(*args, capture=False):
 def resources(kind: str) -> list[str]:
     args = ["ps", "-aq"] if kind == "container" else [kind, "ls", "-q"]
     result = subprocess.run(
-        ["docker", *args, "--filter", f"label=com.docker.compose.project={PROJECT}"],
+        [
+            "docker",
+            *args,
+            "--filter",
+            f"label=com.docker.compose.project={PROJECT}",
+        ],
         check=True,
         text=True,
         capture_output=True,
@@ -111,7 +118,9 @@ def resources(kind: str) -> list[str]:
 
 def preflight() -> None:
     version = subprocess.check_output(
-        ["docker", "compose", "version", "--short"], text=True, env=environment()
+        ["docker", "compose", "version", "--short"],
+        text=True,
+        env=environment(),
     )
     match = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
     if not match or tuple(map(int, match.groups())) < (2, 24, 4):
@@ -121,8 +130,8 @@ def preflight() -> None:
     ):
         raise RuntimeError(
             (
-                'Demo already exists; run make demo-down in its '
-                'original checkout first'
+                "Demo already exists; run make demo-down in its "
+                "original checkout first"
             )
         )
     for port in PORTS:
@@ -181,7 +190,8 @@ def worker(action: str) -> None:
     verify_owner()
     compose("stop" if action == "worker-stop" else "start", "worker-redis")
     print(
-        "Demo analytics worker " + ("stopped" if action == "worker-stop" else "started")
+        "Demo analytics worker "
+        + ("stopped" if action == "worker-stop" else "started")
     )
 
 
@@ -195,7 +205,8 @@ def down() -> None:
         (STATE / name).unlink()
     STATE.rmdir()
     print(
-        "Demo containers, volumes and credentials removed. " "Normal stack untouched."
+        "Demo containers, volumes and credentials removed. "
+        "Normal stack untouched."
     )
 
 
@@ -227,9 +238,15 @@ def up() -> None:
         == 7,
     )
     wait_for("frontend", lambda: request("http://localhost:13000/")[0] == 200)
-    wait_for("Grafana", lambda: request("http://localhost:13001/api/health")[0] == 200)
+    wait_for(
+        "Grafana",
+        lambda: request("http://localhost:13001/api/health")[0] == 200,
+    )
     wait_for("Jaeger", lambda: request("http://localhost:16687/")[0] == 200)
-    wait_for("Prometheus", lambda: request("http://localhost:19091/-/ready")[0] == 200)
+    wait_for(
+        "Prometheus",
+        lambda: request("http://localhost:19091/-/ready")[0] == 200,
+    )
     print(
         f"Seeded {data['urls']} links, {data['history_rows']} fixture clicks, "
         "six live clicks, six flagged links."
@@ -246,25 +263,36 @@ def up() -> None:
     print("READ_WRITE_KEY=" + data["read_write_key"])
     print("Grafana username: demo; password: " + grafana_password)
     print("API docs: http://localhost:18080/docs")
-    print((
-        'Frontend: http://localhost:13000 (automatically '
-        'logs in as the local owner)'
-    ))
+    print(
+        (
+            "Frontend: http://localhost:13000 (automatically "
+            "logs in as the local owner)"
+        )
+    )
     print("Grafana: http://localhost:13001/d/url-shortener")
     print("Jaeger: http://localhost:16687 (service: api or worker)")
-    print("Walkthrough: docs/demo-script.md | Reset: make demo-down && make demo")
+    print(
+        "Walkthrough: docs/demo-script.md | Reset: make demo-down && make demo"
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["up", "down", "worker-stop", "worker-start"])
+    parser.add_argument(
+        "action", choices=["up", "down", "worker-stop", "worker-start"]
+    )
     args = parser.parse_args()
     try:
         if args.action in {"worker-stop", "worker-start"}:
             worker(args.action)
         else:
             (up if args.action == "up" else down)()
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        subprocess.CalledProcessError,
+    ) as exc:
         # Never echo captured seed output, command env, DB URL or traceback.
         print(
             f"Demo failed ({type(exc).__name__}). "

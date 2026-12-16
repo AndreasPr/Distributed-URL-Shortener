@@ -1,9 +1,10 @@
 import logging
 import random
 import time
-import uuid
 from types import ModuleType
-from typing import Callable, TypeVar
+from typing import Callable
+from typing import TypeVar
+import uuid
 
 try:
     import redis as redis_package
@@ -16,12 +17,10 @@ except Exception:  # pragma: no cover - defensive
 
 from app.cache.circuit_breaker import CircuitBreaker
 from app.core.config import settings
-from app.observability.metrics import (
-    record_cache_error,
-    record_cache_hit,
-    record_cache_miss,
-    redis_degraded_total,
-)
+from app.observability.metrics import record_cache_error
+from app.observability.metrics import record_cache_hit
+from app.observability.metrics import record_cache_miss
+from app.observability.metrics import redis_degraded_total
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +82,12 @@ def is_quota_error(exc: Exception) -> bool:
         and isinstance(exc, redis.exceptions.ResponseError)
         and any(
             phrase in str(exc).lower()
-            for phrase in ("max requests limit exceeded", "quota", "maxmemory", "oom ")
+            for phrase in (
+                "max requests limit exceeded",
+                "quota",
+                "maxmemory",
+                "oom ",
+            )
         )
     )
 
@@ -160,7 +164,13 @@ def set_cache(
             # right.
             read_cache(
                 lambda: redis_client.eval(
-                    _PUBLISH, 2, key, "url-lock:" + key, lock_token, value, deadline
+                    _PUBLISH,
+                    2,
+                    key,
+                    "url-lock:" + key,
+                    lock_token,
+                    value,
+                    deadline,
                 )
             )
     except Exception:
@@ -194,8 +204,8 @@ return 0
 
 def acquire_lock(code: str) -> tuple[str | None, bool]:
     (
-        'Return (owner token, Redis reachable); never use '
-        'a bare DEL to release.'
+        "Return (owner token, Redis reachable); never use "
+        "a bare DEL to release."
     )
     token = uuid.uuid4().hex
     result = read_cache(
@@ -207,4 +217,6 @@ def acquire_lock(code: str) -> tuple[str | None, bool]:
 
 
 def release_lock(code: str, token: str) -> None:
-    read_cache(lambda: redis_client.eval(_RELEASE_LOCK, 1, "url-lock:" + code, token))
+    read_cache(
+        lambda: redis_client.eval(_RELEASE_LOCK, 1, "url-lock:" + code, token)
+    )

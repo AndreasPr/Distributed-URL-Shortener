@@ -1,11 +1,13 @@
 """Bounded hosted smoke test. Credentials come only from environment,\
  never output."""
 
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import os
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -72,7 +74,9 @@ def wait_live(
     )
 
 
-def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic):
+def smoke(
+    session, api, short_base, key, sleep=time.sleep, clock=time.monotonic
+):
     wait_live(session, api, 90, clock=clock, sleep=sleep)
     # /livez intentionally answers before migrations and consumers are ready.
     ready_until = clock() + 60
@@ -129,7 +133,9 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
                 )
         deadline = clock() + 60
         while clock() < deadline:
-            analytics = request(session, "GET", api + "/analytics/" + code, key=key)
+            analytics = request(
+                session, "GET", api + "/analytics/" + code, key=key
+            )
             if analytics.status_code != 200:
                 raise Failure(
                     f"analytics: HTTP {analytics.status_code}; check read scope"
@@ -143,8 +149,8 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
         else:
             raise Failure(
                 (
-                    'analytics: clicks not visible within 60 seconds; '
-                    'inspect worker/broker'
+                    "analytics: clicks not visible within 60 seconds; "
+                    "inspect worker/broker"
                 )
             )
     except Exception as exc:
@@ -169,8 +175,8 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
         raise problem
     print(
         (
-            'PASS: livez, health, exact 307/Location, '
-            'analytics and synthetic-link cleanup'
+            "PASS: livez, health, exact 307/Location, "
+            "analytics and synthetic-link cleanup"
         )
     )
 
@@ -179,7 +185,9 @@ def main():
     try:
         api = base(os.environ.get("API_ORIGIN", ""))
         if urlsplit(api).path:
-            raise Failure("configuration: API_ORIGIN must be an origin without a path")
+            raise Failure(
+                "configuration: API_ORIGIN must be an origin without a path"
+            )
         short = base(os.environ.get("SMOKE_SHORT_BASE_URL") or api)
         key = os.environ.get("SMOKE_API_KEY", "")
         if not key:
@@ -201,10 +209,12 @@ def main():
         print("FAIL: " + str(exc))
         return 1
     except Exception:
-        print((
-            'FAIL: unexpected configuration/verification '
-            'error; details withheld'
-        ))
+        print(
+            (
+                "FAIL: unexpected configuration/verification "
+                "error; details withheld"
+            )
+        )
         return 1
 
 

@@ -14,7 +14,12 @@ ROLE_PERMISSIONS = {
     "member": MEMBER,
     "admin": ADMIN,
     "owner": ADMIN
-    | {"members:manage", "billing:manage", "workspace:delete", "workspaces:create"},
+    | {
+        "members:manage",
+        "billing:manage",
+        "workspace:delete",
+        "workspaces:create",
+    },
 }
 
 
@@ -54,7 +59,11 @@ class Principal:
     @property
     def id(self) -> str | int:
         """Compatibility for audit and rate-limit identifiers."""
-        return self.api_key_id if self.api_key_id is not None else str(self.user_id)
+        return (
+            self.api_key_id
+            if self.api_key_id is not None
+            else str(self.user_id)
+        )
 
     def allows(self, permission: str) -> bool:
         if permission not in ROLE_PERMISSIONS[self.role]:
@@ -63,9 +72,13 @@ class Principal:
             "read"
             if permission in READ
             else (
-                "write" if permission in {"links:create", "links:edit_own"} else "admin"
+                "write"
+                if permission in {"links:create", "links:edit_own"}
+                else "admin"
             )
         )
         return (
-            self.auth_method == "user" or scope in self.scopes or "admin" in self.scopes
+            self.auth_method == "user"
+            or scope in self.scopes
+            or "admin" in self.scopes
         )

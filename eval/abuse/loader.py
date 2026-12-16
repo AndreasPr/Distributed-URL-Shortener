@@ -1,11 +1,11 @@
 """Local CSV validation and host-grouped reproducible holdout selection."""
 
 import csv
+from dataclasses import dataclass
 import hashlib
 import json
-import random
-from dataclasses import dataclass
 from pathlib import Path
+import random
 from urllib.parse import urlsplit
 
 
@@ -65,7 +65,9 @@ def load(paths: list[Path]) -> list[Example]:
 
 
 def fingerprint(rows: list[Example]) -> str:
-    payload = json.dumps(sorted((r.url, r.label) for r in rows), ensure_ascii=True)
+    payload = json.dumps(
+        sorted((r.url, r.label) for r in rows), ensure_ascii=True
+    )
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -76,7 +78,9 @@ def split(
         raise ValueError("dev_fraction must be between zero and one")
     groups = sorted({r.group for r in rows})
     if len(groups) < 2:
-        raise ValueError("At least two distinct hosts are required for a holdout")
+        raise ValueError(
+            "At least two distinct hosts are required for a holdout"
+        )
     random.Random(seed).shuffle(groups)
     size = max(1, min(len(groups) - 1, int(len(groups) * dev_fraction)))
     dev = set(groups[:size])

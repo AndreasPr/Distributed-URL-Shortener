@@ -1,8 +1,8 @@
 import asyncio
+from contextlib import asynccontextmanager
 import logging
 import os
 import time
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from prometheus_client import start_http_server
@@ -14,19 +14,24 @@ from app.api.trust import router as trust_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import settings
 from app.events.publisher import publisher
-from app.middleware.hardening import BodyLimitMiddleware, install_error_handlers
+from app.middleware.hardening import BodyLimitMiddleware
+from app.middleware.hardening import install_error_handlers
 from app.middleware.rate_limiter import rate_limit_middleware
 from app.observability.cloud_metrics import CloudRequestMetrics
 from app.observability.logging import configure_logging_with_tracing
 from app.observability.metrics import configure_metrics
-from app.observability.tracing import init_tracing, instrument_app, shutdown_tracing
+from app.observability.tracing import init_tracing
+from app.observability.tracing import instrument_app
+from app.observability.tracing import shutdown_tracing
 from app.services.auth_startup import validate_local_binding
 from app.services.feature_flags import snapshot as flag_snapshot
 from app.services.reliability import ReliabilityControls
 
 # Configure basic logging early so startup logs appear in platform logs
 configure_logging_with_tracing("api")
-logging.getLogger().info("APP MODULE LOADED - PORT=%s", os.getenv("PORT", "not-set"))
+logging.getLogger().info(
+    "APP MODULE LOADED - PORT=%s", os.getenv("PORT", "not-set")
+)
 
 
 @asynccontextmanager
@@ -35,8 +40,8 @@ async def lifespan(app: FastAPI):
     supervisor = None
     if settings.CLIENT_IP_MODE == "peer_only":
         logging.getLogger(__name__).warning(
-            'CLIENT_IP_MODE=peer_only: anonymous per-IP '
-                'limits are shared across '
+            "CLIENT_IP_MODE=peer_only: anonymous per-IP "
+            "limits are shared across "
             "visitors behind the platform proxy and are not enforced to avoid "
             "shared lockouts; no per-visitor IP attribution. Authenticated "
             "limits and report CAPTCHA remain required."
@@ -77,7 +82,12 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-Workspace-ID"],
+    allow_headers=[
+        "Content-Type",
+        "X-API-Key",
+        "Authorization",
+        "X-Workspace-ID",
+    ],
     expose_headers=[
         "RateLimit-Limit",
         "RateLimit-Remaining",

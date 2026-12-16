@@ -4,8 +4,10 @@
 import re
 import unicodedata
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
+from pydantic import field_validator
+from pydantic_settings import BaseSettings
+from pydantic_settings import SettingsConfigDict
 
 
 class MCPSettings(BaseSettings):
@@ -35,7 +37,9 @@ class MCPSettings(BaseSettings):
         if any(unicodedata.category(char).startswith("C") for char in value):
             return None
         value = unicodedata.normalize("NFC", value).strip()
-        return value if re.fullmatch(r"[A-Za-z0-9 ._:/-]{1,40}", value) else None
+        return (
+            value if re.fullmatch(r"[A-Za-z0-9 ._:/-]{1,40}", value) else None
+        )
 
     @field_validator("MCP_ALLOW_WRITE", mode="before")
     @classmethod

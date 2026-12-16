@@ -1,10 +1,16 @@
+from datetime import datetime
+from datetime import timezone
 import ipaddress
 import re
-from datetime import datetime, timezone
 from typing import Literal
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
+from urllib.parse import urlunsplit
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
+from pydantic import BaseModel
+from pydantic import Field
+from pydantic import field_validator
+from pydantic import HttpUrl
+from pydantic import model_validator
 
 RESERVED_CODES = frozenset(
     {
@@ -54,13 +60,15 @@ class URLCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def valid_password(cls, value):
-        return PasswordInput.valid_password(value) if value is not None else None
+        return (
+            PasswordInput.valid_password(value) if value is not None else None
+        )
 
     long_url: HttpUrl = Field(
         max_length=2048,
         description=(
-            'Public HTTP(S) URL without credentials; maximum '
-            '2048 characters.'
+            "Public HTTP(S) URL without credentials; maximum "
+            "2048 characters."
         ),
     )
     custom_alias: str | None = Field(
@@ -76,8 +84,8 @@ class URLCreate(BaseModel):
     expires_at: datetime | None = Field(
         default=None,
         description=(
-            'Optional future ISO 8601 timestamp with '
-            'timezone. Stored in UTC.'
+            "Optional future ISO 8601 timestamp with "
+            "timezone. Stored in UTC."
         ),
     )
 
@@ -90,12 +98,14 @@ class URLCreate(BaseModel):
         if re.search(r"[\x00-\x20\x7f\\]", raw):
             raise ValueError(
                 (
-                    'URL must not contain whitespace, control '
-                    'characters, or backslashes'
+                    "URL must not contain whitespace, control "
+                    "characters, or backslashes"
                 )
             )
         if not re.match(r"^https?://", raw, re.IGNORECASE):
-            raise ValueError("URL must use http or https and include a hostname")
+            raise ValueError(
+                "URL must use http or https and include a hostname"
+            )
         if not urlsplit(raw).hostname:
             raise ValueError("URL must include a hostname")
         if "@" in urlsplit(raw).netloc:
@@ -107,11 +117,15 @@ class URLCreate(BaseModel):
     def public_host(cls, value: HttpUrl) -> HttpUrl:
         parsed = urlsplit(str(value))
         host = (parsed.hostname or "").lower().rstrip(".")
-        if not host or host == "localhost" or host.endswith((".localhost", ".local")):
+        if (
+            not host
+            or host == "localhost"
+            or host.endswith((".localhost", ".local"))
+        ):
             raise ValueError(
                 (
-                    'A public hostname is required; localhost/local '
-                    'hosts are not allowed'
+                    "A public hostname is required; localhost/local "
+                    "hosts are not allowed"
                 )
             )
         if "%" in host:
@@ -140,7 +154,13 @@ class URLCreate(BaseModel):
             authority += f":{parsed.port}"
         return HttpUrl(
             urlunsplit(
-                (parsed.scheme, authority, parsed.path, parsed.query, parsed.fragment)
+                (
+                    parsed.scheme,
+                    authority,
+                    parsed.path,
+                    parsed.query,
+                    parsed.fragment,
+                )
             )
         )
 
@@ -156,7 +176,9 @@ class URLCreate(BaseModel):
     def iso_expiry(cls, value):
         if value is not None and not isinstance(value, (str, datetime)):
             raise ValueError("Expiry must be an ISO timestamp with timezone")
-        if isinstance(value, str) and not re.match(r"^\d{4}-\d{2}-\d{2}[Tt]", value):
+        if isinstance(value, str) and not re.match(
+            r"^\d{4}-\d{2}-\d{2}[Tt]", value
+        ):
             raise ValueError("Expiry must be an ISO timestamp with timezone")
         return value
 
@@ -184,8 +206,8 @@ def normalize_tag(value: str) -> str:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", value):
         raise ValueError(
             (
-                'Tags must be 1–32 lowercase letters, digits, '
-                'hyphens or underscores'
+                "Tags must be 1–32 lowercase letters, digits, "
+                "hyphens or underscores"
             )
         )
     return value

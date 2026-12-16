@@ -1,8 +1,8 @@
 """Process-local, group-aware test adapter (not a cross-process transport)."""
 
-import time
 from collections import defaultdict
 from threading import RLock
+import time
 
 from app.events.base import Delivery
 from app.events.models import Event
@@ -12,7 +12,9 @@ class InMemoryEventBus:
     def __init__(self) -> None:
         self.messages: dict[str, list[Delivery]] = defaultdict(list)
         self.offsets: dict[tuple[str, str], int] = defaultdict(int)
-        self.pending: dict[tuple[str, str], dict[str, Delivery]] = defaultdict(dict)
+        self.pending: dict[tuple[str, str], dict[str, Delivery]] = defaultdict(
+            dict
+        )
         self.acked: list[Delivery] = []
         self.topic = ""
         self.group = ""
@@ -36,7 +38,10 @@ class InMemoryEventBus:
         with self.lock:
             key = (self.topic, self.group)
             if self.recovery:
-                recovered, self.recovery = self.recovery[:limit], self.recovery[limit:]
+                recovered, self.recovery = (
+                    self.recovery[:limit],
+                    self.recovery[limit:],
+                )
                 return recovered
             start = self.offsets[key]
             messages = self.messages[self.topic][start : start + limit]
@@ -49,7 +54,9 @@ class InMemoryEventBus:
     def ack(self, messages: list[Delivery]) -> None:
         with self.lock:
             for message in messages:
-                self.pending[(message.topic, self.group)].pop(message.receipt, None)
+                self.pending[(message.topic, self.group)].pop(
+                    message.receipt, None
+                )
                 self.acked.append(message)
 
     def lag(self) -> dict[str, float]:

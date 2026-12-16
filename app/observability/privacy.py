@@ -4,8 +4,12 @@ import re
 
 from opentelemetry.context import Context
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
-from opentelemetry.trace import Link, SpanContext, Status
+from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace import Span
+from opentelemetry.sdk.trace import SpanProcessor
+from opentelemetry.trace import Link
+from opentelemetry.trace import SpanContext
+from opentelemetry.trace import Status
 
 
 def redact(value: str) -> str:
@@ -48,25 +52,28 @@ def _clean_context(value: SpanContext) -> SpanContext:
 
 class PrivacySpanProcessor(SpanProcessor):
     (
-        'Sanitize before batching/export; discard SQL, '
-        'headers, exception payloads.\n\n    Unknown '
-        'attributes are dropped rather than depending on '
-        'every instrumentor\n    remembering to redact. '
-        'Context/links retain identifiers, never '
-        'baggage.\n    '
+        "Sanitize before batching/export; discard SQL, "
+        "headers, exception payloads.\n\n    Unknown "
+        "attributes are dropped rather than depending on "
+        "every instrumentor\n    remembering to redact. "
+        "Context/links retain identifiers, never "
+        "baggage.\n    "
     )
 
     def __init__(self, delegate: SpanProcessor) -> None:
         self.delegate = delegate
 
-    def on_start(self, span: Span, parent_context: Context | None = None) -> None:
+    def on_start(
+        self, span: Span, parent_context: Context | None = None
+    ) -> None:
         self.delegate.on_start(span, parent_context)
 
     def on_end(self, span: ReadableSpan) -> None:
         attributes = {
             key: redact(value) if isinstance(value, str) else value
             for key, value in (span.attributes or {}).items()
-            if key in SAFE_ATTRIBUTES and isinstance(value, (str, int, float, bool))
+            if key in SAFE_ATTRIBUTES
+            and isinstance(value, (str, int, float, bool))
         }
         safe = ReadableSpan(
             name=redact(span.name),
@@ -77,7 +84,11 @@ class PrivacySpanProcessor(SpanProcessor):
                     key: redact(str(value))
                     for key, value in span.resource.attributes.items()
                     if key
-                    in {"service.name", "service.version", "deployment.environment"}
+                    in {
+                        "service.name",
+                        "service.version",
+                        "deployment.environment",
+                    }
                 }
             ),
             attributes=attributes,

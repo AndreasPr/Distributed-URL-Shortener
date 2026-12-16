@@ -1,13 +1,19 @@
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
-from sqlalchemy import and_, func, or_, true
+from sqlalchemy import and_
+from sqlalchemy import func
+from sqlalchemy import or_
+from sqlalchemy import true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.analytics import Analytics
-from app.models.url import URL, LinkTag
+from app.models.url import LinkTag
+from app.models.url import URL
 from app.schemas.url_schema import RESERVED_CODES
-from app.services.code_generator import CodeGenerator, RandomCodeGenerator
+from app.services.code_generator import CodeGenerator
+from app.services.code_generator import RandomCodeGenerator
 from app.services.link_attribution import Attribution
 
 MAX_CODE_ATTEMPTS = 10
@@ -24,7 +30,9 @@ class CodeGenerationExhausted(RuntimeError):
 class URLRepository:
 
     def __init__(self, generator: CodeGenerator | None = None):
-        self.generator = generator if generator is not None else RandomCodeGenerator()
+        self.generator = (
+            generator if generator is not None else RandomCodeGenerator()
+        )
 
     def create_with_code(
         self,
@@ -41,7 +49,9 @@ class URLRepository:
         """Reserve a candidate atomically; the caller owns the transaction."""
         for _ in range(MAX_CODE_ATTEMPTS):
             code = (
-                custom_alias if custom_alias is not None else self.generator.generate()
+                custom_alias
+                if custom_alias is not None
+                else self.generator.generate()
             )
             if code.lower() in RESERVED_CODES:
                 continue
@@ -63,7 +73,9 @@ class URLRepository:
                 return code
             if custom_alias is not None:
                 raise AliasTakenError("Alias is already taken")
-        raise CodeGenerationExhausted("Short-code allocation attempts exhausted")
+        raise CodeGenerationExhausted(
+            "Short-code allocation attempts exhausted"
+        )
 
     def replace_tags(
         self, db: Session, url_id: int, tags: list[str], *, workspace_id: str
@@ -72,7 +84,10 @@ class URLRepository:
             LinkTag.url_id == url_id, LinkTag.workspace_id == workspace_id
         ).delete(synchronize_session=False)
         db.add_all(
-            [LinkTag(url_id=url_id, workspace_id=workspace_id, tag=tag) for tag in tags]
+            [
+                LinkTag(url_id=url_id, workspace_id=workspace_id, tag=tag)
+                for tag in tags
+            ]
         )
 
     def get_by_code(self, db: Session, code: str, *, workspace_id: str):
@@ -86,8 +101,8 @@ class URLRepository:
 
     def get_public_lifecycle(self, db: Session, code: str):
         (
-            'Read only mutable lifecycle fields, holding the '
-            'same deletion lock.'
+            "Read only mutable lifecycle fields, holding the "
+            "same deletion lock."
         )
         row = (
             db.query(
@@ -103,7 +118,12 @@ class URLRepository:
         return (
             None
             if row is None
-            else (row.deleted_at, row.expires_at, row.archived_at, row.protected)
+            else (
+                row.deleted_at,
+                row.expires_at,
+                row.archived_at,
+                row.protected,
+            )
         )
 
     def get_for_edit(
@@ -156,7 +176,11 @@ class URLRepository:
                 ),
             )
             .update(
-                {URL.deleted_at: datetime.now(timezone.utc).replace(tzinfo=None)},
+                {
+                    URL.deleted_at: datetime.now(timezone.utc).replace(
+                        tzinfo=None
+                    )
+                },
                 synchronize_session=False,
             )
         )
@@ -204,7 +228,9 @@ class URLRepository:
             # Escaped bound value, never SQL interpolation. ! is our
             # explicit escape.
             pattern = (
-                "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+                "%"
+                + q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                + "%"
             )
             query = query.filter(
                 or_(
@@ -234,19 +260,28 @@ class URLRepository:
         if ids:
             for item in (
                 db.query(LinkTag)
-                .filter(LinkTag.workspace_id == workspace_id, LinkTag.url_id.in_(ids))
+                .filter(
+                    LinkTag.workspace_id == workspace_id,
+                    LinkTag.url_id.in_(ids),
+                )
                 .order_by(LinkTag.tag)
             ):
                 tags[item.url_id].append(item.tag)
 
         def iso(value):
-            return value.replace(tzinfo=timezone.utc).isoformat() if value else None
+            return (
+                value.replace(tzinfo=timezone.utc).isoformat()
+                if value
+                else None
+            )
 
         return [
             {
                 "short_code": row.short_code,
                 "long_url": row.long_url,
-                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "created_at": (
+                    row.created_at.isoformat() if row.created_at else None
+                ),
                 "expires_at": iso(row.expires_at),
                 "click_count": int(count or 0),
                 "title": row.title,
@@ -261,8 +296,8 @@ class URLRepository:
 
     def get_public_by_code(self, db: Session, code: str):
         (
-            'Public redirect / trusted worker resolver; never '
-            'use for tenant endpoints.'
+            "Public redirect / trusted worker resolver; never "
+            "use for tenant endpoints."
         )
         return (
             db.query(URL)

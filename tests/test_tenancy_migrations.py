@@ -5,17 +5,21 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
 
-import pytest
 from fastapi import HTTPException
-from sqlalchemy import inspect, text
+import pytest
+from sqlalchemy import inspect
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
-from test_migrations import assert_matches_models, config
+from test_migrations import assert_matches_models
+from test_migrations import config
 
 from alembic import command
 from app.api.principal import Principal
 from app.api.workspaces import change_member
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
 
 
 @pytest.mark.docker
@@ -26,25 +30,27 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         connection.execute(
             text(
                 (
-                    'INSERT INTO urls (short_code, long_url) VALUES '
+                    "INSERT INTO urls (short_code, long_url) VALUES "
                     "('legacy', 'https://example.com')"
                 )
             )
         )
-        connection.execute(text("INSERT INTO analytics (short_code) VALUES ('legacy')"))
+        connection.execute(
+            text("INSERT INTO analytics (short_code) VALUES ('legacy')")
+        )
         connection.execute(
             text(
                 (
-                    'INSERT INTO api_keys (name, key_hash, prefix, '
+                    "INSERT INTO api_keys (name, key_hash, prefix, "
                     "scopes) VALUES ('legacy', 'hash', 'prefix', "
-                    '\'["read"]\')'
+                    "'[\"read\"]')"
                 )
             )
         )
         connection.execute(
             text(
                 (
-                    'INSERT INTO url_verdicts (short_code, verdict, '
+                    "INSERT INTO url_verdicts (short_code, verdict, "
                     "score, reasons, source) VALUES ('legacy', "
                     "'clean', 0, '[]', 'heuristic')"
                 )
@@ -53,25 +59,33 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         connection.execute(
             text(
                 (
-                    'INSERT INTO abuse_outbox (short_code, event_id, '
+                    "INSERT INTO abuse_outbox (short_code, event_id, "
                     "trace_context) VALUES ('legacy', 'event', '{}')"
                 )
             )
         )
         command.upgrade(cfg, "head")
         assert_matches_models(connection)
-        for table in ["urls", "api_keys", "analytics", "url_verdicts", "abuse_outbox"]:
+        for table in [
+            "urls",
+            "api_keys",
+            "analytics",
+            "url_verdicts",
+            "abuse_outbox",
+        ]:
             row = connection.execute(
                 text(f"SELECT workspace_id, created_by_user_id FROM {table}")
             ).one()
             assert str(row[0]) == DEFAULT_WORKSPACE_ID and row[1] is None
-        assert connection.scalar(text("SELECT slug FROM workspaces")) == "legacy"
+        assert (
+            connection.scalar(text("SELECT slug FROM workspaces")) == "legacy"
+        )
         tables = inspect(connection).get_table_names()
         protected = (
             connection.execute(
                 text(
                     (
-                        'SELECT relname FROM pg_class JOIN pg_namespace n '
+                        "SELECT relname FROM pg_class JOIN pg_namespace n "
                         "ON n.oid=relnamespace WHERE n.nspname='public' "
                         "AND relkind='r' AND relrowsecurity"
                     )
@@ -83,7 +97,9 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         assert set(protected) == set(tables)
         assert (
             connection.scalar(
-                text("SELECT count(*) FROM pg_policies WHERE schemaname='public'")
+                text(
+                    "SELECT count(*) FROM pg_policies WHERE schemaname='public'"
+                )
             )
             == 0
         )
@@ -91,12 +107,14 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         # application table-owner access is separately documented, not
         # called RLS enforcement.
         connection.execute(text("CREATE ROLE tenancy_probe NOLOGIN"))
-        connection.execute(text("GRANT USAGE ON SCHEMA public TO tenancy_probe"))
+        connection.execute(
+            text("GRANT USAGE ON SCHEMA public TO tenancy_probe")
+        )
         connection.execute(
             text(
                 (
-                    'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL '
-                    'TABLES IN SCHEMA public TO tenancy_probe'
+                    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL "
+                    "TABLES IN SCHEMA public TO tenancy_probe"
                 )
             )
         )
@@ -108,8 +126,8 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
                     connection.execute(
                         text(
                             (
-                                'INSERT INTO workspaces '
-                                '(id, name, slug) VALUES '
+                                "INSERT INTO workspaces "
+                                "(id, name, slug) VALUES "
                                 "('00000000-0000-0000-0000-000000000099', "
                                 "'denied', 'denied')"
                             )
@@ -141,7 +159,9 @@ def test_concurrent_last_owner_demotions_serialize(postgres):
         db.add_all(
             [
                 WorkspaceMember(
-                    workspace_id=DEFAULT_WORKSPACE_ID, user_id=value, role="owner"
+                    workspace_id=DEFAULT_WORKSPACE_ID,
+                    user_id=value,
+                    role="owner",
                 )
                 for value in ids
             ]
@@ -163,7 +183,11 @@ def test_concurrent_last_owner_demotions_serialize(postgres):
             barrier.wait(timeout=5)
             try:
                 change_member(
-                    db, principal, UUID(DEFAULT_WORKSPACE_ID), UUID(user_id), "member"
+                    db,
+                    principal,
+                    UUID(DEFAULT_WORKSPACE_ID),
+                    UUID(user_id),
+                    "member",
                 )
                 return 204
             except HTTPException as exc:

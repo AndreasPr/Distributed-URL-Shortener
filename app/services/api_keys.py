@@ -1,21 +1,21 @@
 """Only SHA-256 digests of cryptographically random keys are persisted."""
 
+from datetime import datetime
+from datetime import timezone
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.api_key import APIKey
-from app.models.identity import (
-    ANONYMOUS_WORKSPACE_ID,
-    DEFAULT_WORKSPACE_ID,
-    User,
-    Workspace,
-    WorkspaceMember,
-)
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
 
 SCOPES = {"read", "write", "admin"}
 ROLE_SCOPES = {
@@ -61,7 +61,9 @@ def create_key(
         # Same workspace lock as member removal: no key can be minted after
         # removal.
         db.scalar(
-            select(Workspace).where(Workspace.id == workspace_id).with_for_update()
+            select(Workspace)
+            .where(Workspace.id == workspace_id)
+            .with_for_update()
         )
         member = db.scalar(
             select(WorkspaceMember).where(
@@ -104,12 +106,18 @@ def authenticate(db: Session, raw: str) -> APIKey | None:
     digest = hash_key(raw)
     key = db.scalar(select(APIKey).where(APIKey.key_hash == digest))
     # Always compare a fixed-length digest, including the unknown-key path.
-    valid = hmac.compare_digest(digest, key.key_hash if key is not None else "0" * 64)
+    valid = hmac.compare_digest(
+        digest, key.key_hash if key is not None else "0" * 64
+    )
     if not valid or key is None or key.revoked_at is not None:
         return None
     if key.created_by_user_id is not None:
         user = db.get(User, key.created_by_user_id)
-        if user is None or user.suspended_at is not None or user.deleted_at is not None:
+        if (
+            user is None
+            or user.suspended_at is not None
+            or user.deleted_at is not None
+        ):
             return None
         member = db.scalar(
             select(WorkspaceMember).where(
@@ -132,7 +140,9 @@ def authenticate(db: Session, raw: str) -> APIKey | None:
     return key if changed is not None else None
 
 
-def list_keys(db: Session, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> list[dict]:
+def list_keys(
+    db: Session, *, workspace_id: str = DEFAULT_WORKSPACE_ID
+) -> list[dict]:
     return [
         {
             "id": key.id,
@@ -140,8 +150,12 @@ def list_keys(db: Session, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> list[
             "prefix": key.prefix,
             "scopes": key.scopes,
             "created_at": key.created_at.isoformat(),
-            "revoked_at": key.revoked_at.isoformat() if key.revoked_at else None,
-            "last_used_at": key.last_used_at.isoformat() if key.last_used_at else None,
+            "revoked_at": (
+                key.revoked_at.isoformat() if key.revoked_at else None
+            ),
+            "last_used_at": (
+                key.last_used_at.isoformat() if key.last_used_at else None
+            ),
         }
         for key in db.scalars(
             select(APIKey)
@@ -159,7 +173,9 @@ def revoke_key(
     actor_id: str | None = None,
 ) -> bool:
     key = db.scalar(
-        select(APIKey).where(APIKey.id == key_id, APIKey.workspace_id == workspace_id)
+        select(APIKey).where(
+            APIKey.id == key_id, APIKey.workspace_id == workspace_id
+        )
     )
     if key is None:
         return False

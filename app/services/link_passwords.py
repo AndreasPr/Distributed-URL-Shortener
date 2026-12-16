@@ -9,12 +9,12 @@ against an old password from its replacement. Only a digest is used\
  in Redis keys.
 """
 
+from contextlib import contextmanager
 import hashlib
 import hmac
 import secrets
 import threading
 import time
-from contextlib import contextmanager
 
 from fastapi import HTTPException
 from prometheus_client import Counter
@@ -25,7 +25,9 @@ from app.core.config import settings
 N, R, P = 2**15, 8, 1
 MAXMEM = 64 * 1024 * 1024
 slots = threading.BoundedSemaphore(settings.PASSWORD_VERIFY_CONCURRENCY)
-unlock_attempts = Counter("unlock_attempts_total", "Public unlock outcomes", ["result"])
+unlock_attempts = Counter(
+    "unlock_attempts_total", "Public unlock outcomes", ["result"]
+)
 HEADERS = {"Cache-Control": "no-store"}
 
 
@@ -33,11 +35,15 @@ def error(status: int, code: str, message: str, retry: int | None = None):
     headers = dict(HEADERS)
     if retry is not None:
         headers["Retry-After"] = str(retry)
-    return HTTPException(status, {"code": code, "message": message}, headers=headers)
+    return HTTPException(
+        status, {"code": code, "message": message}, headers=headers
+    )
 
 
 def unavailable():
-    return error(503, "unlock_unavailable", "Unlock is temporarily unavailable.", 1)
+    return error(
+        503, "unlock_unavailable", "Unlock is temporarily unavailable.", 1
+    )
 
 
 def require_enabled() -> None:
@@ -74,7 +80,13 @@ def verification_slot():
 
 def _derive(password: str, salt: bytes) -> bytes:
     return hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=N, r=R, p=P, dklen=32, maxmem=MAXMEM
+        password.encode("utf-8"),
+        salt=salt,
+        n=N,
+        r=R,
+        p=P,
+        dklen=32,
+        maxmem=MAXMEM,
     )
 
 
@@ -94,9 +106,9 @@ def verify_password(password: str, encoded: str | None) -> bool:
         try:
             parts = encoded.split("$")
             if parts[:5] == ["scrypt", "1", "15", "8", "1"] and len(parts) == 7:
-                parsed_salt, parsed_hash = bytes.fromhex(parts[5]), bytes.fromhex(
-                    parts[6]
-                )
+                parsed_salt, parsed_hash = bytes.fromhex(
+                    parts[5]
+                ), bytes.fromhex(parts[6])
                 if len(parsed_salt) == 16 and len(parsed_hash) == 32:
                     salt, expected, valid = parsed_salt, parsed_hash, True
         except ValueError:
@@ -142,7 +154,9 @@ class Attempts:
     def key(code: str, generation: str | None) -> str:
         return (
             "unlock:v1:"
-            + hashlib.sha256((code + "\0" + (generation or "")).encode()).hexdigest()
+            + hashlib.sha256(
+                (code + "\0" + (generation or "")).encode()
+            ).hexdigest()
         )
 
     @staticmethod

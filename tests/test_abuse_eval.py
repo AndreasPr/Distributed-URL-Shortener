@@ -1,5 +1,5 @@
-import json
 from dataclasses import replace
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -8,9 +8,17 @@ import requests
 from app.abuse.classifier import Classifier
 from app.core.config import settings
 from app.llm.base import Metadata
-from eval.abuse.loader import Example, fingerprint, load, select, split
+from eval.abuse.loader import Example
+from eval.abuse.loader import fingerprint
+from eval.abuse.loader import load
+from eval.abuse.loader import select
+from eval.abuse.loader import split
 from eval.abuse.metrics import summarize
-from eval.abuse.run import HERE, TrackedProvider, evaluate, main, markdown
+from eval.abuse.run import evaluate
+from eval.abuse.run import HERE
+from eval.abuse.run import main
+from eval.abuse.run import markdown
+from eval.abuse.run import TrackedProvider
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +63,9 @@ def test_splits_stable_grouped_and_limit_does_not_change_membership():
     first = split(rows, 42, 0.7)
     second = split(list(reversed(rows)), 42, 0.7)
     assert {r.url for r in first["test"]} == {r.url for r in second["test"]}
-    assert not {r.group for r in first["dev"]} & {r.group for r in first["test"]}
+    assert not {r.group for r in first["dev"]} & {
+        r.group for r in first["test"]
+    }
     assert len(first["dev"]) + len(first["test"]) == len(rows)
     assert select(first["test"], 42, 5) == select(second["test"], 42, 5)
     assert fingerprint(rows) == fingerprint(list(reversed(rows)))
@@ -69,8 +79,8 @@ def test_splits_stable_grouped_and_limit_does_not_change_membership():
         "label,url\nbenign,https://example.com\n",
         "url,label\nhttps://user:secret@example.com,benign\n",
         (
-            'url,label\nhttps://example.com,benign\nhttps://exa'
-            'mple.com,malicious\n'
+            "url,label\nhttps://example.com,benign\nhttps://exa"
+            "mple.com,malicious\n"
         ),
         "url,label\nhttps://example.com\n",
         "url,label\nfile:///tmp/private,benign\n",
@@ -86,7 +96,9 @@ def test_loader_rejects_bad_rows_without_echo(tmp_path, content):
 
 
 def test_loader_deduplicates_and_does_not_recurse(tmp_path):
-    (tmp_path / "a.csv").write_text("url,label\nhttps://example.com,benign\n" * 1)
+    (tmp_path / "a.csv").write_text(
+        "url,label\nhttps://example.com,benign\n" * 1
+    )
     (tmp_path / "b.csv").write_text("url,label\nhttps://example.com,benign\n")
     (tmp_path / "raw").mkdir()
     (tmp_path / "raw/ignored.csv").write_text("invalid")
@@ -100,24 +112,37 @@ def test_metric_arithmetic_and_undefined_values():
         [1, 2, 3, 4],
     )
     assert m["confusion_matrix"] == dict(tp=1, fp=1, tn=1, fn=1)
-    assert m["precision"] == m["recall"] == m["f1"] == m["false_positive_rate"] == 0.5
+    assert (
+        m["precision"]
+        == m["recall"]
+        == m["f1"]
+        == m["false_positive_rate"]
+        == 0.5
+    )
     assert m["median_latency_ms"] == 2.5 and m["p95_latency_ms"] == 4
     assert summarize([], [], [])["precision"] is None
     assert summarize(["benign"], ["clean"], [0])["recall"] is None
 
 
 def test_variants_and_constant_fake_have_no_label_access():
-    factory = Mock(side_effect=AssertionError("Heuristics must not invoke inference"))
-    result = Classifier(factory, variant="heuristics", use_cache=False).classify(
-        "https://example.com/login"
+    factory = Mock(
+        side_effect=AssertionError("Heuristics must not invoke inference")
     )
+    result = Classifier(
+        factory, variant="heuristics", use_cache=False
+    ).classify("https://example.com/login")
     assert result.verdict == "suspicious"
     fake = TrackedProvider("fake")
     low = "https://example.com/"
-    assert Classifier(lambda: fake, use_cache=False).classify(low).verdict == "clean"
+    assert (
+        Classifier(lambda: fake, use_cache=False).classify(low).verdict
+        == "clean"
+    )
     assert fake.calls == 0
     assert (
-        Classifier(lambda: fake, variant="llm", use_cache=False).classify(low).verdict
+        Classifier(lambda: fake, variant="llm", use_cache=False)
+        .classify(low)
+        .verdict
         == "suspicious"
     )
     assert fake.calls == fake.limits.used == 1
@@ -139,7 +164,9 @@ def test_reported_tokens_and_missing_metadata(monkeypatch):
 
     def counted(self, *args):
         result = original(self, *args)
-        return replace(result, metadata=Metadata("fake", "deterministic", 1, 7, 3))
+        return replace(
+            result, metadata=Metadata("fake", "deterministic", 1, 7, 3)
+        )
 
     monkeypatch.setattr(FakeProvider, "classify_json", counted)
     report = evaluate("llm", "fake", limit=3)

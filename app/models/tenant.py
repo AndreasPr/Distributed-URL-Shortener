@@ -1,5 +1,7 @@
-from sqlalchemy import ForeignKey, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey
+from sqlalchemy import Uuid
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
 
 # Import registers identity tables before metadata.create_all in local
 # tools/tests.

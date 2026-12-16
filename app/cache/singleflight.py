@@ -1,9 +1,12 @@
 """Share only overlapping loads; never retain a process-local\
  destination cache."""
 
-from concurrent.futures import Future, TimeoutError
+from concurrent.futures import Future
+from concurrent.futures import TimeoutError
 from threading import Lock
-from typing import Callable, Generic, TypeVar
+from typing import Callable
+from typing import Generic
+from typing import TypeVar
 
 from app.observability.metrics import cache_lock_wait_total
 

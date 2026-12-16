@@ -1,10 +1,13 @@
 """Disposable demo fixtures. Run inside the demo API, never on an\
  existing DB."""
 
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import json
 import os
-from datetime import datetime, timedelta, timezone
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL
+from uuid import uuid5
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -47,10 +50,14 @@ NAMES = (
 def fixtures() -> list[tuple[str, str]]:
     rows = [("demo-" + name, "https://example.com/" + name) for name in NAMES]
     rows += [
-        (f"demo-review-{i}", f"https://example.org/login/demo-{i}") for i in range(1, 5)
+        (f"demo-review-{i}", f"https://example.org/login/demo-{i}")
+        for i in range(1, 5)
     ]
     rows += [
-        (f"demo-blocked-{i}", f"https://paypal.a.b.c.d.example.net/login/demo-{i}")
+        (
+            f"demo-blocked-{i}",
+            f"https://paypal.a.b.c.d.example.net/login/demo-{i}",
+        )
         for i in range(1, 3)
     ]
     return rows
@@ -65,11 +72,14 @@ def seed(db: Session, anchor: datetime) -> dict:
         raise ValueError(
             "Demo seed requires an empty database; run make demo-down first"
         )
-    from app.services.user_auth import DEMO_USERS, seed_demo_users
+    from app.services.user_auth import DEMO_USERS
+    from app.services.user_auth import seed_demo_users
 
     seed_demo_users(db)
     owner = DEMO_USERS["owner"]
-    admin, admin_raw = create_key(db, "demo-admin", ["admin"], created_by_user_id=owner)
+    admin, admin_raw = create_key(
+        db, "demo-admin", ["admin"], created_by_user_id=owner
+    )
     writer, writer_raw = create_key(
         db, "demo-read-write", ["read", "write"], created_by_user_id=owner
     )
@@ -104,7 +114,8 @@ def seed(db: Session, anchor: datetime) -> dict:
                 Analytics(
                     short_code=code,
                     event_id=str(uuid5(NAMESPACE_URL, f"demo:{code}:{click}")),
-                    clicked_at=anchor - timedelta(hours=click + 1, minutes=index),
+                    clicked_at=anchor
+                    - timedelta(hours=click + 1, minutes=index),
                 )
             )
             total += 1
@@ -119,17 +130,22 @@ def seed(db: Session, anchor: datetime) -> dict:
 
 
 def main() -> None:
-    from app.db.database import SessionLocal, engine
+    from app.db.database import engine
+    from app.db.database import SessionLocal
 
     if (
         os.getenv("DEMO_MODE") != "1"
         or engine is None
         or engine.url.database != "shortener_demo"
     ):
-        raise RuntimeError("Refusing to seed outside the isolated demo database")
+        raise RuntimeError(
+            "Refusing to seed outside the isolated demo database"
+        )
     if SessionLocal is None:
         raise RuntimeError("Demo database unavailable")
-    anchor = datetime.now(timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
+    anchor = datetime.now(timezone.utc).replace(
+        tzinfo=None, second=0, microsecond=0
+    )
     with SessionLocal() as db:
         print(json.dumps(seed(db, anchor)))
 

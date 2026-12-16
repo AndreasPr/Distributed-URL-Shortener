@@ -15,8 +15,8 @@ class Delivery:
 class EventBus(Protocol):
     def publish(self, topic: str, event: Event) -> None:
         (
-            'Return only after broker acceptance; never call '
-            'on a request thread.'
+            "Return only after broker acceptance; never call "
+            "on a request thread."
         )
         ...
 

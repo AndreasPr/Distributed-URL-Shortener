@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -8,7 +9,8 @@ from app.cache.redis_client import invalidate_cache
 from app.events.models import URLCreatedEvent
 from app.models.identity import DEFAULT_WORKSPACE_ID
 from app.models.url import URL
-from app.models.url_verdict import AbuseOutbox, URLVerdict
+from app.models.url_verdict import AbuseOutbox
+from app.models.url_verdict import URLVerdict
 from app.observability.context import inject_context
 from app.observability.metrics import abuse_checks_total
 
@@ -43,7 +45,12 @@ class LinkWarningError(ValueError):
 def enforce(db: Session, code: str, *, acknowledged: bool = False) -> None:
     # Query every redirect, including Redis hits and single-flight waiters.
     # Never authorize a redirect based on a stale cached verdict.
-    row = db.query(URLVerdict).populate_existing().filter_by(short_code=code).first()
+    row = (
+        db.query(URLVerdict)
+        .populate_existing()
+        .filter_by(short_code=code)
+        .first()
+    )
     if row is not None and (
         row.review_decision == "block"
         or (row.review_decision != "allow" and row.verdict == "malicious")
@@ -145,7 +152,8 @@ def flagged(
     )
     if workspace_id is not None:
         query = query.filter(
-            URL.workspace_id == workspace_id, URLVerdict.workspace_id == workspace_id
+            URL.workspace_id == workspace_id,
+            URLVerdict.workspace_id == workspace_id,
         )
     rows = (
         query.order_by(URLVerdict.created_at, URLVerdict.short_code)

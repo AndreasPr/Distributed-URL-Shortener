@@ -3,11 +3,12 @@
 
 import ast
 import json
+from pathlib import Path
 import re
 import shlex
 import subprocess
-from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,7 +41,9 @@ def check():
         elif not (ROOT / unquote(url.path)).exists():
             errors.append(f"Missing local link: {target}")
 
-    targets = set(re.findall(r"^([\w-]+):", (ROOT / "Makefile").read_text(), re.M))
+    targets = set(
+        re.findall(r"^([\w-]+):", (ROOT / "Makefile").read_text(), re.M)
+    )
     npm = json.loads((ROOT / "frontend/package.json").read_text())["scripts"]
     cli = ast.parse((ROOT / "app/cli.py").read_text())
     subcommands = {
@@ -97,7 +100,9 @@ def check():
             ]:
                 errors.append(f"Unknown CLI subcommand: {command}")
         elif tokens[0] == "npm":
-            if tokens[1] != "ci" and (tokens[1] != "run" or tokens[2] not in npm):
+            if tokens[1] != "ci" and (
+                tokens[1] != "run" or tokens[2] not in npm
+            ):
                 errors.append(f"Unknown npm command: {command}")
         elif tokens[0] in ("bash", ".venv/bin/python"):
             if not (ROOT / tokens[1]).is_file():
@@ -109,7 +114,9 @@ def check():
             # Existing .env is preserved; validate source paths without
             # reading secrets.
             source = tokens[-2]
-            if not any((base / source).is_file() for base in (ROOT, ROOT / "frontend")):
+            if not any(
+                (base / source).is_file() for base in (ROOT, ROOT / "frontend")
+            ):
                 errors.append(f"Missing copy source: {source}")
         else:
             errors.append(f"Unchecked command: {command}")

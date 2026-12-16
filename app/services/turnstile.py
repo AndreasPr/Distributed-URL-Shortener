@@ -3,8 +3,8 @@
 
 import json
 
-import requests
 from fastapi import HTTPException
+import requests
 
 from app.core.config import settings
 
@@ -29,7 +29,9 @@ def verify_captcha(token: str, action: str) -> None:
                     raise ValueError("oversized")
             result = json.loads(data)
     except (requests.RequestException, ValueError):
-        raise HTTPException(503, "Security check unavailable; please retry") from None
+        raise HTTPException(
+            503, "Security check unavailable; please retry"
+        ) from None
     if (
         not isinstance(result, dict)
         or result.get("success") is not True

@@ -1,7 +1,9 @@
 """Optional bounded commit context; correlation is heuristic, not causation."""
 
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import re
-from datetime import datetime, timedelta, timezone
 
 import httpx
 from mcp_server.api import APIError
@@ -17,7 +19,9 @@ def get_recent_commits(window_minutes=60, path_filter=None, limit=10):
     headers = {"Accept": "application/vnd.github+json"}
     if settings.GITHUB_TOKEN:
         headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN}"
-    since = datetime.now(timezone.utc) - timedelta(minutes=min(60, window_minutes))
+    since = datetime.now(timezone.utc) - timedelta(
+        minutes=min(60, window_minutes)
+    )
     with httpx.Client(
         timeout=settings.MCP_GITHUB_TIMEOUT_SECONDS,
         trust_env=False,

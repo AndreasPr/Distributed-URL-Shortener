@@ -6,14 +6,14 @@ import threading
 import time
 from urllib.parse import unquote
 
-import requests
 from opentelemetry.instrumentation.utils import suppress_instrumentation
+import requests
 
 
 class ExportErrorThrottle(logging.Filter):
     (
-        'One sanitized diagnostic per ten minutes across '
-        'trace/metric exporters.'
+        "One sanitized diagnostic per ten minutes across "
+        "trace/metric exporters."
     )
 
     def __init__(self, clock=time.monotonic):
@@ -100,5 +100,7 @@ def startup_check(endpoint: str) -> str:
         except (requests.RequestException, ValueError):
             category = "unreachable"
     if category != "ok":
-        logging.getLogger(__name__).warning("OTLP startup check category=%s", category)
+        logging.getLogger(__name__).warning(
+            "OTLP startup check category=%s", category
+        )
     return category

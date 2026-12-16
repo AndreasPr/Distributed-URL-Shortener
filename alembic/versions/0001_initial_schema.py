@@ -17,7 +17,10 @@ def upgrade():
         sa.Column("short_code", sa.String(10), nullable=True),
         sa.Column("long_url", sa.Text(), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), server_default=sa.func.now(), nullable=True
+            "created_at",
+            sa.TIMESTAMP(),
+            server_default=sa.func.now(),
+            nullable=True,
         ),
         sa.UniqueConstraint("short_code", name="urls_short_code_key"),
     )
@@ -26,7 +29,10 @@ def upgrade():
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("short_code", sa.String(10), nullable=False),
         sa.Column(
-            "clicked_at", sa.TIMESTAMP(), server_default=sa.func.now(), nullable=True
+            "clicked_at",
+            sa.TIMESTAMP(),
+            server_default=sa.func.now(),
+            nullable=True,
         ),
         sa.ForeignKeyConstraint(
             ["short_code"],

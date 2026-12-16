@@ -1,18 +1,19 @@
 """Auth alignment contracts: trusted metadata, authorization and abuse\
  boundaries."""
 
-import json
-import threading
 from dataclasses import replace
 from datetime import timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
+import json
+import threading
 from types import SimpleNamespace
 from uuid import uuid4
 
-import jwt
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import jwt
+import pytest
 from sqlalchemy import select
 
 from app.api.auth import get_principal
@@ -22,13 +23,21 @@ from app.api.routes import router
 from app.api.workspaces import router as workspace_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.middleware.rate_limiter import limit_write, rate_limit_middleware
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, Workspace, WorkspaceMember
+from app.middleware.rate_limiter import limit_write
+from app.middleware.rate_limiter import rate_limit_middleware
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceMember
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
-from app.services.api_keys import KeyScopeError, authenticate, create_key
-from app.services.jwt_auth import InvalidToken, local_key
-from app.services.user_auth import seed_demo_users, user_principal
+from app.services.api_keys import authenticate
+from app.services.api_keys import create_key
+from app.services.api_keys import KeyScopeError
+from app.services.jwt_auth import InvalidToken
+from app.services.jwt_auth import local_key
+from app.services.user_auth import seed_demo_users
+from app.services.user_auth import user_principal
 
 
 @pytest.fixture
@@ -83,10 +92,14 @@ def client(db_session):
 
 def human(db, role="owner", verified=True):
     subject = str(uuid4())
-    db.add(User(id=subject, email="person@example.test", email_verified=verified))
+    db.add(
+        User(id=subject, email="person@example.test", email_verified=verified)
+    )
     db.flush()
     db.add(
-        WorkspaceMember(workspace_id=DEFAULT_WORKSPACE_ID, user_id=subject, role=role)
+        WorkspaceMember(
+            workspace_id=DEFAULT_WORKSPACE_ID, user_id=subject, role=role
+        )
     )
     db.commit()
     return Principal(
@@ -100,7 +113,9 @@ def human(db, role="owner", verified=True):
 
 
 @pytest.mark.parametrize("confirmed", [True, False])
-def test_trusted_confirmation_and_hourly_attempt_limit(supabase, db_session, confirmed):
+def test_trusted_confirmation_and_hourly_attempt_limit(
+    supabase, db_session, confirmed
+):
     subject = str(uuid4())
     supabase.body = {
         "id": subject,
@@ -116,7 +131,9 @@ def test_trusted_confirmation_and_hourly_attempt_limit(supabase, db_session, con
         "platform_admin": True,
     }
     for _ in range(3):
-        principal = user_principal(db_session, claims, token="placeholder-token")
+        principal = user_principal(
+            db_session, claims, token="placeholder-token"
+        )
         assert principal.email_verified is confirmed
         assert principal.platform_admin is confirmed
     assert supabase.calls == [
@@ -143,7 +160,9 @@ def test_outage_keeps_previous_and_claims_cannot_verify(supabase, db_session):
     row.email_verified = True
     row.email_verification_checked_at -= timedelta(hours=2)
     db_session.commit()
-    assert user_principal(db_session, claims, token="placeholder-token").email_verified
+    assert user_principal(
+        db_session, claims, token="placeholder-token"
+    ).email_verified
     user_principal(db_session, claims, token="placeholder-token")
     assert len(supabase.calls) == 2
 
@@ -154,7 +173,10 @@ def test_invalid_workspace_does_not_reset_email_budget(supabase, db_session):
     for _ in range(2):
         with pytest.raises(InvalidToken):
             user_principal(
-                db_session, {"sub": subject}, str(uuid4()), token="placeholder-token"
+                db_session,
+                {"sub": subject},
+                str(uuid4()),
+                token="placeholder-token",
             )
     assert len(supabase.calls) == 1
 
@@ -198,7 +220,11 @@ def test_anonymous_session_is_generic_401(client, monkeypatch):
             f"/workspaces/{DEFAULT_WORKSPACE_ID}/members",
             {"user_id": str(uuid4()), "role": "member"},
         ),
-        ("DELETE", f"/workspaces/{DEFAULT_WORKSPACE_ID}/members/{uuid4()}", None),
+        (
+            "DELETE",
+            f"/workspaces/{DEFAULT_WORKSPACE_ID}/members/{uuid4()}",
+            None,
+        ),
         ("POST", "/admin/flagged/missing/review", {"decision": "block"}),
     ],
 )
@@ -217,7 +243,9 @@ def test_unverified_humans_read_but_cannot_mutate(
 def test_ownerless_api_keys_cannot_create_links(client, db_session):
     _, raw = create_key(db_session, "writer", ["read", "write"])
     response = client.post(
-        "/shorten", headers={"X-API-Key": raw}, json={"long_url": "https://example.com"}
+        "/shorten",
+        headers={"X-API-Key": raw},
+        json={"long_url": "https://example.com"},
     )
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "verified_owner_required"
@@ -229,7 +257,11 @@ def test_platform_boundary_and_global_queue(client, db_session):
     db_session.add(Workspace(id=other, name="other", slug="other"))
     db_session.flush()
     db_session.add(
-        URL(short_code="foreign", long_url="https://example.com", workspace_id=other)
+        URL(
+            short_code="foreign",
+            long_url="https://example.com",
+            workspace_id=other,
+        )
     )
     db_session.flush()
     db_session.add(
@@ -248,7 +280,10 @@ def test_platform_boundary_and_global_queue(client, db_session):
         assert client.get(path).status_code == 403
     _, key = create_key(db_session, "admin-key", ["admin"])
     del client.app.dependency_overrides[get_principal]
-    assert client.get("/admin/flagged", headers={"X-API-Key": key}).status_code == 403
+    assert (
+        client.get("/admin/flagged", headers={"X-API-Key": key}).status_code
+        == 403
+    )
     principal = replace(principal, platform_admin=True)
     client.app.dependency_overrides[get_principal] = lambda: principal
     assert client.get("/admin/flagged").json()[0]["short_code"] == "foreign"
@@ -274,23 +309,31 @@ def test_platform_boundary_and_global_queue(client, db_session):
 def test_key_scope_ceiling(db_session, role, scopes, allowed):
     creator = human(db_session, role=role)
     if allowed:
-        create_key(db_session, "scoped", scopes, created_by_user_id=creator.user_id)
+        create_key(
+            db_session, "scoped", scopes, created_by_user_id=creator.user_id
+        )
     else:
         with pytest.raises(KeyScopeError):
-            create_key(db_session, "scoped", scopes, created_by_user_id=creator.user_id)
+            create_key(
+                db_session, "scoped", scopes, created_by_user_id=creator.user_id
+            )
 
 
 def test_key_removal_demotion_and_one_time_secret(client, db_session):
     owner = human(db_session)
     admin = human(db_session, "admin")
     client.app.dependency_overrides[get_principal] = lambda: admin
-    issued = client.post("/api-keys", json={"name": "test", "scopes": ["admin"]})
+    issued = client.post(
+        "/api-keys", json={"name": "test", "scopes": ["admin"]}
+    )
     assert issued.status_code == 201
     secret = issued.json()["key"]
     listing = client.get("/api-keys")
     assert secret not in listing.text and "key_hash" not in listing.text
     assert authenticate(db_session, secret) is not None
-    member = db_session.get(WorkspaceMember, (DEFAULT_WORKSPACE_ID, admin.user_id))
+    member = db_session.get(
+        WorkspaceMember, (DEFAULT_WORKSPACE_ID, admin.user_id)
+    )
     member.role = "member"
     db_session.commit()
     assert authenticate(db_session, secret) is None
@@ -316,7 +359,9 @@ def test_key_removal_demotion_and_one_time_secret(client, db_session):
     assert authenticate(db_session, secret) is None
 
 
-def test_namespaced_principal_and_ip_write_buckets(client, db_session, monkeypatch):
+def test_namespaced_principal_and_ip_write_buckets(
+    client, db_session, monkeypatch
+):
     import app.middleware.rate_limiter as limiter
 
     captured = []
@@ -334,7 +379,9 @@ def test_namespaced_principal_and_ip_write_buckets(client, db_session, monkeypat
     del client.app.dependency_overrides[get_principal]
     key, raw = create_key(db_session, "writer", ["write"])
     client.post(
-        "/shorten", headers={"X-API-Key": raw}, json={"long_url": "https://example.com"}
+        "/shorten",
+        headers={"X-API-Key": raw},
+        json={"long_url": "https://example.com"},
     )
     assert captured[-1][1] == f"key:{key.id}:ip:testclient"
 
@@ -342,7 +389,9 @@ def test_namespaced_principal_and_ip_write_buckets(client, db_session, monkeypat
 @pytest.mark.parametrize(
     "method,path,body", [("GET", "/me", None), ("POST", "/auth/dev-login", {})]
 )
-def test_auth_ip_limit_before_authentication(client, monkeypatch, method, path, body):
+def test_auth_ip_limit_before_authentication(
+    client, monkeypatch, method, path, body
+):
     monkeypatch.setattr(settings, "AUTH_IP_RATE_CAPACITY", 2)
     monkeypatch.setattr(settings, "AUTH_IP_RATE_REFILL", 0.0001)
     for _ in range(2):
@@ -350,7 +399,9 @@ def test_auth_ip_limit_before_authentication(client, monkeypatch, method, path, 
     response = client.request(
         method, path, json=body, headers={"X-Forwarded-For": "1.2.3.4"}
     )
-    assert response.status_code == 429 and int(response.headers["retry-after"]) > 0
+    assert (
+        response.status_code == 429 and int(response.headers["retry-after"]) > 0
+    )
 
 
 def test_local_seed_verified(db_session):
@@ -417,6 +468,7 @@ def test_production_requires_https_origin(url):
 )
 def test_local_listener_guard(monkeypatch, caplog, args, ack, allowed):
     import sys
+
     from app.services.auth_startup import validate_local_binding
 
     monkeypatch.setattr(settings, "AUTH_MODE", "local")
@@ -504,8 +556,9 @@ def test_actor_ip_pair_and_auth_store_failure(
 
 def test_email_http_contract_and_metrics(monkeypatch):
     from unittest.mock import MagicMock
-    from app.services.email_verification import confirmed_email
+
     from app.observability.metrics import auth_email_verification_total
+    from app.services.email_verification import confirmed_email
     import app.services.email_verification as service
 
     monkeypatch.setattr(settings, "SUPABASE_ANON_KEY", "placeholder-key")
@@ -515,14 +568,21 @@ def test_email_http_contract_and_metrics(monkeypatch):
     response.status_code = 200
     response.iter_content.return_value = [
         json.dumps(
-            {"id": "subject", "email": "ok@example.test", "email_confirmed_at": None}
+            {
+                "id": "subject",
+                "email": "ok@example.test",
+                "email_confirmed_at": None,
+            }
         ).encode()
     ]
     get = MagicMock(return_value=response)
     monkeypatch.setattr(service.requests, "get", get)
     counter = auth_email_verification_total.labels(result="unconfirmed")
     before = counter._value.get()
-    assert confirmed_email("subject", "placeholder-token") == ("ok@example.test", False)
+    assert confirmed_email("subject", "placeholder-token") == (
+        "ok@example.test",
+        False,
+    )
     assert counter._value.get() == before + 1
     assert get.call_args.kwargs["timeout"] == 2
     assert get.call_args.kwargs["allow_redirects"] is False
@@ -534,6 +594,7 @@ def test_all_protected_mutations_use_verification_gate():
     # Guard route additions: all application mutations share the two
     # enforcing deps.
     from fastapi.routing import APIRoute
+
     from app.api.auth import require_platform_admin
 
     for route in [*router.routes, *workspace_router.routes]:

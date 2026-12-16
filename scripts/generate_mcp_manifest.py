@@ -3,8 +3,8 @@
 
 import ast
 import json
-import re
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "frontend/lib/mcp-manifest.json"
@@ -22,8 +22,12 @@ def manifest():
     tools = []
     for key, value in zip(declaration.value.keys, declaration.value.values):
         name = ast.literal_eval(key)
-        description, writes, source = [ast.literal_eval(n) for n in value.elts[1:]]
-        scope = re.search(r"Requires (?:API )?(read|write|admin) scope", description)
+        description, writes, source = [
+            ast.literal_eval(n) for n in value.elts[1:]
+        ]
+        scope = re.search(
+            r"Requires (?:API )?(read|write|admin) scope", description
+        )
         if source == "api" and scope is None:
             raise ValueError(f"Missing documented required scope for {name}")
         tools.append(

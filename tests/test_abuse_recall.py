@@ -3,15 +3,13 @@ import json
 import pytest
 
 from eval.abuse.loader import Example
-from eval.abuse.recall import (
-    evaluate_test,
-    freeze,
-    group,
-    partition,
-    prepare,
-    read_partition,
-    tune,
-)
+from eval.abuse.recall import evaluate_test
+from eval.abuse.recall import freeze
+from eval.abuse.recall import group
+from eval.abuse.recall import partition
+from eval.abuse.recall import prepare
+from eval.abuse.recall import read_partition
+from eval.abuse.recall import tune
 from eval.abuse.report import update_report
 
 
@@ -36,7 +34,9 @@ def test_domain_grouped_split_and_historical_exclusion(tmp_path):
     assert all(not a & b for i, a in enumerate(groups) for b in groups[i + 1 :])
     prepare(data, tmp_path, 42)
     manifest = json.loads((tmp_path / "manifest.json").read_text())
-    assert set(manifest["historical_test_ids"]) <= set(manifest["splits"]["test"])
+    assert set(manifest["historical_test_ids"]) <= set(
+        manifest["splits"]["test"]
+    )
     assert "https://" not in (tmp_path / "manifest.json").read_text()
     assert set(read_partition(data, tmp_path, "dev")) == set(parts["dev"])
     with pytest.raises(FileExistsError):

@@ -5,15 +5,19 @@ import argparse
 import base64
 import json
 import time
-from uuid import UUID, uuid4
+from uuid import UUID
+from uuid import uuid4
 
 from app.core.config import settings
 from app.db.database import SessionLocal
 from app.events import create_event_bus
 from app.events.base import EventBus
-from app.events.models import ClickEvent, DeadLetter
+from app.events.models import ClickEvent
+from app.events.models import DeadLetter
 from app.models.identity import DEFAULT_WORKSPACE_ID
-from app.services.api_keys import create_key, list_keys, revoke_key
+from app.services.api_keys import create_key
+from app.services.api_keys import list_keys
+from app.services.api_keys import revoke_key
 
 
 def dead_letters(bus: EventBus, action: str, limit: int) -> int:
@@ -154,7 +158,9 @@ def main() -> None:
                     )
                 )
             elif args.action == "list":
-                print(json.dumps(list_keys(db, workspace_id=str(args.workspace))))
+                print(
+                    json.dumps(list_keys(db, workspace_id=str(args.workspace)))
+                )
             elif not revoke_key(db, args.id, workspace_id=str(args.workspace)):
                 parser.error("Key not found")
             else:

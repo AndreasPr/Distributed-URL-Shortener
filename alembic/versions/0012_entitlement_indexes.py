@@ -9,8 +9,14 @@ depends_on = None
 
 
 def upgrade():
-    op.create_index("ix_urls_workspace_deleted", "urls", ["workspace_id", "deleted_at"])
-    op.create_index("ix_api_keys_workspace_revoked", "api_keys", ["workspace_id", "revoked_at"])
+    op.create_index(
+        "ix_urls_workspace_deleted", "urls", ["workspace_id", "deleted_at"]
+    )
+    op.create_index(
+        "ix_api_keys_workspace_revoked",
+        "api_keys",
+        ["workspace_id", "revoked_at"],
+    )
 
 
 def downgrade():

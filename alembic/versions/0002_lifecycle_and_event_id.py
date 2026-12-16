@@ -14,10 +14,16 @@ def upgrade():
     # 0001 already has the unique short_code constraint (and its PG index)
     # and the (short_code, clicked_at DESC) analytics index. Do not
     # duplicate them.
-    op.add_column("urls", sa.Column("expires_at", sa.TIMESTAMP(), nullable=True))
-    op.add_column("urls", sa.Column("deleted_at", sa.TIMESTAMP(), nullable=True))
+    op.add_column(
+        "urls", sa.Column("expires_at", sa.TIMESTAMP(), nullable=True)
+    )
+    op.add_column(
+        "urls", sa.Column("deleted_at", sa.TIMESTAMP(), nullable=True)
+    )
     op.add_column("urls", sa.Column("created_by", sa.String(), nullable=True))
-    op.add_column("analytics", sa.Column("event_id", sa.String(), nullable=True))
+    op.add_column(
+        "analytics", sa.Column("event_id", sa.String(), nullable=True)
+    )
     op.create_index(
         "uq_analytics_event_id",
         "analytics",

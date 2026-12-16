@@ -18,10 +18,14 @@ def assess(signals):
     velocity = signals["click_velocity"]
     baseline = signals["rolling_average_velocity"]
     if count >= settings.ABNORMAL_VELOCITY_MIN_CLICKS and (
-        baseline == 0 or velocity > baseline * settings.ABNORMAL_VELOCITY_MULTIPLIER
+        baseline == 0
+        or velocity > baseline * settings.ABNORMAL_VELOCITY_MULTIPLIER
     ):
         reasons.append("click_velocity")
-    if signals["rate_limit_rejections"] >= settings.RATE_LIMIT_TRIGGER_THRESHOLD:
+    if (
+        signals["rate_limit_rejections"]
+        >= settings.RATE_LIMIT_TRIGGER_THRESHOLD
+    ):
         reasons.append("rate_limit_rejections")
     return {
         "short_code": signals["short_code"],

@@ -1,6 +1,10 @@
 from datetime import timezone
 
-from sqlalchemy import Uuid, bindparam, func, select, text
+from sqlalchemy import bindparam
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy import text
+from sqlalchemy import Uuid
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -12,10 +16,10 @@ from app.models.url import URL
 class AnalyticsRepository:
     def create_event(self, db: Session, event: ClickEvent) -> None:
         (
-            'Trusted worker entry: derive tenant from the '
-            'globally unique stored code.\n\n        Never '
-            'trust a tenant supplied in event JSON; missing '
-            'codes are poison.\n        '
+            "Trusted worker entry: derive tenant from the "
+            "globally unique stored code.\n\n        Never "
+            "trust a tenant supplied in event JSON; missing "
+            "codes are poison.\n        "
         )
         url = db.scalar(select(URL).where(URL.short_code == event.short_code))
         if url is None:
@@ -37,7 +41,9 @@ class AnalyticsRepository:
             )
         )
 
-    def create_click(self, db: Session, short_code: str, *, workspace_id: str) -> None:
+    def create_click(
+        self, db: Session, short_code: str, *, workspace_id: str
+    ) -> None:
         self.batch_create_clicks(db, [short_code], workspace_id=workspace_id)
 
     def batch_create_clicks(
@@ -47,7 +53,10 @@ class AnalyticsRepository:
             return 0
         db.execute(
             insert(Analytics),
-            [dict(short_code=code, workspace_id=workspace_id) for code in short_codes],
+            [
+                dict(short_code=code, workspace_id=workspace_id)
+                for code in short_codes
+            ],
         )
         return len(short_codes)
 
@@ -64,7 +73,9 @@ class AnalyticsRepository:
             or 0
         )
 
-    def get_click_timestamps(self, db: Session, short_code: str, *, workspace_id: str):
+    def get_click_timestamps(
+        self, db: Session, short_code: str, *, workspace_id: str
+    ):
         # Preserve the established driver-native timestamp response contract.
         statement = text(
             "SELECT clicked_at FROM analytics WHERE short_code = :code "

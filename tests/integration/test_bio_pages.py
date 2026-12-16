@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
+from sqlalchemy import text
 
 from alembic import command
 from alembic.config import Config
@@ -15,7 +16,9 @@ def test_bio_migration_roundtrip(pg_engine):
     with pg_engine.connect() as conn:
         tx = conn.begin()
         try:
-            cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+            cfg = Config(
+                str(Path(__file__).resolve().parents[2] / "alembic.ini")
+            )
             cfg.attributes["connection"] = conn
             command.downgrade(cfg, "0013")
             conn.execute(
@@ -26,14 +29,15 @@ def test_bio_migration_roundtrip(pg_engine):
             )
             command.upgrade(cfg, "0014")
             assert (
-                conn.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+                conn.scalar(text("SELECT version_num FROM alembic_version"))
+                == "0014"
             )
             assert (
                 conn.scalar(
                     text(
                         "SELECT count(*) FROM pg_class "
                         "WHERE relname IN ('bio_pages','bio_links') AND "
-                            'relrowsecurity'
+                        "relrowsecurity"
                     )
                 )
                 == 2
@@ -46,10 +50,12 @@ def test_bio_migration_roundtrip(pg_engine):
             assert "bio_pages" not in inspect(conn).get_table_names()
             assert (
                 conn.scalar(
-                    text((
-                        'SELECT long_url FROM urls WHERE '
-                        "short_code='bio-migrate'"
-                    ))
+                    text(
+                        (
+                            "SELECT long_url FROM urls WHERE "
+                            "short_code='bio-migrate'"
+                        )
+                    )
                 )
                 == "https://example.com"
             )
@@ -64,12 +70,16 @@ def test_parallel_bio_saves_respect_daily_cap(database, monkeypatch):
     from uuid import uuid4
 
     from fastapi import HTTPException
-    from sqlalchemy import func, select
+    from sqlalchemy import func
+    from sqlalchemy import select
 
     from app.api.principal import Principal
     from app.core.config import settings
-    from app.models.identity import User, Workspace, WorkspaceMember
-    from app.models.trust import BioPage, DailyCreation
+    from app.models.identity import User
+    from app.models.identity import Workspace
+    from app.models.identity import WorkspaceMember
+    from app.models.trust import BioPage
+    from app.models.trust import DailyCreation
     from app.models.url import URL
     from app.services import bio_pages as bio
     from app.services.api_keys import utcnow
@@ -86,13 +96,20 @@ def test_parallel_bio_saves_respect_daily_cap(database, monkeypatch):
         )
         db.add(Workspace(id=workspace, name="Race", slug="bio-" + workspace))
         db.flush()
-        db.add(WorkspaceMember(workspace_id=workspace, user_id=user, role="owner"))
+        db.add(
+            WorkspaceMember(workspace_id=workspace, user_id=user, role="owner")
+        )
         db.commit()
     monkeypatch.setattr(settings, "FREE_DAILY_LINKS", 1)
     monkeypatch.setattr(bio, "daily_views", lambda _: [])
     monkeypatch.setattr(bio, "delete_cache", lambda _: None)
     principal = Principal(
-        workspace, "owner", frozenset(), "user", user_id=user, email_verified=True
+        workspace,
+        "owner",
+        frozenset(),
+        "user",
+        user_id=user,
+        email_verified=True,
     )
     payload = bio.BioInput.model_validate(
         {
@@ -131,6 +148,8 @@ def test_parallel_bio_saves_respect_daily_cap(database, monkeypatch):
             == 1
         )
         assert (
-            db.scalar(select(DailyCreation.count).where(DailyCreation.user_id == user))
+            db.scalar(
+                select(DailyCreation.count).where(DailyCreation.user_id == user)
+            )
             == 1
         )

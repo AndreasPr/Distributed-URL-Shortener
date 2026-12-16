@@ -1,9 +1,10 @@
 """JSON logs correlated at record creation, including background threads."""
 
+from datetime import datetime
+from datetime import timezone
 import json
 import logging
 import os
-from datetime import datetime, timezone
 
 from opentelemetry import trace
 

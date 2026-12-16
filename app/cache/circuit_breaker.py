@@ -1,7 +1,7 @@
 """A thread-safe, process-local Redis circuit breaker."""
 
-import time
 from threading import Lock
+import time
 from typing import Callable
 
 from app.observability.metrics import circuit_breaker_state
@@ -56,7 +56,11 @@ class CircuitBreaker:
             if generation != self._generation:
                 return
             self._failures += 1
-            if immediate or self._state == 2 or self._failures >= self.threshold:
+            if (
+                immediate
+                or self._state == 2
+                or self._failures >= self.threshold
+            ):
                 self._state = 1
                 self._opened_at = self.clock()
                 self._generation += 1

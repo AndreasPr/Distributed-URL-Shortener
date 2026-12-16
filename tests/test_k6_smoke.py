@@ -1,22 +1,28 @@
 """Exercise the real load gate against deterministic transient/failed\
  responses."""
 
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
+from threading import Lock
+from threading import Thread
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from threading import Lock, Thread
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.skipif(shutil.which("k6") is None, reason="Optional k6 binary required")
-def test_load_gate_handles_transients_without_hiding_http_or_latency_failures(tmp_path):
+@pytest.mark.skipif(
+    shutil.which("k6") is None, reason="Optional k6 binary required"
+)
+def test_load_gate_handles_transients_without_hiding_http_or_latency_failures(
+    tmp_path,
+):
     class Handler(BaseHTTPRequestHandler):
         calls = 0
         mode = "transient"
@@ -76,13 +82,20 @@ def test_load_gate_handles_transients_without_hiding_http_or_latency_failures(tm
             metrics = json.loads(summary.read_text())["metrics"]
             if mode == "transient":
                 assert result.returncode == 0, result.stdout + result.stderr
-                assert metrics.get("dropped_iterations", {}).get("count", 0) == 0
+                assert (
+                    metrics.get("dropped_iterations", {}).get("count", 0) == 0
+                )
             else:
                 assert result.returncode == 99, result.stdout + result.stderr
                 if mode == "throttle":
-                    assert metrics["http_req_failed{name:redirect}"]["value"] == 1
+                    assert (
+                        metrics["http_req_failed{name:redirect}"]["value"] == 1
+                    )
                 else:
-                    assert metrics["http_req_duration{name:redirect}"]["p(95)"] >= 500
+                    assert (
+                        metrics["http_req_duration{name:redirect}"]["p(95)"]
+                        >= 500
+                    )
     finally:
         server.shutdown()
         server.server_close()
