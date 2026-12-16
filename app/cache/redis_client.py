@@ -156,7 +156,8 @@ def set_cache(
         if lock_token is None:
             read_cache(lambda: redis_client.set(key, value, pxat=deadline))
         else:
-            # A mutation or expired lease revokes the loader's publication right.
+            # A mutation or expired lease revokes the loader's publication
+            # right.
             read_cache(
                 lambda: redis_client.eval(
                     _PUBLISH, 2, key, "url-lock:" + key, lock_token, value, deadline
@@ -192,7 +193,10 @@ return 0
 
 
 def acquire_lock(code: str) -> tuple[str | None, bool]:
-    """Return (owner token, Redis reachable); never use a bare DEL to release."""
+    (
+        'Return (owner token, Redis reachable); never use '
+        'a bare DEL to release.'
+    )
     token = uuid.uuid4().hex
     result = read_cache(
         lambda: bool(

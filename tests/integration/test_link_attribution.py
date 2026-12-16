@@ -68,7 +68,10 @@ def test_attribution_migration_roundtrip(pg_engine):
             }
             assert (
                 conn.scalar(
-                    text("SELECT long_url FROM urls WHERE short_code='origin-old'")
+                    text((
+                        'SELECT long_url FROM urls WHERE '
+                        "short_code='origin-old'"
+                    ))
                 )
                 == "https://example.com"
             )
@@ -112,7 +115,8 @@ def test_real_postgres_agent_creation_paths(stack):
     for row in rows:
         response = stack.client.get("/" + row["short_code"], follow_redirects=False)
         assert response.status_code == 307
-    # Only explicit redirect calls create clicks; the origin never enters events.
+    # Only explicit redirect calls create clicks; the origin never enters
+    # events.
     wait_for(lambda: stack.redis.xlen(settings.EVENT_TOPIC) == 3)
     assert all(
         "PG Agent" not in str(event)

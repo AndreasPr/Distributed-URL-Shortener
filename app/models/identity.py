@@ -1,4 +1,5 @@
-"""Identity and workspace records. Identity-provider subjects are never credentials."""
+"""Identity and workspace records. Identity-provider subjects are\
+ never credentials."""
 
 from datetime import datetime
 from typing import Literal

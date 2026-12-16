@@ -1,4 +1,5 @@
-"""Inspect DLQ envelopes or replay valid clicks without changing their event IDs."""
+"""Inspect DLQ envelopes or replay valid clicks without changing their\
+ event IDs."""
 
 import argparse
 import base64
@@ -16,7 +17,8 @@ from app.services.api_keys import create_key, list_keys, revoke_key
 
 
 def dead_letters(bus: EventBus, action: str, limit: int) -> int:
-    # Listing uses an ephemeral group and never advances the replay group's cursor.
+    # Listing uses an ephemeral group and never advances the replay
+    # group's cursor.
     group = (
         "dlq-inspect-" + uuid4().hex
         if action == "list"
@@ -46,7 +48,8 @@ def dead_letters(bus: EventBus, action: str, limit: int) -> int:
                     )
                 )
             else:
-                # Reject malformed/unsupported originals; preserve UUID for dedup.
+                # Reject malformed/unsupported originals; preserve UUID for
+                # dedup.
                 event = ClickEvent.from_wire(
                     base64.b64decode(envelope.payload_base64, validate=True)
                 )

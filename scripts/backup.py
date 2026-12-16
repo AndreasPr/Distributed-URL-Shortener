@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compressed pg_dump -> age. Only authenticated ciphertext leaves temp storage."""
+"""Compressed pg_dump -> age. Only authenticated ciphertext leaves\
+ temp storage."""
 import argparse
 import os
 from pathlib import Path
@@ -58,7 +59,10 @@ def create_backup(dsn: str, recipients: Path, output: Path, local=False) -> None
             encrypt_code = encrypt.wait(timeout=900)
             dump_code = dump.wait(timeout=30)
             if encrypt_code or dump_code:
-                raise RuntimeError("Backup pipeline failed; inspect connection/permissions/tool versions privately")
+                raise RuntimeError((
+                    'Backup pipeline failed; inspect '
+                    'connection/permissions/tool versions privately'
+                ))
         if partial.stat().st_size < 100 or not partial.open("rb").read(22).startswith(b"age-encryption.org/v1"):
             raise RuntimeError("Encrypted output validation failed")
         partial.replace(output)
@@ -71,7 +75,8 @@ def create_backup(dsn: str, recipients: Path, output: Path, local=False) -> None
 
 
 def restore_backup(dsn: str, identity: Path, source: Path) -> None:
-    # Deliberately local-only: remote production restores require a separate review.
+    # Deliberately local-only: remote production restores require a
+    # separate review.
     env = database_env(dsn, local=True)
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="relaymark-restore-") as folder, tempfile.TemporaryFile() as errors:
@@ -80,7 +85,13 @@ def restore_backup(dsn: str, identity: Path, source: Path) -> None:
             subprocess.run(["age", "--decrypt", "--identity", str(identity), str(source)], stdout=target, stderr=errors, check=True, timeout=300)
         # Authenticate the entire encrypted file before executing any SQL.
         empty = subprocess.run(
-            ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p','f') AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%';"],
+            ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", (
+                'SELECT count(*) FROM pg_class c JOIN '
+                'pg_namespace n ON n.oid=c.relnamespace WHERE '
+                "c.relkind IN ('r','p','f') AND n.nspname NOT IN "
+                "('pg_catalog','information_schema') AND "
+                "n.nspname NOT LIKE 'pg_toast%';"
+            )],
             env=env, capture_output=True, check=True, timeout=30,
         )
         if empty.stdout.strip() != b"0":
@@ -105,7 +116,8 @@ def main():
             restore_backup(os.environ["RESTORE_DATABASE_URL"], args.identity, args.file)
         print("PASS: " + args.action + " completed")
     except Exception as exc:
-        # subprocess exceptions may contain DSNs/SQL; print only class, never details.
+        # subprocess exceptions may contain DSNs/SQL; print only class,
+        # never details.
         print("FAIL: backup/restore (" + type(exc).__name__ + "); inspect configuration privately")
         raise SystemExit(1) from None
 

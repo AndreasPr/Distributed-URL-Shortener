@@ -216,12 +216,14 @@ def test_bulk_does_not_export_cells(db_session, caplog, monkeypatch, commit):
 
 
 # Reuse the real route fixture; counters are isolated and no live Redis is used.
-from test_link_passwords import counters as counters
-from test_link_passwords import protected_client as protected_client
+from test_link_passwords import counters as counters  # noqa: F401,E402
+# Keep the directive on the import line for Flake8 after Black and isort.
+from test_link_passwords import protected_client as protected_client  # noqa: F401,E402,E501  # fmt: skip
 
 
 def test_password_routes_never_export_secret(
-    protected_client, db_session, monkeypatch, caplog
+    protected_client,  # noqa: F811 - fixture
+    db_session, monkeypatch, caplog
 ):
     from prometheus_client import generate_latest
     from test_link_passwords import PASSWORD

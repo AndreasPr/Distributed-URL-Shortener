@@ -40,7 +40,8 @@ class BackgroundPublisher:
 
     def dropped(self) -> None:
         events_dropped_total.inc()
-        # Do not wait behind another redirect's logger or background broker call.
+        # Do not wait behind another redirect's logger or background broker
+        # call.
         if self.lock.acquire(blocking=False):
             try:
                 now = time.monotonic()
@@ -88,8 +89,10 @@ class BackgroundPublisher:
                             try:
                                 if bus is None:
                                     bus = self.factory()
-                                # Preserve event_id across ambiguous acknowledgments.
-                                # The analytics unique constraint deduplicates retries.
+                                # Preserve event_id across ambiguous
+                                # acknowledgments.
+                                # The analytics unique constraint
+                                # deduplicates retries.
                                 bus.publish(settings.EVENT_TOPIC, event)
                                 logger.info("Click event published")
                                 break
@@ -111,7 +114,8 @@ class BackgroundPublisher:
         self.stop.set()
         if self.thread is not None:
             self.thread.join(timeout)
-        # Shutdown is bounded. Queued (not currently in-flight) events are dropped.
+        # Shutdown is bounded. Queued (not currently in-flight) events are
+        # dropped.
         while True:
             try:
                 self.queue.get_nowait()

@@ -104,7 +104,8 @@ def user_principal(
     if workspace:
         query = query.where(WorkspaceMember.workspace_id == workspace)
     else:
-        # Prefer the personal workspace; deterministic fallback for demo/shared users.
+        # Prefer the personal workspace; deterministic fallback for
+        # demo/shared users.
         query = query.order_by(
             (WorkspaceMember.workspace_id == personal_id).desc(),
             WorkspaceMember.workspace_id,

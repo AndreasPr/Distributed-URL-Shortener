@@ -32,7 +32,8 @@ def event_span(name: str, carrier: dict[str, str], kind: trace.SpanKind):
         else []
     )
     # Parent keeps producer and consumer in one trace; a link makes causality
-    # explicit too. Invalid/missing context starts a new trace, never the prior event.
+    # explicit too. Invalid/missing context starts a new trace, never the
+    # prior event.
     with trace.get_tracer(__name__).start_as_current_span(
         name,
         context=context,

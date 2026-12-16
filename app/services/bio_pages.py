@@ -1,4 +1,5 @@
-"""Bio presentation; all new destinations pass through existing link safety rules."""
+"""Bio presentation; all new destinations pass through existing link\
+ safety rules."""
 
 import re
 import unicodedata

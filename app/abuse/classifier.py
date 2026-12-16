@@ -71,7 +71,8 @@ class Classifier:
             )
         # No query, fragment, scheme or credentials cross the model boundary.
         data = (features.host + features.path)[: self.input_limit]
-        # JSON quote + escape delimiter characters: URL text cannot close the block.
+        # JSON quote + escape delimiter characters: URL text cannot close
+        # the block.
         quoted = (
             json.dumps(data, ensure_ascii=True)
             .replace("<", "\\u003c")
@@ -139,7 +140,8 @@ class Classifier:
                 reasons=list(dict.fromkeys(features.reasons + ["llm_unavailable"])),
                 source="llm" if self.variant == "llm" else "combined",
             )
-        # A model cannot remove heuristic concerns. Gray-zone clean stays reviewable.
+        # A model cannot remove heuristic concerns. Gray-zone clean stays
+        # reviewable.
         result = Assessment(
             verdict=(
                 "malicious"

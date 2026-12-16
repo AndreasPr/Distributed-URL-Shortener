@@ -1,4 +1,5 @@
-"""Runtime controls are application admission switches, not a SQL read-only role."""
+"""Runtime controls are application admission switches, not a SQL\
+ read-only role."""
 
 import re
 

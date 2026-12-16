@@ -50,6 +50,7 @@ def confirmed_email(subject: str, token: str) -> tuple[str, bool] | None:
         ).inc()
         return email.lower(), verified
     except (requests.RequestException, ValueError, TypeError, KeyError):
-        # Keep the last trusted value. Never log response bodies, headers or tokens.
+        # Keep the last trusted value. Never log response bodies, headers or
+        # tokens.
         auth_email_verification_total.labels(result="failed").inc()
         return None

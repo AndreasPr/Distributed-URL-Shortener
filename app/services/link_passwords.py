@@ -1,8 +1,12 @@
-"""Bounded standard-library hashing and fail-closed, atomic Redis admission.
+"""Bounded standard-library hashing and fail-closed, atomic Redis\
+ admission.
 
-No passwords or password hashes enter Redis. Counters expire after 24 idle hours.
-The counter generation changes with the stored hash, isolating in-flight attempts
-against an old password from its replacement. Only a digest is used in Redis keys.
+No passwords or password hashes enter Redis. Counters expire after\
+ 24 idle hours.
+The counter generation changes with the stored hash, isolating\
+ in-flight attempts
+against an old password from its replacement. Only a digest is used\
+ in Redis keys.
 """
 
 import hashlib
@@ -103,8 +107,10 @@ def verify_password(password: str, encoded: str | None) -> bool:
     return matched and valid
 
 
-# Admission and failure updates are atomic across replicas. Locked attempts never
-# consume a verification slot. A fixed global minute caps unique-code enumeration.
+# Admission and failure updates are atomic across replicas. Locked
+# attempts never
+# consume a verification slot. A fixed global minute caps unique-code
+# enumeration.
 ADMIT_LUA = """
 local until_at = tonumber(redis.call('HGET', KEYS[1], 'until') or '0')
 local now = tonumber(ARGV[1])

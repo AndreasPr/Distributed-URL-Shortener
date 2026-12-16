@@ -1,4 +1,5 @@
-"""Generate public tool metadata without importing settings or executing MCP code."""
+"""Generate public tool metadata without importing settings or\
+ executing MCP code."""
 
 import ast
 import json

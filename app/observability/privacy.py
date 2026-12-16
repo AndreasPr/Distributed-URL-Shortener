@@ -18,7 +18,8 @@ def redact(value: str) -> str:
         "[credential redacted]",
         value,
     )
-    # Generated API keys are 43 URL-safe characters; also mask unlabelled tokens.
+    # Generated API keys are 43 URL-safe characters; also mask unlabelled
+    # tokens.
     return re.sub(r"[A-Za-z0-9_-]{32,}", "[token redacted]", value)
 
 
@@ -38,18 +39,22 @@ SAFE_ATTRIBUTES = {
 
 
 def _clean_context(value: SpanContext) -> SpanContext:
-    # tracestate is arbitrary vendor text supplied by callers, not an identifier.
+    # tracestate is arbitrary vendor text supplied by callers, not an
+    # identifier.
     return SpanContext(
         value.trace_id, value.span_id, value.is_remote, value.trace_flags
     )
 
 
 class PrivacySpanProcessor(SpanProcessor):
-    """Sanitize before batching/export; discard SQL, headers, exception payloads.
-
-    Unknown attributes are dropped rather than depending on every instrumentor
-    remembering to redact. Context/links retain identifiers, never baggage.
-    """
+    (
+        'Sanitize before batching/export; discard SQL, '
+        'headers, exception payloads.\n\n    Unknown '
+        'attributes are dropped rather than depending on '
+        'every instrumentor\n    remembering to redact. '
+        'Context/links retain identifiers, never '
+        'baggage.\n    '
+    )
 
     def __init__(self, delegate: SpanProcessor) -> None:
         self.delegate = delegate

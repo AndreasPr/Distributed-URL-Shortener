@@ -1,4 +1,5 @@
-"""Offline README checks; never execute stack, deployment or destructive commands."""
+"""Offline README checks; never execute stack, deployment or\
+ destructive commands."""
 
 import ast
 import json
@@ -79,7 +80,8 @@ def check():
                 if "=" not in token and token not in targets:
                     errors.append(f"Unknown make target: {token}")
         elif tokens[0] == "docker":
-            # README intentionally contains only scoped key-creation exec commands.
+            # README intentionally contains only scoped key-creation exec
+            # commands.
             if tokens[1:3] != ["compose", "--profile"] or tokens[3] not in (
                 "kafka",
                 "redis-streams",
@@ -104,7 +106,8 @@ def check():
             if not (ROOT / tokens[1]).is_dir():
                 errors.append(f"Missing directory: {tokens[1]}")
         elif tokens[0] == "test":
-            # Existing .env is preserved; validate source paths without reading secrets.
+            # Existing .env is preserved; validate source paths without
+            # reading secrets.
             source = tokens[-2]
             if not any((base / source).is_file() for base in (ROOT, ROOT / "frontend")):
                 errors.append(f"Missing copy source: {source}")

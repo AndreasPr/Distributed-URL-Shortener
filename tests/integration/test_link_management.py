@@ -47,7 +47,10 @@ def test_migration_0010_roundtrip(pg_engine):
             command.downgrade(cfg, "0009")
             assert (
                 connection.scalar(
-                    text("SELECT long_url FROM urls WHERE short_code='migration-kept'")
+                    text((
+                        'SELECT long_url FROM urls WHERE '
+                        "short_code='migration-kept'"
+                    ))
                 )
                 == "https://example.com"
             )

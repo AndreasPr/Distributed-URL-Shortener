@@ -1,4 +1,5 @@
-"""Bounded JWT verification. No token-controlled URLs or algorithm/key fallback."""
+"""Bounded JWT verification. No token-controlled URLs or algorithm/key\
+ fallback."""
 
 import json
 import threading
@@ -85,7 +86,8 @@ _local_signing_key: rsa.RSAPrivateKey | None = None
 
 def local_key() -> rsa.RSAPrivateKey:
     # Unlike lru_cache alone, this cannot generate different keys concurrently.
-    # Local demo only: restarting this single API process invalidates its tokens.
+    # Local demo only: restarting this single API process invalidates its
+    # tokens.
     global _local_signing_key
     with _local_key_lock:
         if _local_signing_key is None:

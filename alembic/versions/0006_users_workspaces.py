@@ -42,7 +42,10 @@ def upgrade():
     )
     op.execute(
         sa.text(
-            f"INSERT INTO workspaces (id, name, slug) VALUES ('{DEFAULT}', 'Legacy workspace', 'legacy')"
+            (
+                f"INSERT INTO workspaces (id, name, slug) VALUES "
+                f"('{DEFAULT}', 'Legacy workspace', 'legacy')"
+            )
         )
     )
     op.create_table(
@@ -84,7 +87,8 @@ def upgrade():
         sa.CheckConstraint(ROLES, name="ck_workspace_invite_role"),
     )
     for table in TENANTS:
-        # ADD with a constant default backfills legacy rows without guessing owners.
+        # ADD with a constant default backfills legacy rows without guessing
+        # owners.
         with op.batch_alter_table(table) as batch:
             batch.add_column(
                 sa.Column(

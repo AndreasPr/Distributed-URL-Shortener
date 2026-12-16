@@ -82,7 +82,10 @@ def test_postgresql_upgrade_schema_constraints_and_downgrade(postgres):
         }
         connection.execute(
             text(
-                "INSERT INTO urls (short_code, long_url) VALUES ('abc', 'https://example.com')"
+                (
+                    'INSERT INTO urls (short_code, long_url) VALUES '
+                    "('abc', 'https://example.com')"
+                )
             )
         )
         connection.execute(text("INSERT INTO analytics (short_code) VALUES ('abc')"))
@@ -111,10 +114,16 @@ def test_postgresql_upgrade_schema_constraints_and_downgrade(postgres):
             )
         )
         for statement in [
-            "INSERT INTO analytics (short_code, event_id) VALUES ('abc', 'event-1')",
+            (
+                'INSERT INTO analytics (short_code, event_id) '
+                "VALUES ('abc', 'event-1')"
+            ),
             "INSERT INTO analytics (short_code) VALUES ('missing')",
             "INSERT INTO analytics (short_code) VALUES (NULL)",
-            "INSERT INTO urls (short_code, long_url) VALUES ('abc', 'https://example.org')",
+            (
+                'INSERT INTO urls (short_code, long_url) VALUES '
+                "('abc', 'https://example.org')"
+            ),
         ]:
             with pytest.raises(IntegrityError):
                 with connection.begin_nested():
@@ -139,7 +148,10 @@ def test_legacy_schema_can_be_stamped_and_upgraded(postgres):
         connection.exec_driver_sql((ROOT / "scripts/migrate.sql").read_text())
         connection.execute(
             text(
-                "INSERT INTO urls (short_code, long_url) VALUES ('old', 'https://example.com')"
+                (
+                    'INSERT INTO urls (short_code, long_url) VALUES '
+                    "('old', 'https://example.com')"
+                )
             )
         )
         cfg = config(connection)
@@ -174,7 +186,10 @@ def test_link_management_migration_preserves_existing_rows():
     with engine.begin() as connection:
         cfg = config(connection)
         command.upgrade(cfg, "0009")
-        connection.execute(text("INSERT INTO urls (short_code, long_url) VALUES ('kept', 'https://example.com')"))
+        connection.execute(text((
+            'INSERT INTO urls (short_code, long_url) VALUES '
+            "('kept', 'https://example.com')"
+        )))
         command.upgrade(cfg, "0010")
         assert connection.execute(text("SELECT title, archived_at FROM urls WHERE short_code='kept'")).one() == (None, None)
         command.downgrade(cfg, "0009")

@@ -359,7 +359,8 @@ def test_postgresql_stampede_executes_one_select(postgres, monkeypatch):
             assert [future.result(timeout=5) for future in futures] == [
                 "https://example.com/"
             ] * 12
-        # One destination load; each waiter must independently recheck lifecycle.
+        # One destination load; each waiter must independently recheck
+        # lifecycle.
         assert sum("urls.long_url" in sql for sql in selects) == 1
         assert sum("urls.password_hash IS NOT NULL" in sql for sql in selects) == 12
     finally:
@@ -368,5 +369,6 @@ def test_postgresql_stampede_executes_one_select(postgres, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolate_destination_policy(monkeypatch):
-    # These tests isolate cache concurrency; denylist behavior has its own DB tests.
+    # These tests isolate cache concurrency; denylist behavior has its own
+    # DB tests.
     monkeypatch.setattr("app.services.trust.destination_denied", lambda *args: False)

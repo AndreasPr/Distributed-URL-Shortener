@@ -35,7 +35,8 @@ async def lifespan(app: FastAPI):
     supervisor = None
     if settings.CLIENT_IP_MODE == "peer_only":
         logging.getLogger(__name__).warning(
-            "CLIENT_IP_MODE=peer_only: anonymous per-IP limits are shared across "
+            'CLIENT_IP_MODE=peer_only: anonymous per-IP '
+                'limits are shared across '
             "visitors behind the platform proxy and are not enforced to avoid "
             "shared lockouts; no per-visitor IP attribution. Authenticated "
             "limits and report CAPTCHA remain required."
@@ -85,7 +86,8 @@ app.add_middleware(
     ],
 )
 
-# Configure metrics before the app starts so middleware can be added successfully.
+# Configure metrics before the app starts so middleware can be added
+# successfully.
 try:
     configure_metrics(app)
 except Exception:

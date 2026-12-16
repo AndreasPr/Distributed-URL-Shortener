@@ -21,7 +21,8 @@ class TraceIDFilter(logging.Filter):
         record.service = _service
         record.msg = redact(record.getMessage())
         record.args = ()
-        # Exception strings/stack traces can embed SQL parameters and credentials.
+        # Exception strings/stack traces can embed SQL parameters and
+        # credentials.
         record.exc_info = None
         record.exc_text = None
         record.stack_info = None

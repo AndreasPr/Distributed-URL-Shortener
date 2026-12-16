@@ -67,7 +67,8 @@ def test_compose_uses_same_database_credentials_for_all_clients(compose_config):
     services = json.loads(result.stdout)["services"]
     database = services["postgres"]["environment"]
     expected = (
-        f"postgresql://{database['POSTGRES_USER']}:{database['POSTGRES_PASSWORD']}"
+        f"postgresql://{database['POSTGRES_USER']}:"
+            f"{database['POSTGRES_PASSWORD']}"
         f"@postgres:5432/{database['POSTGRES_DB']}"
     )
     for name in ("api", "worker", "migrate"):
@@ -128,7 +129,10 @@ def test_kubernetes_metrics_use_internal_port_and_network_policy():
 
 
 def test_local_kubernetes_api_settings_start_without_hosted_credentials():
-    """The base used by local/kind must not opt into hosted production guards."""
+    (
+        'The base used by local/kind must not opt into '
+        'hosted production guards.'
+    )
     import sys
     import yaml
 
@@ -145,7 +149,10 @@ def test_local_kubernetes_api_settings_start_without_hosted_credentials():
         "REDIS_URL": "redis://redis:6379/0",
     }
     result = subprocess.run(
-        [sys.executable, "-c", "from app.core.config import settings; assert settings.AUTH_MODE == 'apikey_only'"],
+        [sys.executable, "-c", (
+            'from app.core.config import settings; assert '
+            "settings.AUTH_MODE == 'apikey_only'"
+        )],
         env=env, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr

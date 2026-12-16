@@ -208,7 +208,8 @@ def test_patch_lifecycle_expiry_audit_and_tenant(client, db_session, monkeypatch
     assert client.get("/urls/edit/status").json()["status"] == "archived"
     assert client.get("/urls").json() == []
     assert client.get("/urls", params={"status": "archived"}).json()[0]["tags"] == ["a"]
-    # A stale positive entry (e.g. another replica) must still respect paused state.
+    # A stale positive entry (e.g. another replica) must still respect
+    # paused state.
     monkeypatch.setattr(
         module,
         "get_cache",

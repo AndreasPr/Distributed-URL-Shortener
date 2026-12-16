@@ -1,4 +1,5 @@
-"""Disposable local performance run. Never prints or persists the generated API key."""
+"""Disposable local performance run. Never prints or persists the\
+ generated API key."""
 
 import json
 import os
@@ -133,7 +134,8 @@ def main():
         try:
             ratio = query(
                 "sum(rate(cache_hits_total[1m])) / "
-                "(sum(rate(cache_hits_total[1m])) + sum(rate(cache_misses_total[1m])))"
+                '(sum(rate(cache_hits_total[1m])) + '
+                    'sum(rate(cache_misses_total[1m])))'
             )
             if ratio is not None and not 0 <= ratio <= 1:
                 ratio = None

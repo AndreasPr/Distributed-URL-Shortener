@@ -1,4 +1,5 @@
-"""Real PostgreSQL UUID predicates through the assembled API and Redis limiter."""
+"""Real PostgreSQL UUID predicates through the assembled API and\
+ Redis limiter."""
 
 from uuid import uuid4
 

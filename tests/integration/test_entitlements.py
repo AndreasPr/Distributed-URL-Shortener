@@ -40,7 +40,8 @@ def test_indexes_upgrade_downgrade_and_explain(pg_engine):
             connection.execute(
                 text(
                     "INSERT INTO api_keys(name,key_hash,prefix,scopes) "
-                    "VALUES ('index-fixture',repeat('0',64),'fixture','[\"read\"]')"
+                    "VALUES ('index-fixture',repeat('0',64),'fixture',"
+                        '\'["read"]\')'
                 )
             )
             command.upgrade(cfg, "head")
@@ -72,19 +73,28 @@ def test_indexes_upgrade_downgrade_and_explain(pg_engine):
                     )
                 )
             print(
-                "\nREAL POSTGRESQL EXPLAIN (usage and creation share URL predicate):\n"
+                (
+                    '\nREAL POSTGRESQL EXPLAIN (usage and creation '
+                    'share URL predicate):\n'
+                )
                 + "\n".join(plans)
             )
             command.downgrade(cfg, "0011")
             assert (
                 connection.scalar(
-                    text("SELECT count(*) FROM api_keys WHERE name='index-fixture'")
+                    text((
+                        'SELECT count(*) FROM api_keys WHERE '
+                        "name='index-fixture'"
+                    ))
                 )
                 == 1
             )
             assert (
                 connection.scalar(
-                    text("SELECT count(*) FROM urls WHERE short_code='index-evidence'")
+                    text((
+                        'SELECT count(*) FROM urls WHERE '
+                        "short_code='index-evidence'"
+                    ))
                 )
                 == 1
             )

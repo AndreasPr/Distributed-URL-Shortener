@@ -28,7 +28,8 @@ def require_usage_admin(
     user = (
         db.get(User, key.created_by_user_id) if key and key.created_by_user_id else None
     )
-    # get_principal already authenticates digest, revocation and current membership.
+    # get_principal already authenticates digest, revocation and current
+    # membership.
     if (
         not key
         or key.revoked_at is not None
@@ -139,7 +140,13 @@ def usage_snapshot(db: Session) -> dict:
         ],
         "limitations": [
             "LLM usage resets on process restart. Zero budget disables calls.",
-            "Redis daily commands extrapolates recent server rate, not billing usage.",
-            "Render hours/bandwidth and Grafana usage require dashboard checks.",
+            (
+                'Redis daily commands extrapolates recent server '
+                'rate, not billing usage.'
+            ),
+            (
+                'Render hours/bandwidth and Grafana usage require '
+                'dashboard checks.'
+            ),
         ],
     }

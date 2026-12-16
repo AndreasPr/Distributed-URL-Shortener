@@ -1,4 +1,5 @@
-"""Explicit opt-in notifications; never include destination URLs or free text."""
+"""Explicit opt-in notifications; never include destination URLs or\
+ free text."""
 
 import httpx
 from mcp_server.api import APIError
@@ -21,7 +22,10 @@ def post_flag_report(report):
     ) as client:
         response = client.post(
             settings.SLACK_WEBHOOK_URL,
-            json={"text": f"URL review: {args.short_code}; decision: {args.decision}"},
+            json={"text": (
+                f"URL review: {args.short_code}; decision: "
+                f"{args.decision}"
+            )},
         )
         if response.status_code != 200:
             raise APIError("slack_request_failed")

@@ -1,4 +1,5 @@
-"""Database-serialized plan limits and destination policy; no remote page fetches."""
+"""Database-serialized plan limits and destination policy; no remote\
+ page fetches."""
 
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -64,7 +65,10 @@ def creation_user(db: Session, principal: Principal, *, lock: bool = True) -> Us
             403,
             detail={
                 "code": "verified_owner_required",
-                "message": "Creation requires an active verified user or their API key",
+                "message": (
+                    'Creation requires an active verified user or '
+                    'their API key'
+                ),
             },
         )
     if not user.email_verified:
@@ -85,7 +89,8 @@ def consume_creation(db: Session, user: User, workspace_id: str) -> None:
 def consume_creations(db: Session, user: User, workspace_id: str, count: int) -> None:
     if count < 1:
         raise ValueError("Creation count must be positive")
-    # Caller holds user row lock, then workspace lock. Count and INSERT commit together.
+    # Caller holds user row lock, then workspace lock. Count and INSERT
+    # commit together.
     workspace = db.scalar(
         select(Workspace).where(Workspace.id == workspace_id).with_for_update()
     )

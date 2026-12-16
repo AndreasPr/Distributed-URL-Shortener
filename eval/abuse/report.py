@@ -17,7 +17,10 @@ def table_row(values):
 
 
 def update_report(path, generated):
-    """Replace only the synthetic block; preserve reviewed public measurements."""
+    (
+        'Replace only the synthetic block; preserve '
+        'reviewed public measurements.'
+    )
     start, end = "<!-- synthetic-eval:start -->", "<!-- synthetic-eval:end -->"
     previous = path.read_text() if path.exists() else "# Abuse evaluation results\n"
     block = start + "\n" + generated + "\n" + end

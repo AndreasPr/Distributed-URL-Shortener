@@ -1,4 +1,5 @@
-"""Disposable demo fixtures. Run inside the demo API, never on an existing DB."""
+"""Disposable demo fixtures. Run inside the demo API, never on an\
+ existing DB."""
 
 import json
 import os
@@ -97,7 +98,8 @@ def seed(db: Session, anchor: datetime) -> dict:
             )
         )
         for click in range(index % 7 + 1):
-            # Stable identity/counts, relative timestamps anchored to this recording.
+            # Stable identity/counts, relative timestamps anchored to this
+            # recording.
             db.add(
                 Analytics(
                     short_code=code,

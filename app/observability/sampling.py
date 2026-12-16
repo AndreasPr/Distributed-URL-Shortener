@@ -1,4 +1,5 @@
-"""Head sampling cannot recover failed unsampled requests: emit error summaries."""
+"""Head sampling cannot recover failed unsampled requests: emit error\
+ summaries."""
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace.sampling import (

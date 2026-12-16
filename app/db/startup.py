@@ -1,4 +1,5 @@
-"""Atomic migration transaction and lock, including through transaction poolers."""
+"""Atomic migration transaction and lock, including through\
+ transaction poolers."""
 
 from sqlalchemy import create_engine, pool, text
 

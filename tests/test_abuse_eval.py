@@ -1,6 +1,5 @@
 import json
 from dataclasses import replace
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -69,7 +68,10 @@ def test_splits_stable_grouped_and_limit_does_not_change_membership():
         "url,label\nhttps://example.com,unknown\n",
         "label,url\nbenign,https://example.com\n",
         "url,label\nhttps://user:secret@example.com,benign\n",
-        "url,label\nhttps://example.com,benign\nhttps://example.com,malicious\n",
+        (
+            'url,label\nhttps://example.com,benign\nhttps://exa'
+            'mple.com,malicious\n'
+        ),
         "url,label\nhttps://example.com\n",
         "url,label\nfile:///tmp/private,benign\n",
     ],

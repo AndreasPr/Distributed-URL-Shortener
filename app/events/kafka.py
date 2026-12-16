@@ -16,7 +16,8 @@ class KafkaEventBus:
     def publish(self, topic: str, event: Event) -> None:
         if self.producer is None:
             self.producer = create_producer()
-        # This synchronous confirmation runs only in publisher/worker/CLI threads.
+        # This synchronous confirmation runs only in publisher/worker/CLI
+        # threads.
         self.producer.send(topic, event.model_dump_json().encode()).get(timeout=5)
 
     def subscribe(self, topic: str, group: str) -> None:

@@ -141,7 +141,7 @@ def test_authenticated_buckets_still_limit_and_isolate_principals(
         assert client.get("/me").status_code == 200
 
 
-def test_peer_public_routes_do_not_consume_shared_bucket_and_reports_keep_captcha(
+def test_peer_public_routes_do_not_consume_shared_bucket_and_reports_keep_captcha(  # noqa: E501 - unbreakable name
     monkeypatch,
 ):
     monkeypatch.setattr(settings, "CLIENT_IP_MODE", "peer_only")

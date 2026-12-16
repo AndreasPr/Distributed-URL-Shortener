@@ -35,7 +35,11 @@ def upgrade():
             op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
             op.execute(f"REVOKE ALL ON TABLE {table} FROM PUBLIC")
             for role in ("anon", "authenticated"):
-                op.execute(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE {table} FROM {role}; END IF; END $$")
+                op.execute((
+                    f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                    f"WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE "
+                    f"{table} FROM {role}; END IF; END $$"
+                ))
 
 
 def downgrade():

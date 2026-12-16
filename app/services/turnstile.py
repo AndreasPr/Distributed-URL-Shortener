@@ -1,4 +1,5 @@
-"""Server-side CAPTCHA validation; never log tokens or provider response bodies."""
+"""Server-side CAPTCHA validation; never log tokens or provider\
+ response bodies."""
 
 import json
 

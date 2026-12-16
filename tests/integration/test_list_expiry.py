@@ -1,4 +1,5 @@
-"""Real PostgreSQL grouping, expiry serialization and tenancy for GET /urls data."""
+"""Real PostgreSQL grouping, expiry serialization and tenancy for GET\
+ /urls data."""
 
 from datetime import datetime, timezone
 from uuid import uuid4

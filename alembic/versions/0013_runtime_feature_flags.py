@@ -32,26 +32,37 @@ def upgrade():
             op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
             op.execute(f"REVOKE ALL ON TABLE {table} FROM PUBLIC")
             for role in ("anon", "authenticated"):
-                op.execute(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE {table} FROM {role}; END IF; END $$")
-        op.execute("""
-CREATE FUNCTION protect_feature_flag_events() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF TG_OP <> 'DELETE' THEN
-    RAISE EXCEPTION 'Feature flag events are append-only';
-  END IF;
-  IF OLD.created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days' OR NOT EXISTS
-    (SELECT 1 FROM public.feature_flag_events WHERE flag = OLD.flag AND id > OLD.id)
-  THEN
-    RAISE EXCEPTION 'Feature flag event is protected from deletion';
-  END IF;
-  RETURN OLD;
-END;
-$$;
-""")
+                op.execute((
+                    f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                    f"WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE "
+                    f"{table} FROM {role}; END IF; END $$"
+                ))
+        op.execute((
+            '\nCREATE FUNCTION protect_feature_flag_events() '
+            'RETURNS trigger\nLANGUAGE plpgsql SET search_path '
+            '= pg_catalog, public AS $$\nBEGIN\n  IF TG_OP <> '
+            "'DELETE' THEN\n    RAISE EXCEPTION 'Feature flag "
+            "events are append-only';\n  END IF;\n  IF "
+            'OLD.created_at >= CURRENT_TIMESTAMP - INTERVAL '
+            "'30 days' OR NOT EXISTS\n    (SELECT 1 FROM "
+            'public.feature_flag_events WHERE flag = OLD.flag '
+            'AND id > OLD.id)\n  THEN\n    RAISE EXCEPTION '
+            "'Feature flag event is protected from "
+            "deletion';\n  END IF;\n  RETURN OLD;\nEND;\n$$;\n"
+        ))
         op.execute("REVOKE ALL ON FUNCTION protect_feature_flag_events() FROM PUBLIC")
-        op.execute("CREATE TRIGGER feature_flag_events_immutable BEFORE UPDATE OR DELETE ON feature_flag_events FOR EACH ROW EXECUTE FUNCTION protect_feature_flag_events()")
-        op.execute("CREATE TRIGGER feature_flag_events_no_truncate BEFORE TRUNCATE ON feature_flag_events FOR EACH STATEMENT EXECUTE FUNCTION protect_feature_flag_events()")
+        op.execute((
+            'CREATE TRIGGER feature_flag_events_immutable '
+            'BEFORE UPDATE OR DELETE ON feature_flag_events '
+            'FOR EACH ROW EXECUTE FUNCTION '
+            'protect_feature_flag_events()'
+        ))
+        op.execute((
+            'CREATE TRIGGER feature_flag_events_no_truncate '
+            'BEFORE TRUNCATE ON feature_flag_events FOR EACH '
+            'STATEMENT EXECUTE FUNCTION '
+            'protect_feature_flag_events()'
+        ))
 
 
 def downgrade():

@@ -1,4 +1,5 @@
-"""Typed boundary; errors deliberately contain no upstream response or prompt."""
+"""Typed boundary; errors deliberately contain no upstream response or\
+ prompt."""
 
 from dataclasses import dataclass
 from typing import Generic, Protocol, TypeVar

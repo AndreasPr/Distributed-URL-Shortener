@@ -1,4 +1,5 @@
-"""Offline hosted profile contracts: no real accounts, brokers or credentials."""
+"""Offline hosted profile contracts: no real accounts, brokers or\
+ credentials."""
 
 import json
 import os
@@ -152,7 +153,7 @@ def test_hosted_bucket_fallback_only(monkeypatch):
         check_bucket("/shorten", "hosted-test", 2, 1)
 
 
-def hosted_ready(monkeypatch, client):
+def hosted_ready(monkeypatch, client):  # noqa: F811 - pytest fixture
     monkeypatch.setattr(settings, "APP_ROLE", "all")
     ready = threading.Event()
     ready.set()
@@ -163,7 +164,10 @@ def hosted_ready(monkeypatch, client):
     monkeypatch.setattr(main.app.state, "supervisor", supervisor, raising=False)
 
 
-def test_quota_never_turns_redirect_into_5xx(client, monkeypatch):
+def test_quota_never_turns_redirect_into_5xx(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
     code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
         "short_code"
     ]
@@ -181,7 +185,10 @@ def test_quota_never_turns_redirect_into_5xx(client, monkeypatch):
     assert health.json()["workers"]["analytics"]["alive"] is False
 
 
-def test_full_redirect_cache_hit_uses_two_redis_commands(client, monkeypatch):
+def test_full_redirect_cache_hit_uses_two_redis_commands(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
     code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
         "short_code"
     ]
@@ -204,7 +211,10 @@ def test_full_redirect_cache_hit_uses_two_redis_commands(client, monkeypatch):
         ({"DATABASE_URL": "postgresql://user:pass@db.invalid/db"}, "default"),
         (
             {
-                "DATABASE_URL": "postgresql://user:replace_with_url_safe_local_db_password@db.invalid/db"
+                "DATABASE_URL": (
+                    'postgresql://user:replace_with_url_safe_local_db_'
+                    'password@db.invalid/db'
+                )
             },
             "default",
         ),
@@ -310,7 +320,10 @@ def test_stream_quota_uses_shared_breaker(monkeypatch):
     assert cache.breaker.state == 1
 
 
-def test_worker_role_never_serves_redirects(client, monkeypatch):
+def test_worker_role_never_serves_redirects(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
     monkeypatch.setattr(settings, "APP_ROLE", "worker")
     assert client.get("/livez").status_code == 200
     assert client.get("/abc").status_code == 503
@@ -358,7 +371,12 @@ def test_hosted_pool_configuration():
         [
             sys.executable,
             "-c",
-            "from app.db.database import engine; print(engine.pool.size(), engine.pool._max_overflow, engine.pool._recycle, engine.pool._pre_ping)",
+            (
+                'from app.db.database import engine; '
+                'print(engine.pool.size(), '
+                'engine.pool._max_overflow, engine.pool._recycle, '
+                'engine.pool._pre_ping)'
+            ),
         ],
         env=production_env(),
         capture_output=True,

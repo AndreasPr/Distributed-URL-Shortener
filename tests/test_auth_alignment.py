@@ -1,9 +1,10 @@
-"""Auth alignment contracts: trusted metadata, authorization and abuse boundaries."""
+"""Auth alignment contracts: trusted metadata, authorization and abuse\
+ boundaries."""
 
 import json
 import threading
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from uuid import uuid4
@@ -21,12 +22,12 @@ from app.api.routes import router
 from app.api.workspaces import router as workspace_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.middleware.rate_limiter import check_bucket, limit_write, rate_limit_middleware
+from app.middleware.rate_limiter import limit_write, rate_limit_middleware
 from app.models.identity import DEFAULT_WORKSPACE_ID, User, Workspace, WorkspaceMember
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.services.api_keys import KeyScopeError, authenticate, create_key
-from app.services.jwt_auth import InvalidToken, local_key, verify_token
+from app.services.jwt_auth import InvalidToken, local_key
 from app.services.user_auth import seed_demo_users, user_principal
 
 
@@ -530,7 +531,8 @@ def test_email_http_contract_and_metrics(monkeypatch):
 
 
 def test_all_protected_mutations_use_verification_gate():
-    # Guard route additions: all application mutations share the two enforcing deps.
+    # Guard route additions: all application mutations share the two
+    # enforcing deps.
     from fastapi.routing import APIRoute
     from app.api.auth import require_platform_admin
 
@@ -539,7 +541,8 @@ def test_all_protected_mutations_use_verification_gate():
             {"POST", "PUT", "PATCH", "DELETE"}
         ):
             continue
-        # Public by design. The flag, Turnstile, global limits and screening protect it.
+        # Public by design. The flag, Turnstile, global limits and screening
+        # protect it.
         if route.methods == {"POST"} and route.path == "/shorten/anonymous":
             from app.api.routes import anonymous_create
 

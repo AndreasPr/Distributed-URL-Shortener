@@ -149,7 +149,8 @@ class Snapshot:
                 ):
                     raise ValueError("Invalid snapshot")
                 with self._lock:
-                    # An older in-flight SELECT must not undo a committed local PATCH.
+                    # An older in-flight SELECT must not undo a committed
+                    # local PATCH.
                     if generation == self._generation:
                         self.values = values
                 return True

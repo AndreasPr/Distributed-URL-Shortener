@@ -1,4 +1,5 @@
-"""Run offline fixtures, or explicitly selected live inference; never fetch URLs."""
+"""Run offline fixtures, or explicitly selected live inference; never\
+ fetch URLs."""
 
 import argparse
 import hashlib
@@ -47,7 +48,8 @@ class TrackedProvider:
         try:
             if self.instance is None:
                 if self.name == "fake":
-                    # Constant response, no labels/heuristics consulted by the fake.
+                    # Constant response, no labels/heuristics consulted by
+                    # the fake.
                     self.instance = FakeProvider(
                         '{"verdict":"suspicious","confidence":0.5,'
                         '"reasons":["llm_uncertain"]}',
@@ -130,7 +132,8 @@ def evaluate(
     partitions = split(rows, seed, config["dev_fraction"])
     chosen = select(partitions[selected_split], seed, limit)
     injections = load([injection_path])
-    # Reject accidental train/test/challenge overlap rather than double-count it.
+    # Reject accidental train/test/challenge overlap rather than
+    # double-count it.
     if {r.group for r in rows} & {r.group for r in injections}:
         raise ValueError("Injection hosts must be separate from main dataset hosts")
     challenges = select(injections, seed, limit)
@@ -204,7 +207,8 @@ def evaluate(
             "flagged = suspicious or malicious; " "cache disabled; host-grouped holdout"
         ),
         "warning": (
-            "Synthetic fixtures and constant fake responses are regression checks, "
+            'Synthetic fixtures and constant fake responses '
+                'are regression checks, '
             "not real-world accuracy or injection immunity."
         ),
     }

@@ -31,7 +31,10 @@ def hosted_operation(fn: Callable[P, T]) -> Callable[P, T]:
 
 
 class StreamClient(Protocol):
-    """Synchronous subset; redis-py stubs also include async command return types."""
+    (
+        'Synchronous subset; redis-py stubs also include '
+        'async command return types.'
+    )
 
     def xadd(self, name: str, fields: dict[str, str]) -> object: ...
 
@@ -94,7 +97,8 @@ class RedisStreamsEventBus:
 
     @hosted_operation
     def publish(self, topic: str, event: Event) -> None:
-        # No automatic trim: trimming pending records can lose unprocessed events.
+        # No automatic trim: trimming pending records can lose unprocessed
+        # events.
         self.client.xadd(topic, {"event": event.model_dump_json()})
 
     @hosted_operation

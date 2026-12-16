@@ -1,4 +1,5 @@
-"""One-command local demo using only Python's standard library and Docker Compose."""
+"""One-command local demo using only Python's standard library and\
+ Docker Compose."""
 
 import argparse
 import json
@@ -119,7 +120,10 @@ def preflight() -> None:
         resources(kind) for kind in ("container", "volume", "network")
     ):
         raise RuntimeError(
-            "Demo already exists; run make demo-down in its original checkout first"
+            (
+                'Demo already exists; run make demo-down in its '
+                'original checkout first'
+            )
         )
     for port in PORTS:
         with socket.socket() as listener:
@@ -158,7 +162,10 @@ def verify_owner() -> None:
                 "docker",
                 "inspect",
                 "--format",
-                '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}',
+                (
+                    '{{ index .Config.Labels "com.docker.compose.proje'
+                    'ct.working_dir" }}'
+                ),
                 container,
             ],
             text=True,
@@ -201,7 +208,8 @@ def up() -> None:
         flush=True,
     )
     compose("up", "--build", "-d")
-    # up already gates API on the successful migration service; explicit repeat is safe.
+    # up already gates API on the successful migration service; explicit
+    # repeat is safe.
     compose("exec", "-T", "api-redis", "alembic", "upgrade", "head")
     wait_for("API", lambda: request(API + "/health")[0] == 200)
     seeded = compose(
@@ -238,7 +246,10 @@ def up() -> None:
     print("READ_WRITE_KEY=" + data["read_write_key"])
     print("Grafana username: demo; password: " + grafana_password)
     print("API docs: http://localhost:18080/docs")
-    print("Frontend: http://localhost:13000 (automatically logs in as the local owner)")
+    print((
+        'Frontend: http://localhost:13000 (automatically '
+        'logs in as the local owner)'
+    ))
     print("Grafana: http://localhost:13001/d/url-shortener")
     print("Jaeger: http://localhost:16687 (service: api or worker)")
     print("Walkthrough: docs/demo-script.md | Reset: make demo-down && make demo")

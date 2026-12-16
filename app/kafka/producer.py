@@ -16,7 +16,8 @@ def create_producer():
 
 
 def publish_click_event(short_code: str) -> None:
-    # Only enqueue here: send/metadata lookup/confirmation may block on the broker.
+    # Only enqueue here: send/metadata lookup/confirmation may block on
+    # the broker.
     from app.events.publisher import publisher
 
     publisher.enqueue(short_code)

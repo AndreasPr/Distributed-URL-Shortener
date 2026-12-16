@@ -58,7 +58,8 @@ def create_key(
     if workspace.id == ANONYMOUS_WORKSPACE_ID:
         raise ValueError("This workspace cannot be modified")
     if created_by_user_id is not None:
-        # Same workspace lock as member removal: no key can be minted after removal.
+        # Same workspace lock as member removal: no key can be minted after
+        # removal.
         db.scalar(
             select(Workspace).where(Workspace.id == workspace_id).with_for_update()
         )
@@ -119,7 +120,8 @@ def authenticate(db: Session, raw: str) -> APIKey | None:
         if member is None or not set(key.scopes) <= ROLE_SCOPES[member.role]:
             return None
     now = utcnow()
-    # Conditional update prevents a concurrent revocation from being overwritten.
+    # Conditional update prevents a concurrent revocation from being
+    # overwritten.
     changed = db.execute(
         update(APIKey)
         .where(APIKey.id == key.id, APIKey.revoked_at.is_(None))

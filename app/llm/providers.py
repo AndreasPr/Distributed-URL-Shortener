@@ -1,4 +1,5 @@
-"""Small HTTP adapters sharing validation, admission, retry and privacy policy."""
+"""Small HTTP adapters sharing validation, admission, retry and\
+ privacy policy."""
 
 import json
 import random
@@ -128,7 +129,8 @@ class HTTPProvider(Provider):
     def _post(
         self, url: str, headers: dict[str, str], payload: dict[str, Any]
     ) -> dict[str, Any]:
-        # No automatic HTTP spans: upstream bodies/keys must not enter telemetry.
+        # No automatic HTTP spans: upstream bodies/keys must not enter
+        # telemetry.
         # No redirects: never forward authentication to another endpoint.
         started = time.monotonic()
         try:
@@ -302,7 +304,10 @@ class ClaudeProvider(HTTPProvider):
 
 
 class FakeProvider(Provider):
-    """Return caller-supplied JSON unchanged; defaults-only schemas work with {}."""
+    (
+        'Return caller-supplied JSON unchanged; '
+        'defaults-only schemas work with {}.'
+    )
 
     def __init__(self, response: str = "{}", *, limits: Limits | None = None):
         super().__init__("deterministic", limits=limits)

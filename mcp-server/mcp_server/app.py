@@ -130,7 +130,8 @@ def invoke(name, args):
         result = api.request("GET", "/admin/flagged", params=args)
         if not isinstance(result, list) or len(result) > args["limit"]:
             raise api.APIError("invalid_api_response")
-        # Full destination URLs are not needed for triage; avoid exposing queries.
+        # Full destination URLs are not needed for triage; avoid exposing
+        # queries.
         return [
             FlaggedResult.model_validate(row).model_dump(mode="json") for row in result
         ]
@@ -203,7 +204,8 @@ async def call_tool(name: str, arguments: dict):
         validated = schema.model_validate_json(json.dumps(arguments))
         args = validated.model_dump(mode="json", exclude_none=True)
         # Log only bounded numeric/enumeration fields. Even short codes can be
-        # secrets supplied by an attacker; URLs and all arbitrary strings omitted.
+        # secrets supplied by an attacker; URLs and all arbitrary strings
+        # omitted.
         safe_args = {
             k: v
             for k, v in args.items()
@@ -239,7 +241,8 @@ async def call_tool(name: str, arguments: dict):
     except api.APIError as exc:
         error = exc.code
     except Exception:
-        error = "source_failure"  # No str(exc), stack traces, bodies or credentials.
+        # No str(exc), stack traces, bodies or credentials.
+        error = "source_failure"
     finally:
         audit.info(
             json.dumps(

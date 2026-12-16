@@ -1,4 +1,5 @@
-"""Shared authorization vocabulary; no permission is inferred from request data."""
+"""Shared authorization vocabulary; no permission is inferred from\
+ request data."""
 
 from dataclasses import dataclass
 from typing import Literal

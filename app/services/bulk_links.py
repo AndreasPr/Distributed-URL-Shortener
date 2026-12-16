@@ -1,4 +1,5 @@
-"""Advisory preview and atomic creation. Never expose submitted cells in errors."""
+"""Advisory preview and atomic creation. Never expose submitted cells\
+ in errors."""
 
 from datetime import timezone
 
@@ -37,7 +38,10 @@ MESSAGES = {
     "alias_duplicate_in_batch": "An alias is repeated in this batch.",
     "alias_taken": "This alias is already allocated.",
     "invalid_alias": "Use 3–32 letters, digits, hyphens or underscores.",
-    "invalid_title": "Use a title up to 120 characters without control characters.",
+    "invalid_title": (
+        'Use a title up to 120 characters without control '
+        'characters.'
+    ),
     "invalid_tags": "Use at most 10 valid tags.",
     "invalid_expiry": "Use a future ISO timestamp with timezone.",
     "invalid_row": "Use only the supported row fields.",
@@ -202,7 +206,10 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
             503,
             {
                 "code": "bulk_failed",
-                "message": "Bulk creation unavailable. Check results before retrying.",
+                "message": (
+                    'Bulk creation unavailable. Check results before '
+                    'retrying.'
+                ),
             },
         ) from None
     links_created_total.inc(len(created))

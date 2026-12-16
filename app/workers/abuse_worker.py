@@ -1,4 +1,5 @@
-"""Relay committed creation events, classify offline, commit before acknowledging."""
+"""Relay committed creation events, classify offline, commit before\
+ acknowledging."""
 
 import base64
 import logging
@@ -85,7 +86,8 @@ class AbuseWorker:
             try:
                 event = URLCreatedEvent.from_wire(message.payload)
             except (ValidationError, ValueError):
-                # Invalid wire data has no recoverable DB work. Preserve for inspection.
+                # Invalid wire data has no recoverable DB work. Preserve for
+                # inspection.
                 self.bus.publish(
                     settings.ABUSE_DLQ_TOPIC,
                     DeadLetter(

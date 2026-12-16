@@ -11,10 +11,12 @@ from app.models.url import URL
 
 class AnalyticsRepository:
     def create_event(self, db: Session, event: ClickEvent) -> None:
-        """Trusted worker entry: derive tenant from the globally unique stored code.
-
-        Never trust a tenant supplied in event JSON; missing codes are poison.
-        """
+        (
+            'Trusted worker entry: derive tenant from the '
+            'globally unique stored code.\n\n        Never '
+            'trust a tenant supplied in event JSON; missing '
+            'codes are poison.\n        '
+        )
         url = db.scalar(select(URL).where(URL.short_code == event.short_code))
         if url is None:
             raise ValueError("Unknown event short code")

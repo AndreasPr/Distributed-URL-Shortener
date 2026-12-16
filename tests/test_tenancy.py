@@ -1,4 +1,5 @@
-"""Tenant boundaries must hold even when callers know another tenant's code/ID."""
+"""Tenant boundaries must hold even when callers know another\
+ tenant's code/ID."""
 
 from dataclasses import replace
 from inspect import signature
@@ -8,7 +9,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
-from sqlalchemy.orm import Session
 
 from app.api.auth import get_principal
 from app.api.principal import ROLE_PERMISSIONS, Principal
@@ -27,7 +27,6 @@ from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.url_repository import URLRepository
-from app.services.api_keys import create_key
 
 
 @pytest.fixture
@@ -89,7 +88,8 @@ def test_real_api_key_principal_and_tenant_isolation(client, db_session, tenants
     assert client.delete(f"/api-keys/{key_id}").status_code == 404
     assert client.get(f"/workspaces/{other}/members").status_code == 404
     assert client.get("/workspaces").json()[0]["slug"] == "legacy"
-    # A caller cannot select another tenant by injecting a workspace header/body.
+    # A caller cannot select another tenant by injecting a workspace
+    # header/body.
     result = client.post(
         "/shorten",
         headers={"X-Workspace-ID": other},
@@ -308,7 +308,8 @@ def test_client_repository_queries_require_and_filter_workspace(db_session, tena
                 assert result in (None, False, 0, [])
     finally:
         event.remove(db_session.bind, "before_cursor_execute", capture)
-    # A future tenant-facing repository method without a required workspace fails.
+    # A future tenant-facing repository method without a required
+    # workspace fails.
     for cls, exceptions in [
         (URLRepository, {"get_public_by_code", "get_public_lifecycle"}),
         (AnalyticsRepository, {"create_event"}),

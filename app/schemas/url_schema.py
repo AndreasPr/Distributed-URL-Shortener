@@ -58,7 +58,10 @@ class URLCreate(BaseModel):
 
     long_url: HttpUrl = Field(
         max_length=2048,
-        description="Public HTTP(S) URL without credentials; maximum 2048 characters.",
+        description=(
+            'Public HTTP(S) URL without credentials; maximum '
+            '2048 characters.'
+        ),
     )
     custom_alias: str | None = Field(
         default=None,
@@ -72,7 +75,10 @@ class URLCreate(BaseModel):
     )
     expires_at: datetime | None = Field(
         default=None,
-        description="Optional future ISO 8601 timestamp with timezone. Stored in UTC.",
+        description=(
+            'Optional future ISO 8601 timestamp with '
+            'timezone. Stored in UTC.'
+        ),
     )
 
     @field_validator("long_url", mode="before")
@@ -83,7 +89,10 @@ class URLCreate(BaseModel):
             raise ValueError("URL must not exceed 2048 characters")
         if re.search(r"[\x00-\x20\x7f\\]", raw):
             raise ValueError(
-                "URL must not contain whitespace, control characters, or backslashes"
+                (
+                    'URL must not contain whitespace, control '
+                    'characters, or backslashes'
+                )
             )
         if not re.match(r"^https?://", raw, re.IGNORECASE):
             raise ValueError("URL must use http or https and include a hostname")
@@ -100,7 +109,10 @@ class URLCreate(BaseModel):
         host = (parsed.hostname or "").lower().rstrip(".")
         if not host or host == "localhost" or host.endswith((".localhost", ".local")):
             raise ValueError(
-                "A public hostname is required; localhost/local hosts are not allowed"
+                (
+                    'A public hostname is required; localhost/local '
+                    'hosts are not allowed'
+                )
             )
         if "%" in host:
             raise ValueError("Scoped or encoded IP addresses are not allowed")
@@ -171,7 +183,10 @@ def normalize_tag(value: str) -> str:
     value = value.strip().lower()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", value):
         raise ValueError(
-            "Tags must be 1–32 lowercase letters, digits, hyphens or underscores"
+            (
+                'Tags must be 1–32 lowercase letters, digits, '
+                'hyphens or underscores'
+            )
         )
     return value
 
@@ -261,7 +276,8 @@ class BulkRow(URLCreate):
 
 class BulkRequest(BaseModel):
     model_config = {"extra": "forbid"}
-    # Raw rows let the service collect safe errors for every row, never Pydantic inputs.
+    # Raw rows let the service collect safe errors for every row, never
+    # Pydantic inputs.
     rows: list[dict[str, object]]
 
     @field_validator("rows", mode="before")

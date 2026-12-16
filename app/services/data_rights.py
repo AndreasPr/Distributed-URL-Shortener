@@ -1,4 +1,5 @@
-"""Account export and repeatable retention cleanup; no provider admin credentials."""
+"""Account export and repeatable retention cleanup; no provider admin\
+ credentials."""
 
 import hashlib
 from datetime import timedelta

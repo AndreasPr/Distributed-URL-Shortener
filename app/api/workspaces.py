@@ -230,7 +230,8 @@ def change_member(
     role: Role | None,
 ) -> None:
     # Lock the WORKSPACE first, serializing changes to different owner rows too.
-    # PostgreSQL READ COMMITTED sees the preceding writer's committed owner count.
+    # PostgreSQL READ COMMITTED sees the preceding writer's committed
+    # owner count.
     workspace_for(db, principal, workspace_id, lock=True)
     row = db.scalar(
         select(WorkspaceMember).where(
@@ -337,7 +338,8 @@ def delete_account(
 ):
     if principal.user_id is None:
         raise HTTPException(403, "User authentication required")
-    # Creation and suspension also lock user before workspace: avoid lock inversion.
+    # Creation and suspension also lock user before workspace: avoid lock
+    # inversion.
     db.scalar(
         select(User)
         .where(User.id == principal.user_id)
@@ -349,7 +351,8 @@ def delete_account(
             select(WorkspaceMember).where(WorkspaceMember.user_id == principal.user_id)
         )
     )
-    # Same workspace lock as member removal, deterministic order across workspaces.
+    # Same workspace lock as member removal, deterministic order across
+    # workspaces.
     for membership in sorted(memberships, key=lambda row: row.workspace_id):
         db.scalar(
             select(Workspace)

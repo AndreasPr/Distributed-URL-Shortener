@@ -50,7 +50,8 @@ def plans() -> dict[str, Plan]:
         settings.FREE_BIO_PAGES,
         settings.FREE_BIO_LINKS,
     )
-    # Planned values deliberately mirror Free placeholders; they are NOT pricing.
+    # Planned values deliberately mirror Free placeholders; they are NOT
+    # pricing.
     return {
         "free": free,
         **{
@@ -133,7 +134,10 @@ def enforce_workspace_links(plan: Plan, used: int, count: int) -> None:
             402,
             {
                 "code": "workspace_link_limit",
-                "message": "Workspace link cap reached; remove links to free capacity",
+                "message": (
+                    'Workspace link cap reached; remove links to free '
+                    'capacity'
+                ),
                 "limit": plan.total,
             },
         )
@@ -155,7 +159,8 @@ def link_count(db: Session, workspace_id: str) -> int:
 
 
 def member_count(db: Session, workspace_id: str) -> int:
-    # Pending invitations reserve slots; otherwise invites bypass the addition cap.
+    # Pending invitations reserve slots; otherwise invites bypass the
+    # addition cap.
     return stock_count(db, WorkspaceMember, workspace_id) + stock_count(
         db, WorkspaceInvite, workspace_id
     )

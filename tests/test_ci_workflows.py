@@ -1,4 +1,5 @@
-"""Release permissions and prerequisites must not regress during workflow edits."""
+"""Release permissions and prerequisites must not regress during\
+ workflow edits."""
 
 import re
 from pathlib import Path
@@ -30,7 +31,8 @@ def test_release_only_publishes_after_ci_and_scanning():
         s for s in steps if s.get("uses", "").startswith("docker/build-push-action")
     )
     assert build["with"]["push"] is False and build["with"]["load"] is True
-    # Cached apt layers must not keep already-fixed OS vulnerabilities in releases.
+    # Cached apt layers must not keep already-fixed OS vulnerabilities in
+    # releases.
     assert build["with"]["pull"] is True
     assert build["with"]["no-cache"] is True
     scanner = next(s for s in steps if "--scanners vuln" in s.get("run", ""))
@@ -104,7 +106,8 @@ def test_frontend_audit_blocks_high_findings():
 
 
 def test_runner_os_is_explicitly_compatible_with_pinned_toolchains():
-    # ubuntu-latest moved to 26.04 before our pinned Python/Playwright supported it.
+    # ubuntu-latest moved to 26.04 before our pinned Python/Playwright
+    # supported it.
     # Reusable-workflow calls inherit the called workflow's runners.
     for path in (ROOT / ".github/workflows").glob("*.yml"):
         workflow = yaml.safe_load(path.read_text())

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Small scheduled health/quota checks; never print response bodies or credentials."""
+"""Small scheduled health/quota checks; never print response\
+ bodies or credentials."""
 import argparse
 import json
 import math
@@ -76,7 +77,14 @@ def update_issues(snapshot, repository, token, call=request):
         previous = next((i for i in existing if not i.get("pull_request") and marker in (i.get("body") or "") and i.get("user", {}).get("login") == "github-actions[bot]"), None)
         if previous and (previous["title"] == title or previous["title"].startswith("Quota 90%:")):
             continue
-        payload = {"title": title, "body": f"{marker}\nMeasured usage: {used:g} / {limit:g}.\nEstimated: {estimated}.\nReview docs/hosted-limits.md; reduce usage or disable writes. No automatic paid upgrade.\nOnly API-measured limits are covered; provider billing dashboards require separate review."}
+        payload = {"title": title, "body": (
+            f"{marker}\nMeasured usage: {used:g} / "
+            f"{limit:g}.\nEstimated: {estimated}.\nReview "
+            f"docs/hosted-limits.md; reduce usage or disable "
+            f"writes. No automatic paid upgrade.\nOnly "
+            f"API-measured limits are covered; provider billing "
+            f"dashboards require separate review."
+        )}
         if previous:
             call(base + "/" + str(int(previous["number"])), token, payload, "PATCH")
         else:
@@ -97,7 +105,10 @@ def main():
         else:
             snapshot = request(base + "/admin/usage", os.environ["USAGE_API_KEY"], api_key=True)
             update_issues(snapshot, os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
-            print("PASS: measured quota checks completed; billing dashboards remain manual")
+            print((
+                'PASS: measured quota checks completed; billing '
+                'dashboards remain manual'
+            ))
     except Exception as exc:
         print("FAIL: monitor (" + type(exc).__name__ + "); inspect configuration/dependencies privately")
         raise SystemExit(1) from None

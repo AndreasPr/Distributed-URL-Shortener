@@ -32,7 +32,10 @@ def test_password_migration_existing_rows(pg_engine):
                 )
             ).one() == (None, None)
             assert connection.scalar(
-                text("SELECT relrowsecurity FROM pg_class WHERE oid='urls'::regclass")
+                text((
+                    'SELECT relrowsecurity FROM pg_class WHERE '
+                    "oid='urls'::regclass"
+                ))
             )
             command.downgrade(cfg, "0010")
             assert "password_hash" not in {
@@ -132,7 +135,8 @@ def test_unlock_redis_outage_fails_closed_with_real_client(stack, monkeypatch):
     )
     assert result.status_code == 200
     code = result.json()["short_code"]
-    # Keep the healthy container for fixture cleanup; a real Redis client targets
+    # Keep the healthy container for fixture cleanup; a real Redis client
+    # targets
     # a deliberately unused loopback port, proving no local-limit fallback.
     failed = redis.Redis(
         host="127.0.0.1", port=1, socket_connect_timeout=0.1, socket_timeout=0.1

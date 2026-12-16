@@ -8,7 +8,6 @@ import pytest
 import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from app.api.auth import get_principal
 from app.api.principal import Principal
@@ -17,7 +16,7 @@ from app.api.trust import router as trust_router
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.identity import User, WorkspaceMember, DEFAULT_WORKSPACE_ID
-import app.models.trust
+import app.models.trust  # noqa: F401 - register tables
 from app.models.url import URL
 from app.services.api_keys import create_key
 from app.services.reliability import ReliabilityControls
@@ -32,7 +31,7 @@ from scripts.hosted_monitor import breaches, update_issues
 
 @pytest.fixture
 def client(db_session, monkeypatch):
-    app = FastAPI()
+    app = FastAPI()  # noqa: F811 - local test app
     app.include_router(trust_router)
     app.include_router(router)
     app.add_middleware(ReliabilityControls)
@@ -225,7 +224,10 @@ def test_issue_thresholds_deduplicate_and_escalate():
     "dsn",
     [
         "postgresql://user@db.example:5432/db?sslmode=require",
-        "postgresql://user@aws-0-us-east-1.pooler.supabase.com:6543/db?sslmode=require",
+        (
+            'postgresql://user@aws-0-us-east-1.pooler.supabase'
+            '.com:6543/db?sslmode=require'
+        ),
         "postgresql://user@aws-0-us-east-1.pooler.supabase.com:5432/db",
     ],
 )

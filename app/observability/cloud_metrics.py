@@ -1,4 +1,5 @@
-"""Small explicit OTLP metric set. Never forward the entire Prometheus registry."""
+"""Small explicit OTLP metric set. Never forward the entire Prometheus\
+ registry."""
 
 import time
 from collections.abc import Iterable
@@ -16,7 +17,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
 
-# At most 48 route values including "other", five status classes, no method label.
+# At most 48 route values including "other", five status classes, no
+# method label.
 MAX_ROUTES = 48
 BOUNDS = (0.025, 0.1, 0.5, 2.0)
 # Histogram buckets (+Inf included), sum/count and request counter, plus gauges.
@@ -108,7 +110,10 @@ def shutdown_cloud_metrics() -> None:
 
 
 class CloudRequestMetrics:
-    """Outside exception middleware: include failures, never raw paths/headers."""
+    (
+        'Outside exception middleware: include failures, '
+        'never raw paths/headers.'
+    )
 
     def __init__(self, app: ASGIApp, routes: tuple[str, ...]):
         self.app = app
@@ -137,7 +142,8 @@ class CloudRequestMetrics:
         finally:
             route = getattr(scope.get("route"), "path", None)
             if route is None:
-                # Pre-routing auth/limit/body-limit rejections still use templates.
+                # Pre-routing auth/limit/body-limit rejections still use
+                # templates.
                 route = next(
                     (
                         name

@@ -24,7 +24,11 @@ def upgrade():
         op.execute('ALTER TABLE link_tags ENABLE ROW LEVEL SECURITY')
         op.execute('REVOKE ALL ON TABLE link_tags FROM PUBLIC')
         for role in ("anon", "authenticated"):
-            op.execute(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE link_tags FROM {role}; END IF; END $$")
+            op.execute((
+                f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                f"WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE "
+                f"link_tags FROM {role}; END IF; END $$"
+            ))
 
 
 def downgrade():

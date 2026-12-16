@@ -1,4 +1,5 @@
-"""Real PostgreSQL checks: backfill, RLS default-deny and owner serialization."""
+"""Real PostgreSQL checks: backfill, RLS default-deny and owner\
+ serialization."""
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -24,23 +25,37 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         command.upgrade(cfg, "0005")
         connection.execute(
             text(
-                "INSERT INTO urls (short_code, long_url) VALUES ('legacy', 'https://example.com')"
+                (
+                    'INSERT INTO urls (short_code, long_url) VALUES '
+                    "('legacy', 'https://example.com')"
+                )
             )
         )
         connection.execute(text("INSERT INTO analytics (short_code) VALUES ('legacy')"))
         connection.execute(
             text(
-                "INSERT INTO api_keys (name, key_hash, prefix, scopes) VALUES ('legacy', 'hash', 'prefix', '[\"read\"]')"
+                (
+                    'INSERT INTO api_keys (name, key_hash, prefix, '
+                    "scopes) VALUES ('legacy', 'hash', 'prefix', "
+                    '\'["read"]\')'
+                )
             )
         )
         connection.execute(
             text(
-                "INSERT INTO url_verdicts (short_code, verdict, score, reasons, source) VALUES ('legacy', 'clean', 0, '[]', 'heuristic')"
+                (
+                    'INSERT INTO url_verdicts (short_code, verdict, '
+                    "score, reasons, source) VALUES ('legacy', "
+                    "'clean', 0, '[]', 'heuristic')"
+                )
             )
         )
         connection.execute(
             text(
-                "INSERT INTO abuse_outbox (short_code, event_id, trace_context) VALUES ('legacy', 'event', '{}')"
+                (
+                    'INSERT INTO abuse_outbox (short_code, event_id, '
+                    "trace_context) VALUES ('legacy', 'event', '{}')"
+                )
             )
         )
         command.upgrade(cfg, "head")
@@ -55,7 +70,11 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
         protected = (
             connection.execute(
                 text(
-                    "SELECT relname FROM pg_class JOIN pg_namespace n ON n.oid=relnamespace WHERE n.nspname='public' AND relkind='r' AND relrowsecurity"
+                    (
+                        'SELECT relname FROM pg_class JOIN pg_namespace n '
+                        "ON n.oid=relnamespace WHERE n.nspname='public' "
+                        "AND relkind='r' AND relrowsecurity"
+                    )
                 )
             )
             .scalars()
@@ -69,12 +88,16 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
             == 0
         )
         # Temporary, unprivileged role proves ENABLE RLS means default-deny;
-        # application table-owner access is separately documented, not called RLS enforcement.
+        # application table-owner access is separately documented, not
+        # called RLS enforcement.
         connection.execute(text("CREATE ROLE tenancy_probe NOLOGIN"))
         connection.execute(text("GRANT USAGE ON SCHEMA public TO tenancy_probe"))
         connection.execute(
             text(
-                "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tenancy_probe"
+                (
+                    'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL '
+                    'TABLES IN SCHEMA public TO tenancy_probe'
+                )
             )
         )
         with connection.begin_nested():
@@ -84,7 +107,12 @@ def test_tenant_backfill_rls_and_downgrade(postgres):
                 with connection.begin_nested():
                     connection.execute(
                         text(
-                            "INSERT INTO workspaces (id, name, slug) VALUES ('00000000-0000-0000-0000-000000000099', 'denied', 'denied')"
+                            (
+                                'INSERT INTO workspaces '
+                                '(id, name, slug) VALUES '
+                                "('00000000-0000-0000-0000-000000000099', "
+                                "'denied', 'denied')"
+                            )
                         )
                     )
             connection.execute(text("RESET ROLE"))

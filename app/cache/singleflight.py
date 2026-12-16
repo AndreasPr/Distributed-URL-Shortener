@@ -1,4 +1,5 @@
-"""Share only overlapping loads; never retain a process-local destination cache."""
+"""Share only overlapping loads; never retain a process-local\
+ destination cache."""
 
 from concurrent.futures import Future, TimeoutError
 from threading import Lock
@@ -32,7 +33,8 @@ class SingleFlight(Generic[T]):
             except TimeoutError:
                 if future.done():
                     raise
-                # Availability wins over indefinite serialization of a stuck load.
+                # Availability wins over indefinite serialization of a stuck
+                # load.
                 return load()
         try:
             result = load()

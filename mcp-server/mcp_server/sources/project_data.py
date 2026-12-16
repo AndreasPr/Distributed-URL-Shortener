@@ -1,4 +1,5 @@
-"""Compatibility helper: project data is exclusively obtained through the API."""
+"""Compatibility helper: project data is exclusively obtained\
+ through the API."""
 
 from mcp_server.api import request
 from mcp_server.schemas import SignalsInput

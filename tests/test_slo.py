@@ -14,7 +14,8 @@ from app.events.memory import InMemoryEventBus
 from app.events.models import ClickEvent
 from app.events.redis_streams import RedisStreamsEventBus
 from app.workers.analytics_worker import AnalyticsWorker
-from test_app_assembly import client  # Reuse the real assembled-app fixture.
+# Reuse the real assembled-app fixture.
+from test_app_assembly import client  # noqa: F401 - fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -104,7 +105,10 @@ def test_provisioned_configmaps_match_canonical_sources():
     assert all("dns_sd_configs" in j for j in parsed["scrape_configs"])
 
 
-def test_redirect_slo_selector_captures_5xx_and_excludes_health(client, monkeypatch):
+def test_redirect_slo_selector_captures_5xx_and_excludes_health(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
     import app.api.routes as routes
 
     labels = {"handler": "/{code}", "method": "GET", "status": "5xx"}
@@ -146,7 +150,10 @@ def test_headless_metrics_services_include_unready_replicas():
 
 
 def test_grafana_upgrade_preserves_existing_datasource_identity():
-    """An imposed UID breaks provisioning over a legacy generated datasource UID."""
+    (
+        'An imposed UID breaks provisioning over a legacy '
+        'generated datasource UID.'
+    )
     local = yaml.safe_load(
         (ROOT / "grafana/provisioning/datasources/prometheus.yml").read_text()
     )

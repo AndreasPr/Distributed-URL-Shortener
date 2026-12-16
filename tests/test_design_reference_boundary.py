@@ -1,4 +1,5 @@
-"""Build boundaries for inert design source; secret scanning must remain enabled."""
+"""Build boundaries for inert design source; secret scanning must\
+ remain enabled."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

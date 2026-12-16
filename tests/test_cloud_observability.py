@@ -1,4 +1,5 @@
-"""No external services: real SDK exporters/readers with in-memory fake transport."""
+"""No external services: real SDK exporters/readers with in-memory fake\
+ transport."""
 
 import json
 import logging
@@ -209,7 +210,8 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
     count = meter.create_counter("relaymark_requests")
     latency = meter.create_histogram("relaymark_request_duration", unit="s")
     try:
-        # Exhaust every supported route/status combination, not just observed traffic.
+        # Exhaust every supported route/status combination, not just
+        # observed traffic.
         for route in [f"/route-{i}/{{id}}" for i in range(cm.MAX_ROUTES)] + ["other"]:
             for status in range(1, 6):
                 attrs = {"route": route, "status_class": f"{status}xx"}

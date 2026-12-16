@@ -1,4 +1,5 @@
-"""Destination disclosure, resource bounds and role isolation for password links."""
+"""Destination disclosure, resource bounds and role isolation for\
+ password links."""
 
 import math
 import os
@@ -26,7 +27,7 @@ from app.models.identity import User, Workspace, WorkspaceMember
 from app.models.trust import AuditLog, DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
-from app.schemas.url_schema import BulkRow, PasswordInput, URLCreate, URLPatch
+from app.schemas.url_schema import BulkRow, URLCreate, URLPatch
 from app.services import link_passwords as pw
 from app.services.api_keys import utcnow
 from app.services.data_rights import export_user
@@ -181,7 +182,8 @@ def test_lockout_math_cap_reset_generation_and_global(counters, monkeypatch):
         clock[0] += expected
     attempts.clear("code", "generation")
     assert attempts.failed("code", "generation") == 0
-    # A changed password is a new generation, even with an old request in flight.
+    # A changed password is a new generation, even with an old request in
+    # flight.
     attempts.admit("code", "replacement")
     monkeypatch.setattr(settings, "PASSWORD_GLOBAL_PER_MINUTE", 1)
     clock[0] = 10000
@@ -498,7 +500,15 @@ def test_password_settings_defaults():
         [
             sys.executable,
             "-c",
-            "from app.core.config import settings; print(settings.PASSWORD_LINKS_ENABLED, settings.PASSWORD_FAILURE_THRESHOLD, settings.PASSWORD_LOCK_SECONDS, settings.PASSWORD_MAX_LOCK_SECONDS, settings.PASSWORD_GLOBAL_PER_MINUTE, settings.PASSWORD_VERIFY_CONCURRENCY)",
+            (
+                'from app.core.config import settings; '
+                'print(settings.PASSWORD_LINKS_ENABLED, '
+                'settings.PASSWORD_FAILURE_THRESHOLD, '
+                'settings.PASSWORD_LOCK_SECONDS, '
+                'settings.PASSWORD_MAX_LOCK_SECONDS, '
+                'settings.PASSWORD_GLOBAL_PER_MINUTE, '
+                'settings.PASSWORD_VERIFY_CONCURRENCY)'
+            ),
         ],
         env=environment,
         capture_output=True,

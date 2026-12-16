@@ -1,4 +1,5 @@
-"""Environment only: never implicitly load private files from the working directory."""
+"""Environment only: never implicitly load private files from the\
+ working directory."""
 
 import re
 import unicodedata

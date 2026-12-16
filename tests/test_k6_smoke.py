@@ -1,4 +1,5 @@
-"""Exercise the real load gate against deterministic transient/failed responses."""
+"""Exercise the real load gate against deterministic transient/failed\
+ responses."""
 
 import json
 import os

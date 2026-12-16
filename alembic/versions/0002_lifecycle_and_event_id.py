@@ -12,7 +12,8 @@ depends_on = None
 
 def upgrade():
     # 0001 already has the unique short_code constraint (and its PG index)
-    # and the (short_code, clicked_at DESC) analytics index. Do not duplicate them.
+    # and the (short_code, clicked_at DESC) analytics index. Do not
+    # duplicate them.
     op.add_column("urls", sa.Column("expires_at", sa.TIMESTAMP(), nullable=True))
     op.add_column("urls", sa.Column("deleted_at", sa.TIMESTAMP(), nullable=True))
     op.add_column("urls", sa.Column("created_by", sa.String(), nullable=True))

@@ -67,7 +67,10 @@ def prepare(rows: list[Example], directory: Path, seed: int) -> None:
         "version": 1,
         "seed": seed,
         "dataset_sha256": fingerprint(rows),
-        "grouping": "registered domain including private PSL; historical test closure",
+        "grouping": (
+            'registered domain including private PSL; '
+            'historical test closure'
+        ),
         "historical_test_ids": sorted(row_id(r) for r in split(rows, 42, 0.7)["test"]),
         "splits": {k: sorted(row_id(r) for r in v) for k, v in partitions.items()},
         "counts": {
@@ -159,7 +162,8 @@ def tune(dev: list[Example]) -> dict:
 
 
 def freeze(rows: list[Example], directory: Path) -> None:
-    # Only this partition is scored here; train is reserved for future weight fitting.
+    # Only this partition is scored here; train is reserved for future
+    # weight fitting.
     policy = tune(read_partition(rows, directory, "dev"))
     policy["source_sha256"] = source_hash()
     policy["manifest_sha256"] = hashlib.sha256(

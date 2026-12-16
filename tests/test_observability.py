@@ -1,4 +1,5 @@
-"""Trace continuity across the real publisher thread, event wire and SQL worker."""
+"""Trace continuity across the real publisher thread, event wire and\
+ SQL worker."""
 
 import io
 import json
@@ -18,7 +19,8 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind
 
-import app.models.trust  # Register redirect policy tables before db_session creates them.
+# Register redirect policy tables before db_session creates them.
+import app.models.trust  # noqa: F401 - register tables
 from app.core.config import settings
 from app.events.memory import InMemoryEventBus
 from app.events.models import ClickEvent
@@ -93,7 +95,11 @@ def test_json_log_has_active_trace_and_no_secrets(telemetry, monkeypatch, servic
     try:
         with provider.get_tracer("test").start_as_current_span("work") as span:
             logger.warning(
-                "GET https://example.com/private?token=secret X-API-Key: key-value Authorization: Bearer credential"
+                (
+                    'GET https://example.com/private?token=secret '
+                    'X-API-Key: key-value Authorization: Bearer '
+                    'credential'
+                )
             )
             expected = format(span.get_span_context().trace_id, "032x")
         record = json.loads(stream.getvalue())
@@ -137,7 +143,10 @@ def test_privacy_export_boundary_for_every_process(service):
             ]:
                 span.set_attribute(
                     name,
-                    "https://example.com/private?token=secret Bearer private-token "
+                    (
+                        'https://example.com/private?token=secret Bearer '
+                        'private-token '
+                    )
                     + key,
                 )
             span.add_event(
@@ -191,7 +200,7 @@ def test_redirect_publish_consume_sql_share_one_trace(
     publisher = BackgroundPublisher(factory=lambda: bus)
     monkeypatch.setattr(service, "publish_click_event", publisher.enqueue)
     monkeypatch.setattr(service, "tracer", provider.get_tracer("url-service"))
-    app = FastAPI()
+    app = FastAPI()  # noqa: F811 - local test app
 
     @app.get("/{code}")
     def redirect(code: str):

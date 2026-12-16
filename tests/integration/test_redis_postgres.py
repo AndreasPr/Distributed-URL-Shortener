@@ -215,7 +215,8 @@ def test_duplicates_one_row_and_commit_before_ack(stack, monkeypatch):
 
 
 def test_poison_reaches_dlq_after_three_attempts(stack, analytics_worker):
-    # Real wire bytes, not a Pydantic object that would reject before publishing.
+    # Real wire bytes, not a Pydantic object that would reject before
+    # publishing.
     stack.redis.xadd(settings.EVENT_TOPIC, {"event": "not-json"})
     wait_for(lambda: stack.redis.xlen(settings.EVENT_DLQ_TOPIC) == 1)
     raw = stack.redis.xrange(settings.EVENT_DLQ_TOPIC)[0][1]["event"]
@@ -302,7 +303,10 @@ def test_abuse_outbox_worker_review_enforcement_with_fake(stack, monkeypatch):
     from app.workers.abuse_worker import AbuseWorker
 
     provider = FakeProvider(
-        '{"verdict":"malicious","confidence":0.95,"reasons":["credential_path"]}',
+        (
+            '{"verdict":"malicious","confidence":0.95,"reasons'
+            '":["credential_path"]}'
+        ),
         limits=Limits(1, 10),
     )
     stack.run_worker(

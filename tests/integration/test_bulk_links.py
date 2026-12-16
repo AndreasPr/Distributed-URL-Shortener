@@ -1,4 +1,5 @@
-"""Real PostgreSQL atomic bulk transaction with production repository inserts."""
+"""Real PostgreSQL atomic bulk transaction with production\
+ repository inserts."""
 
 import pytest
 

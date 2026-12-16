@@ -207,7 +207,8 @@ class Settings:
         os.getenv("USAGE_DATABASE_LIMIT_BYTES", "500000000")
     )
     USAGE_REDIS_LIMIT_BYTES = int(os.getenv("USAGE_REDIS_LIMIT_BYTES", "25000000"))
-    # Zero means no configured command/global link quota, not proof of unlimited use.
+    # Zero means no configured command/global link quota, not proof of
+    # unlimited use.
     USAGE_REDIS_DAILY_COMMAND_LIMIT = int(
         os.getenv("USAGE_REDIS_DAILY_COMMAND_LIMIT", "0")
     )
@@ -274,7 +275,8 @@ class Settings:
     MAX_REQUEST_BODY_BYTES = int(os.getenv("MAX_REQUEST_BODY_BYTES", "16384"))
     if MAX_REQUEST_BODY_BYTES <= 0:
         raise ValueError("MAX_REQUEST_BODY_BYTES must be positive")
-    # Accept DATABASE_URL or DB_URL for local Docker Desktop / Kubernetes deployments
+    # Accept DATABASE_URL or DB_URL for local Docker Desktop / Kubernetes
+    # deployments
     DB_URL: str = os.environ.get("DATABASE_URL") or os.environ.get(
         "DB_URL", "postgresql://user:pass@localhost:5433/url_db"
     )
@@ -398,7 +400,10 @@ class Settings:
 
     if DB_URL.startswith("sqlite"):
         raise ValueError(
-            "SQLite is not supported; configure Postgres via DB_URL or DATABASE_URL."
+            (
+                'SQLite is not supported; configure Postgres via '
+                'DB_URL or DATABASE_URL.'
+            )
         )
 
 

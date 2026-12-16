@@ -1,4 +1,5 @@
-"""Read-only catalog audit; never changes grants, policies, or application rows."""
+"""Read-only catalog audit; never changes grants, policies, or\
+ application rows."""
 
 import os
 import sys
@@ -53,7 +54,10 @@ def main():
         for problem in problems:
             print("FAIL: " + problem)
         if not problems:
-            print("PASS: public tables have RLS; anon has no table/column privileges")
+            print((
+                'PASS: public tables have RLS; anon has no '
+                'table/column privileges'
+            ))
         return int(bool(problems))
     except Exception:
         print("FAIL: catalog audit unavailable; check connection/access privately")

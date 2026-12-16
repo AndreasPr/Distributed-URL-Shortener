@@ -1,4 +1,5 @@
-"""Atomic Redis token buckets shared across replicas and matched route templates."""
+"""Atomic Redis token buckets shared across replicas and matched route\
+ templates."""
 
 import hashlib
 import ipaddress
@@ -17,27 +18,28 @@ from app.cache import redis_client as cache
 from app.core.config import settings
 from app.services.activity_signals import record_rejection
 
-TOKEN_BUCKET_LUA = """
-local now_parts = redis.call('TIME')
-local now = tonumber(now_parts[1]) + tonumber(now_parts[2]) / 1000000
-local capacity = tonumber(ARGV[1])
-local refill = tonumber(ARGV[2])
-local previous = redis.call('HMGET', KEYS[1], 'tokens', 'updated')
-local tokens = tonumber(previous[1]) or capacity
-local updated = tonumber(previous[2]) or now
-now = math.max(now, updated)
-tokens = math.min(capacity, tokens + (now - updated) * refill)
-local allowed = 0
-if tokens >= 1 then
-    allowed = 1
-    tokens = tokens - 1
-end
-redis.call('HSET', KEYS[1], 'tokens', tokens, 'updated', now)
-redis.call('PEXPIRE', KEYS[1], math.ceil(capacity / refill * 1000))
-local retry = 0
-if allowed == 0 then retry = math.ceil((1 - tokens) / refill) end
-return {allowed, math.floor(tokens), retry, math.ceil((capacity - tokens) / refill)}
-"""
+TOKEN_BUCKET_LUA = (
+    "\nlocal now_parts = redis.call('TIME')\nlocal now "
+    '= tonumber(now_parts[1]) + '
+    'tonumber(now_parts[2]) / 1000000\nlocal capacity '
+    '= tonumber(ARGV[1])\nlocal refill = '
+    'tonumber(ARGV[2])\nlocal previous = '
+    "redis.call('HMGET', KEYS[1], 'tokens', "
+    "'updated')\nlocal tokens = tonumber(previous[1]) "
+    'or capacity\nlocal updated = '
+    'tonumber(previous[2]) or now\nnow = math.max(now, '
+    'updated)\ntokens = math.min(capacity, tokens + '
+    '(now - updated) * refill)\nlocal allowed = 0\nif '
+    'tokens >= 1 then\n    allowed = 1\n    tokens = '
+    "tokens - 1\nend\nredis.call('HSET', KEYS[1], "
+    "'tokens', tokens, 'updated', "
+    "now)\nredis.call('PEXPIRE', KEYS[1], "
+    'math.ceil(capacity / refill * 1000))\nlocal retry '
+    '= 0\nif allowed == 0 then retry = math.ceil((1 - '
+    'tokens) / refill) end\nreturn {allowed, '
+    'math.floor(tokens), retry, math.ceil((capacity - '
+    'tokens) / refill)}\n'
+)
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,8 @@ def client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if not forwarded or len(forwarded) > 4096:
         return peer
-    # Walk from the socket toward the client; never trust an attacker-added prefix.
+    # Walk from the socket toward the client; never trust an
+    # attacker-added prefix.
     current = peer
     for value in reversed(forwarded.split(",")):
         if not is_trusted(current):

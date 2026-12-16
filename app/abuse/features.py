@@ -11,7 +11,8 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 
 BRANDS = frozenset({"paypal", "google", "microsoft", "apple", "amazon", "facebook"})
 SHORTENERS = frozenset({"bit.ly", "tinyurl.com", "t.co", "is.gd", "ow.ly", "buff.ly"})
-# Deliberately small confusable skeleton, not a complete Unicode security library.
+# Deliberately small confusable skeleton, not a complete Unicode
+# security library.
 CONFUSABLES = str.maketrans(
     dict(zip("аеросхуіјӏΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "aepocxyijlABEZHIKMNOPTYX"))
 )

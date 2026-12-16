@@ -82,11 +82,15 @@ def test_hardening_revokes_existing_and_default_privileges(pg_engine):
             )
             command.upgrade(cfg, "head")
             connection.execute(
-                text("CREATE TABLE public.alignment_future (id serial PRIMARY KEY)")
+                text((
+                    'CREATE TABLE public.alignment_future (id serial '
+                    'PRIMARY KEY)'
+                ))
             )
             connection.execute(
                 text(
-                    "CREATE FUNCTION public.alignment_future_probe() RETURNS int "
+                    'CREATE FUNCTION public.alignment_future_probe() '
+                        'RETURNS int '
                     "LANGUAGE sql AS 'SELECT 1'"
                 )
             )
@@ -101,7 +105,8 @@ def test_hardening_revokes_existing_and_default_privileges(pg_engine):
                     assert not connection.scalar(
                         text(
                             "SELECT has_table_privilege(:role, :object, "
-                            "'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')"
+                            "'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,"
+                                "TRIGGER')"
                         ),
                         {"role": role, "object": table},
                     )
@@ -116,17 +121,26 @@ def test_hardening_revokes_existing_and_default_privileges(pg_engine):
                 for function in ("alignment_probe()", "alignment_future_probe()"):
                     assert not connection.scalar(
                         text(
-                            "SELECT has_function_privilege(:role, :object, 'EXECUTE')"
+                            (
+                                'SELECT has_function_privilege(:role, :object, '
+                                "'EXECUTE')"
+                            )
                         ),
                         {"role": role, "object": function},
                     )
             assert connection.scalar(
                 text(
-                    "SELECT relrowsecurity FROM pg_class WHERE oid = 'users'::regclass"
+                    (
+                        'SELECT relrowsecurity FROM pg_class WHERE oid = '
+                        "'users'::regclass"
+                    )
                 )
             )
             assert connection.scalar(
-                text("SELECT relrowsecurity FROM pg_class WHERE oid = 'urls'::regclass")
+                text((
+                    'SELECT relrowsecurity FROM pg_class WHERE oid = '
+                    "'urls'::regclass"
+                ))
             )
             command.downgrade(cfg, "0007")
             assert not connection.scalar(

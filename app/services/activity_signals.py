@@ -12,7 +12,8 @@ from app.models.analytics import Analytics
 from app.models.identity import DEFAULT_WORKSPACE_ID
 
 CODE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-# Dedicated minute counters expire after the maximum supported window plus slack.
+# Dedicated minute counters expire after the maximum supported window
+# plus slack.
 RECORD_LUA = """
 local count = redis.call('INCR', KEYS[1])
 redis.call('EXPIRE', KEYS[1], 3660)
@@ -96,5 +97,8 @@ def signals(
         "rolling_average_velocity": baseline / 86400 if baseline is not None else None,
         "rate_limit_rejections": rejections,
         "sources_status": status,
-        "coverage": "best_effort_since_deployment; completed_minutes; async_clicks",
+        "coverage": (
+            'best_effort_since_deployment; completed_minutes; '
+            'async_clicks'
+        ),
     }

@@ -41,8 +41,10 @@ def test_flag_migration_and_immutable_audit(pg_engine):
             ]:
                 connection.execute(
                     text(
-                        "INSERT INTO feature_flag_events(flag,old_value,new_value,"
-                        "reason,actor_user_id,created_at) VALUES (:name,true,false,"
+                        'INSERT INTO feature_flag_events(flag,old_value,ne'
+                            'w_value,'
+                        'reason,actor_user_id,created_at) VALUES '
+                            '(:name,true,false,'
                         "'private',:actor,CURRENT_TIMESTAMP - "
                         "(:age * INTERVAL '1 day'))"
                     ),
@@ -52,7 +54,10 @@ def test_flag_migration_and_immutable_audit(pg_engine):
                 text("SELECT id,flag FROM feature_flag_events ORDER BY id")
             ).all()
             for statement in [
-                f"UPDATE feature_flag_events SET reason='changed' WHERE id={ids[0].id}",
+                (
+                    f"UPDATE feature_flag_events SET reason='changed' "
+                    f"WHERE id={ids[0].id}"
+                ),
                 f"DELETE FROM feature_flag_events WHERE id={ids[2].id}",
                 f"DELETE FROM feature_flag_events WHERE id={ids[3].id}",
                 "TRUNCATE feature_flag_events",
@@ -89,7 +94,10 @@ def test_flag_migration_and_immutable_audit(pg_engine):
             )
             assert (
                 connection.scalar(
-                    text("SELECT count(*) FROM urls WHERE short_code='flag-migration'")
+                    text((
+                        'SELECT count(*) FROM urls WHERE '
+                        "short_code='flag-migration'"
+                    ))
                 )
                 == 1
             )

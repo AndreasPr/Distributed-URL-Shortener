@@ -51,15 +51,15 @@ class Input(BaseModel):
 
 
 # Check all windows before incrementing either creation counter.
-RESERVE = """
-for i,key in ipairs(KEYS) do
-  if tonumber(redis.call('GET',key) or '0') >= tonumber(ARGV[2*i-1]) then return i end
-end
-for i,key in ipairs(KEYS) do
-  if redis.call('INCR',key)==1 then redis.call('EXPIRE',key,ARGV[2*i]) end
-end
-return 0
-"""
+RESERVE = (
+    '\nfor i,key in ipairs(KEYS) do\n  if '
+    "tonumber(redis.call('GET',key) or '0') >= "
+    'tonumber(ARGV[2*i-1]) then return i end\nend\nfor '
+    'i,key in ipairs(KEYS) do\n  if '
+    "redis.call('INCR',key)==1 then "
+    "redis.call('EXPIRE',key,ARGV[2*i]) "
+    'end\nend\nreturn 0\n'
+)
 
 
 def refuse(reason: str, status: int, detail: str, retry: int = 0) -> HTTPException:

@@ -450,7 +450,10 @@ def test_real_kafka_delivery_commit_and_dlq(db_session, monkeypatch):
         "KAFKA_NODE_ID": "1",
         "KAFKA_PROCESS_ROLES": "broker,controller",
         "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@localhost:29093",
-        "KAFKA_LISTENERS": "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093",
+        "KAFKA_LISTENERS": (
+            'PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:290'
+            '93'
+        ),
         "KAFKA_ADVERTISED_LISTENERS": f"PLAINTEXT://127.0.0.1:{port}",
         "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": (
             "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"

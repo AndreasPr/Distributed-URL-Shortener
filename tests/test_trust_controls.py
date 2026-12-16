@@ -16,13 +16,12 @@ from app.api.trust import router
 from app.api.workspaces import router as workspace_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, Workspace, WorkspaceMember
+from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
 from app.models.trust import (
     AbuseReport,
     AuditLog,
     DailyCreation,
     DeletedIdentity,
-    DeniedDomain,
 )
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict

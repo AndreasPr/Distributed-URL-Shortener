@@ -1,4 +1,5 @@
-"""Informational creation channel; never authorization, billing or abuse policy."""
+"""Informational creation channel; never authorization, billing or\
+ abuse policy."""
 
 import re
 import unicodedata

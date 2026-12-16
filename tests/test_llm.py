@@ -1,4 +1,5 @@
-"""Offline contract tests. Every HTTP send is intercepted; no credentials needed."""
+"""Offline contract tests. Every HTTP send is intercepted; no\
+ credentials needed."""
 
 import json
 import threading

@@ -1,4 +1,5 @@
-"""Disposable real services; never connect to the developer's Compose volumes."""
+"""Disposable real services; never connect to the developer's\
+ Compose volumes."""
 
 import time
 from pathlib import Path
@@ -29,7 +30,10 @@ def wait_for(predicate, timeout=10):
 
 @pytest.fixture(autouse=True)
 def isolated_cache():
-    """Override the root unit fixture: integration must NOT install FakeRedis."""
+    (
+        'Override the root unit fixture: integration must '
+        'NOT install FakeRedis.'
+    )
     yield
 
 
@@ -58,7 +62,8 @@ def database(pg_engine):
     with pg_engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE daily_creations, audit_log, abuse_reports, denied_domains, "
+                'TRUNCATE daily_creations, audit_log, '
+                    'abuse_reports, denied_domains, '
                 "deleted_identities, analytics, abuse_outbox, "
                 "url_verdicts, urls, api_keys "
                 "RESTART IDENTITY CASCADE"
@@ -121,7 +126,8 @@ def stack(database, redis_service, monkeypatch):
     publisher = BackgroundPublisher(factory=RedisStreamsEventBus)
     monkeypatch.setattr(main, "publisher", publisher)
     monkeypatch.setattr(publisher_module, "publisher", publisher)
-    # Exporters are outside this suite: don't send telemetry to a local/remote OTLP
+    # Exporters are outside this suite: don't send telemetry to a
+    # local/remote OTLP
     # endpoint. Real startup/shutdown and publisher lifecycle still execute.
     monkeypatch.setattr(main, "init_tracing", lambda **kw: None)
     monkeypatch.setattr(main, "shutdown_tracing", lambda: None)

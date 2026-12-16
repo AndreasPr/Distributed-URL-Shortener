@@ -96,7 +96,8 @@ class AnalyticsWorker:
                                     payload_base64=base64.b64encode(
                                         message.payload
                                     ).decode(),
-                                    # Never include SQL parameters or raw payload.
+                                    # Never include SQL parameters or raw
+                                    # payload.
                                     error=type(exc).__name__,
                                 )
                             )
@@ -109,7 +110,8 @@ class AnalyticsWorker:
             self.db.rollback()
             raise
         # Kafka commits advance over earlier messages: acknowledge the entire
-        # ordered batch only after EVERY row commits or its DLQ publish succeeds.
+        # ordered batch only after EVERY row commits or its DLQ publish
+        # succeeds.
         for dead_letter in dead_letters:
             with event_span(
                 "events.dead_letter", dead_letter.trace_context, trace.SpanKind.PRODUCER
@@ -136,7 +138,8 @@ class AnalyticsWorker:
             self.bus.subscribe(settings.EVENT_TOPIC, settings.EVENT_CONSUMER_GROUP)
             while not self.stop.is_set():
                 try:
-                    # Check before broker I/O too: an outage must not strand a batch.
+                    # Check before broker I/O too: an outage must not strand
+                    # a batch.
                     self._flush_due()
                     if len(self.buffer) < self.batch_size:
                         remaining = self.flush_interval
@@ -166,7 +169,7 @@ class AnalyticsWorker:
                         dlq_queue_size.labels(settings.EVENT_BUS).set(
                             self.bus.queue_size(settings.EVENT_DLQ_TOPIC)
                         )
-                        analytics_broker_metrics_last_success_timestamp_seconds.set(
+                        analytics_broker_metrics_last_success_timestamp_seconds.set(  # noqa: E501 - unbreakable name
                             time.time()
                         )
                         last_lag = time.monotonic()
@@ -174,7 +177,10 @@ class AnalyticsWorker:
                 except Exception as exc:
                     failures += 1
                     logger.warning(
-                        "Analytics unavailable (%s); retaining unacknowledged batch",
+                        (
+                            'Analytics unavailable (%s); retaining '
+                            'unacknowledged batch'
+                        ),
                         type(exc).__name__,
                     )
                     self.stop.wait(min(5, self.backoff * 2 ** min(failures - 1, 5)))

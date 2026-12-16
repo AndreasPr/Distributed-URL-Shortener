@@ -317,7 +317,8 @@ def unlock(
 
 
 def _unlock(code: str, password: str, request: Request, db: Session):
-    # Bound arbitrary lookup/key inputs. No destination or existence in this error.
+    # Bound arbitrary lookup/key inputs. No destination or existence in
+    # this error.
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code):
         code = ""
     public_limit(request)

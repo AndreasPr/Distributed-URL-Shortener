@@ -202,7 +202,10 @@ class URLService:
         acknowledged: bool = False,
         password_verified: bool = False,
     ) -> str | None:
-        """Coalesce overlapping requests without retaining an in-process cache."""
+        (
+            'Coalesce overlapping requests without retaining '
+            'an in-process cache.'
+        )
         with tracer.start_as_current_span("url.resolve") as span:
             destination = loads.run(code, lambda: self._load(db, code))
             if destination.long_url is None:

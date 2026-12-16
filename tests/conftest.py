@@ -15,9 +15,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-import app.models.api_key
-import app.models.analytics  # register Analytics model on shared Base
-from app.models.url import Base
+import app.models.api_key  # noqa: E402,F401 - register after path setup
+import app.models.analytics  # noqa: E402 - register after path setup
+from app.models.url import Base  # noqa: E402 - after path setup
 
 
 @pytest.fixture()
@@ -97,7 +97,8 @@ def postgres():
 
 @pytest.fixture(autouse=True)
 def isolated_cache(monkeypatch):
-    # Prevent global breaker/flight state leaking between tests or real Redis I/O.
+    # Prevent global breaker/flight state leaking between tests or real
+    # Redis I/O.
     from cache_fakes import FakeRedis
     import app.cache.redis_client as cache
     import app.api.routes as routes
@@ -147,7 +148,10 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def owned_key(db_session):
-    """Real verified-owner API keys for endpoint tests (legacy keys remain testable)."""
+    (
+        'Real verified-owner API keys for endpoint tests '
+        '(legacy keys remain testable).'
+    )
     from datetime import datetime, timedelta
     from app.models.identity import User, WorkspaceMember, DEFAULT_WORKSPACE_ID
     from app.services.api_keys import create_key

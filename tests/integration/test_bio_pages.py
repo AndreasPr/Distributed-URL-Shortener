@@ -32,7 +32,8 @@ def test_bio_migration_roundtrip(pg_engine):
                 conn.scalar(
                     text(
                         "SELECT count(*) FROM pg_class "
-                        "WHERE relname IN ('bio_pages','bio_links') AND relrowsecurity"
+                        "WHERE relname IN ('bio_pages','bio_links') AND "
+                            'relrowsecurity'
                     )
                 )
                 == 2
@@ -45,7 +46,10 @@ def test_bio_migration_roundtrip(pg_engine):
             assert "bio_pages" not in inspect(conn).get_table_names()
             assert (
                 conn.scalar(
-                    text("SELECT long_url FROM urls WHERE short_code='bio-migrate'")
+                    text((
+                        'SELECT long_url FROM urls WHERE '
+                        "short_code='bio-migrate'"
+                    ))
                 )
                 == "https://example.com"
             )

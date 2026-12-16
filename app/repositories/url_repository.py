@@ -85,7 +85,10 @@ class URLRepository:
         )
 
     def get_public_lifecycle(self, db: Session, code: str):
-        """Read only mutable lifecycle fields, holding the same deletion lock."""
+        (
+            'Read only mutable lifecycle fields, holding the '
+            'same deletion lock.'
+        )
         row = (
             db.query(
                 URL.deleted_at,
@@ -198,7 +201,8 @@ class URLRepository:
         if code is not None:
             query = query.filter(URL.short_code == code)
         if q:
-            # Escaped bound value, never SQL interpolation. ! is our explicit escape.
+            # Escaped bound value, never SQL interpolation. ! is our
+            # explicit escape.
             pattern = (
                 "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
             )
@@ -256,7 +260,10 @@ class URLRepository:
         ]
 
     def get_public_by_code(self, db: Session, code: str):
-        """Public redirect / trusted worker resolver; never use for tenant endpoints."""
+        (
+            'Public redirect / trusted worker resolver; never '
+            'use for tenant endpoints.'
+        )
         return (
             db.query(URL)
             .populate_existing()

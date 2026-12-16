@@ -1,4 +1,5 @@
-"""Hosted consumers use isolated sessions, cooperative stops and bounded joins."""
+"""Hosted consumers use isolated sessions, cooperative stops and\
+ bounded joins."""
 
 import logging
 import math
@@ -136,13 +137,17 @@ class Supervisor:
         if any(thread.is_alive() for thread in threads):
             hosted_shutdown_timeouts_total.inc()
             logger.error(
-                "Hosted shutdown deadline reached; pending events remain unacknowledged"
+                (
+                    'Hosted shutdown deadline reached; pending events '
+                    'remain unacknowledged'
+                )
             )
         self.snapshot()
 
 
 def hosted_supervisor() -> Supervisor:
-    # Even importing Alembic/consumer modules belongs off the startup critical path.
+    # Even importing Alembic/consumer modules belongs off the startup
+    # critical path.
     def prepare() -> None:
         from app.db.startup import migrate
 

@@ -198,7 +198,8 @@ def test_redis_health_read_failures(client, method):
 def test_health_session_acquisition_failure(client, monkeypatch):
     def broken_db():
         raise RuntimeError("cannot create session")
-        yield  # This dependency must have the same generator interface as get_db.
+        # This dependency must have the same generator interface as get_db.
+        yield
 
     monkeypatch.setattr(routes, "get_db", broken_db)
     del main.app.dependency_overrides[routes.get_health_db]
@@ -344,7 +345,10 @@ def test_bio_put_cors_preflight(client, allowed):
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "PUT",
-            "Access-Control-Request-Headers": "authorization,content-type,x-workspace-id",
+            "Access-Control-Request-Headers": (
+                "authorization,content-type,"
+                "x-workspace-id"
+            ),
         },
     )
     assert response.status_code == (200 if allowed else 400)

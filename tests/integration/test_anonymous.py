@@ -35,15 +35,22 @@ def test_anonymous_migration(pg_engine):
                 == "free"
             )
             assert not conn.scalar(
-                text("SELECT count(*) FROM workspace_members WHERE workspace_id=:id"),
+                text((
+                    'SELECT count(*) FROM workspace_members WHERE '
+                    'workspace_id=:id'
+                )),
                 {"id": SYSTEM},
             )
             assert conn.scalar(
-                text("SELECT relrowsecurity FROM pg_class WHERE oid='urls'::regclass")
+                text((
+                    'SELECT relrowsecurity FROM pg_class WHERE '
+                    "oid='urls'::regclass"
+                ))
             )
             conn.execute(
                 text(
-                    "INSERT INTO urls(short_code,long_url,created_via,workspace_id) "
+                    'INSERT INTO urls(short_code,long_url,created_via,'
+                        'workspace_id) '
                     "VALUES ('anon16','https://example.org','anonymous',:id)"
                 ),
                 {"id": SYSTEM},
@@ -64,7 +71,10 @@ def test_anonymous_migration(pg_engine):
             )
             assert (
                 conn.scalar(
-                    text("SELECT created_via FROM urls WHERE short_code='prior16'")
+                    text((
+                        'SELECT created_via FROM urls WHERE '
+                        "short_code='prior16'"
+                    ))
                 )
                 == "human"
             )
