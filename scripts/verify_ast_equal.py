@@ -18,7 +18,7 @@ def git(*args: str) -> bytes:
 
 def normalize_block(body: list[ast.stmt]) -> list[ast.stmt]:
     """Sort only adjacent imports, retaining multiplicity, aliases and scope."""
-    result = []
+    result: list[ast.stmt] = []
     pending = []
     for statement in body:
         if isinstance(statement, IMPORTS):
@@ -39,14 +39,15 @@ class Normalize(ast.NodeTransformer):
     def __init__(self, options: argparse.Namespace) -> None:
         self.options = options
 
-    def generic_visit(self, node: ast.AST) -> ast.AST | None:
+    def visit(self, node: ast.AST) -> ast.AST | None:
+        """Apply comparison options while traversing each node."""
         if isinstance(node, (ast.Module, ast.ClassDef, *FUNCTIONS)):
             doc = ast.get_docstring(node, clean=False)
             if doc is not None:
                 if self.options.ignore_docstrings:
                     node.body.pop(0)
                 else:
-                    node.body[0].value.value = " ".join(doc.split())
+                    node.body[0] = ast.Expr(ast.Constant(" ".join(doc.split())))
         if self.options.ignore_annotations:
             if isinstance(node, ast.arg):
                 node.annotation = None
