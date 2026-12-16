@@ -56,12 +56,12 @@ export function WorkspaceSwitcher() {
     finally { setBusy(false); }
   }
   return (
-    <div className="min-w-0 max-w-48 space-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
       <label className="sr-only" htmlFor="workspace">
         Workspace
       </label>
       <select
-        className="min-h-11 w-full rounded-md border bg-background p-2 text-sm"
+        className="min-h-11 min-w-0 max-w-44 rounded-lg border bg-muted px-3 text-sm font-medium"
         id="workspace"
         disabled={busy || !current}
         value={current}
@@ -73,7 +73,7 @@ export function WorkspaceSwitcher() {
           </option>
         ))}
       </select>
-      {shared?.identity?.role === "owner" && !shared.error && <Button ref={createButton} className="min-h-11 w-full" size="sm" variant="ghost" onClick={() => { setName(""); setSlug(""); setEdited(false); setCreateError(""); setOpen(true); }}>New workspace</Button>}
+      {shared?.identity?.role === "owner" && !shared.error && <Button ref={createButton} className="min-h-11 text-xs" size="sm" variant="ghost" onClick={() => { setName(""); setSlug(""); setEdited(false); setCreateError(""); setOpen(true); }}>New workspace</Button>}
       <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
         <DialogContent data-design="v2" className={`${designFont.variable} [&>button]:min-h-11 [&>button]:min-w-11`} onCloseAutoFocus={event => {event.preventDefault();createButton.current?.focus();}}>
           <DialogTitle className="pr-10">New workspace</DialogTitle><DialogDescription>Create a workspace with yourself as owner. A unique slug identifies it.</DialogDescription>

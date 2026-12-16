@@ -1,3 +1,4 @@
+import Links from "../../links/page";
 import QuickShorten from "../../../components/QuickShorten";
 import McpPage from "../../app/mcp/page";
 import BioEditor from "../../../components/BioEditor";
@@ -24,6 +25,7 @@ export default async function Demo({
         <ShortenForm />
       </main>
     );
+  if (path === "links") return <Links />;
   if (path.startsWith("links/") && path.split("/").length === 2) return <LinkDetail code={path.split("/")[1]} />;
   if (path === "app/mcp") return <McpPage />;
   if (path === "app/bio") return <BioEditor />;

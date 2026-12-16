@@ -11,6 +11,7 @@ import { QrDialog } from './QrDialog';
 import { shortLink } from '../lib/short-link';
 import { expiryState, formatDate } from '../lib/link-dates';
 import { designFont } from '../lib/design-font';
+import { useLinkActions } from './LinkActions';
 import { useWorkspaceIdentity } from './WorkspaceIdentity';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -24,6 +25,7 @@ export default function URLTable({ entries, loading, error, reload, onTag, filte
   const [importOpen,setImportOpen]=useState(false);
   const demo = useDemoMode();
   const shared = useWorkspaceIdentity();
+  const {create}=useLinkActions();
   const canDelete = demo || (!!shared?.identity && shared.identity.role !== 'viewer');
   const [selected, setSelected] = useState<URLEntry | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ export default function URLTable({ entries, loading, error, reload, onTag, filte
     <p ref={heading} tabIndex={-1} className="text-sm text-muted-foreground">Showing {entries.length} links</p>
     {loading ? <div role="status" aria-label="Loading links" className="space-y-3"><span className="sr-only">Loading recent URLs...</span>{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>
       : error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" onClick={reload}>Retry</Button></div>
-      : !entries.length && filtered ? <EmptyState title="No matches" description="Try another search or clear the filters." action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}/> : !entries.length ? <EmptyState title="No links yet" description={canDelete ? "Create your first link using the form above." : "This workspace has no links to view."} action={canDelete ? <a className="underline" href="#create-link">Go to create form</a> : undefined} />
+      : !entries.length && filtered ? <EmptyState title="No matches" description="Try another search or clear the filters." action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}/> : !entries.length ? <EmptyState title="No links yet" description={canDelete ? "Create your first link to start tracking clicks." : "This workspace has no links to view."} action={canDelete ? <Button onClick={create}>Go to create form</Button> : undefined} />
       : <table className="block w-full md:table md:table-fixed">
         <thead className="sr-only md:not-sr-only md:table-header-group"><tr>{['Short link','Destination','Clicks','Created','Expires','Actions'].map(label => <th key={label} scope="col" className="p-3 text-left text-sm">{label}</th>)}</tr></thead>
         <tbody className="block space-y-4 md:table-row-group md:space-y-0">{entries.map(entry => <tr key={entry.short_code} className="block rounded-lg border p-3 md:table-row md:rounded-none md:p-0">

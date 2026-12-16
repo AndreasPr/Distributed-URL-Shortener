@@ -18,7 +18,7 @@ const control = "min-h-11 rounded-md border bg-background px-3 py-2";
 export default function MembersPage() {
   const shared = useWorkspaceIdentity();
   return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
-    <SettingsNav /><h1 className="text-3xl font-semibold">Workspace members</h1>
+    <SettingsNav /><h2 className="text-lg font-bold">Workspace members</h2>
     {shared?.identity ? <Members key={shared.identity.workspace_id} /> : <p role="status">{shared?.error || "Checking workspace permissions…"}</p>}
   </main>;
 }
@@ -95,7 +95,7 @@ function Members() {
     {!owner && <p>Only workspace owners can invite, change roles or remove members. Your membership list is read-only.</p>}
     <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">Current members</h2>
     <p role="status">{message}</p>
-    {loading ? <p role="status">Loading members…</p> : error ? <div role="alert"><p>{error}</p><Button className="min-h-11" variant="outline" onClick={reload}>Retry</Button></div>
+    {loading ? <p className="screen-loading" role="status">Loading members…</p> : error ? <div role="alert"><p>{error}</p><Button className="min-h-11" variant="outline" onClick={reload}>Retry</Button></div>
       : !data.members.length ? <EmptyState title="No members available" description="Select a workspace you belong to." />
       : <table className="block w-full md:table" aria-label="Workspace members">
         <thead className="sr-only md:not-sr-only md:table-header-group"><tr><th className="p-3 text-left">Member</th><th className="p-3 text-left">Role</th><th className="p-3 text-left">Joined (UTC)</th>{owner && <th className="p-3 text-left">Manage</th>}</tr></thead>

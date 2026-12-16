@@ -33,25 +33,25 @@ Statuses: **exists-restyle** keeps an existing contract; **exists-differs** has 
 | `pages/StatusPage.tsx` | /health | implemented 15.14b | Sign-in required, no historical availability feed |
 | `pages/UseCasesPage.tsx` | /use-cases | implemented 15.14b | Preserve layout with supported capabilities |
 | `pages/admin/AdminCustomersPage.tsx` | none | out-of-scope | No customer CRM/list/support-note API; do not expose user data |
-| `pages/admin/AdminFlaggedPage.tsx` | /flagged | exists-differs (implemented 15.12i) | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
-| `pages/admin/AdminFlagsPage.tsx` | none | out-of-scope | GET /status exposes effective flags; no toggle API, configure env on host |
+| `pages/admin/AdminFlaggedPage.tsx` | /flagged | implemented 15.14c | GET /admin/flagged; POST /admin/flagged/{code}/review; reports/disable/suspend endpoints in trust.py |
+| `pages/admin/AdminFlagsPage.tsx` | /app/admin/flags | implemented 15.14c | Platform-admin controls, reason and confirmation. Sample data in demo. |
 | `pages/admin/AdminOverviewPage.tsx` | future admin overview | new-needs-backend | /admin/usage and /admin/activity/{code} partial only; no cluster/customer aggregates |
 | `pages/app/AnalyticsPage.tsx` | /analytics | exists-differs (implemented 15.12f) | Timestamp-only GET /analytics/{short_code}, latest-100 selector, local calendar chart/table; no visitor dimensions |
-| `pages/app/BioPage.tsx` | `/app/bio` | exists-differs | Workspace editor, real quotas and audited publication; Sample demo preview |
-| `pages/app/DashboardPage.tsx` | /dashboard | exists-differs | GET /urls; prototype aggregate metrics are simulated |
+| `pages/app/BioPage.tsx` | `/app/bio` | implemented 15.14c | Workspace editor, real quotas and audited publication; Sample demo preview |
+| `pages/app/DashboardPage.tsx` | /dashboard, /demo/dashboard | implemented 15.14c | Loaded-link statistics and top five, latest five rows, existing checklist. |
 | `pages/app/LinkDetailPage.tsx` | /links/[code], /demo/links/[code] | exists-differs (read-only detail implemented 15.12f) | Status/clicks plus latest-100 destination lookup; absent destination labelled. Edit/rules/password still need new contracts and are out of this step. |
-| `pages/app/LinksPage.tsx` | /dashboard | exists-differs | GET /urls, POST /shorten, DELETE /urls/{code}; edit/bulk/tags unavailable |
-| `pages/app/McpPage.tsx` | /app/mcp; /demo/app/mcp | implemented subset (15.13h) | Generated tools, private stdio setup and real creation-origin counts; no hosted registration, per-agent permissions or click attribution |
-| `pages/app/settings/AccountPage.tsx` | /account | exists-differs (implemented 15.12g) | Trusted shared /me; profile, export, confirmed global sign-out and existing typed DELETE gate; no fabricated fields |
-| `pages/app/settings/AuditPage.tsx` | /app/settings/audit | exists-differs (implemented 15.12h) | Existing workspace audit, owner/admin; labels and latest-100 limit, no fabricated history |
+| `pages/app/LinksPage.tsx` | /links, /demo/links | implemented 15.14c | Shared list, real filters, tags, archive, edit, CSV and QR. Exact /links requires sign-in. |
+| `pages/app/McpPage.tsx` | /app/mcp; /demo/app/mcp | implemented 15.14c | Generated tools, private stdio setup and real creation-origin counts; no hosted registration, per-agent permissions or click attribution |
+| `pages/app/settings/AccountPage.tsx` | /account | implemented 15.14c | Trusted shared /me; profile, export, confirmed global sign-out and existing typed DELETE gate; no fabricated fields |
+| `pages/app/settings/AuditPage.tsx` | /app/settings/audit | implemented 15.14c | Existing workspace audit, owner/admin; labels and latest-100 limit, no fabricated history |
 | `pages/app/settings/BillingPage.tsx` | none | out-of-scope | No paid plans, invoices or payment provider |
-| `pages/app/settings/KeysPage.tsx` | /app/keys, /api-keys | exists-differs (implemented 15.12g) | Real list/create/revoke; UTC metadata, role explanation and workspace-local one-time secret dialog |
-| `pages/app/settings/MembersPage.tsx` | /app/settings/members, /app/members | exists-differs (implemented 15.12h) | Real members, owner confirmations, pending invitations only; nullable role-gated identity fields |
-| `pages/app/settings/SettingsLayout.tsx` | SettingsNav on /settings, /account, /app/keys and /app/settings/{members,audit} | exists-differs (implemented 15.12g/h) | Appearance/Account/API keys/Members/Audit; demo Appearance only; existing auth guards retained |
-| `pages/app/settings/UsagePage.tsx` | usage UI | exists-differs | GET /admin/usage is PLATFORM ADMIN ONLY; tenant usage endpoint needed for ordinary users |
+| `pages/app/settings/KeysPage.tsx` | /app/keys, /api-keys | implemented 15.14c | Real list/create/revoke; UTC metadata, role explanation and workspace-local one-time secret dialog |
+| `pages/app/settings/MembersPage.tsx` | /app/settings/members, /app/members | implemented 15.14c | Real members, owner confirmations, pending invitations only; nullable role-gated identity fields |
+| `pages/app/settings/SettingsLayout.tsx` | SettingsNav on /settings, /account, /app/keys and /app/settings/{members,audit} | implemented 15.14c | Appearance/Account/API keys/Members/Audit; demo Appearance only; existing auth guards retained |
+| `pages/app/settings/UsagePage.tsx` | /settings#usage | implemented 15.14c | Tenant GET /workspaces/{id}/usage, independent of platform-admin usage. |
 | `pages/app/settings/WebhooksPage.tsx` | none | new-needs-backend | No webhook subscriptions/delivery logs/retry API |
-| `pages/auth/LoginPage.tsx` | /login | exists-differs | Supabase SSR/PKCE; /me, not prototype mock login |
-| `pages/auth/OnboardingPage.tsx` | existing onboarding checklist | exists-differs (implemented 15.12h) | GET /me, GET/POST /workspaces; do not invent completed setup |
+| `pages/auth/LoginPage.tsx` | /login, /signup | implemented 15.14c | Supabase SSR and PKCE with the configured email and CAPTCHA gates. |
+| `pages/auth/OnboardingPage.tsx` | /dashboard | implemented 15.14c | In-memory workspace checklist, no extra route. |
 | `pages/legal/AupPage.tsx` | /aup | implemented 15.14b | Existing prohibited uses and moderation |
 | `pages/legal/CookiesPage.tsx` | /cookies | implemented 15.14b | Session storage and theme |
 | `pages/legal/DpaPage.tsx` | none | out-of-scope | No signed DPA or compliance commitment |
@@ -145,16 +145,16 @@ Every reusable source is inventoried below. No component is approved for wholesa
 |---|---|---|
 | `components/.DS_Store` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/common/PageStateSimulator.tsx` | new-UI-only | Development /design only; never override actual request errors |
-| `components/links/CreateEditLinkModal.tsx` | new-needs-backend | Create exists, but edit/tags/rules/bulk do not; see feature gaps below |
-| `components/links/CsvImportModal.tsx` | new-needs-backend | Create exists, but edit/tags/rules/bulk do not; see feature gaps below |
+| `components/links/CreateEditLinkModal.tsx` | implemented 15.14c | Shared create form and separate edit protections |
+| `components/links/CsvImportModal.tsx` | implemented 15.14c | Validated CSV import with confirmation |
 | `components/links/QrCodeModal.tsx` | implemented: QrDialog | Real local encoder, SVG/PNG exports, fixed quiet zone, demo.invalid samples; prototype grid not reused |
-| `components/links/UtmBuilderModal.tsx` | new-UI-only | Local generation/URL builder only; preserve destination validation and do not contact external renderers |
-| `components/navigation/CommandPalette.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
+| `components/links/UtmBuilderModal.tsx` | implemented 15.14c | UTM disclosure inside the create dialog |
+| `components/navigation/CommandPalette.tsx` | implemented 15.14c | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/navigation/MarketingFooter.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/navigation/MarketingHeader.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
-| `components/navigation/Sidebar.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
-| `components/navigation/Topbar.tsx` | exists-restyle | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
-| `components/navigation/WorkspaceSwitcher.tsx` | exists-restyle (implemented 15.12h) | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
+| `components/navigation/Sidebar.tsx` | implemented 15.14c | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
+| `components/navigation/Topbar.tsx` | implemented 15.14c | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
+| `components/navigation/WorkspaceSwitcher.tsx` | implemented 15.14c | Existing Relaymark UI primitives/shell; retain keyboard, focus, ARIA and theme behavior |
 | `components/showcase/AdminPreview.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
 | `components/showcase/AppShellSlot.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
 | `components/showcase/ComponentShowcase.tsx` | new-UI-only | Optional /design examples only, never fake admin/marketing metrics in live UI |
@@ -439,3 +439,7 @@ billing or abuse. See ADR 0063 and design-agent-attribution-verification.md.
 ### 15.13i — Quick shorten
 
 Landing card and sample implemented behind service controls. Public creation ships off. The demo is in memory. Only platform moderators see anonymous origins in the queue. See [verification](design-anonymous-shorten-verification.md).
+
+### 15.14c app route inventory
+
+The reference route table above describes the prototype. Relaymark now serves the protected overview at `/dashboard` and the full list at `/links`, with local samples at `/demo/dashboard` and `/demo/links`. Detail still uses `/links/[code]`. Usage is a fragment at `/settings#usage`. See the [app comparison](design-fidelity-app-report.md) for the measured scope.

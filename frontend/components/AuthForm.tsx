@@ -2,6 +2,7 @@
 import { serviceSnapshot, subscribeService } from "../lib/reliability";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { designFont } from "../lib/design-font";
 import { browserAuth } from "../lib/auth/browser";
 import { safeNext } from "../lib/auth/redirect";
 import { Button } from "./ui/button";
@@ -13,8 +14,8 @@ export type AuthAction =
   | "forgot-password"
   | "reset-password";
 const titles = {
-  login: "Welcome back",
-  signup: "Create your account",
+  login: "Sign in to Relaymark",
+  signup: "Create your developer account",
   "forgot-password": "Forgot your password?",
   "reset-password": "Choose a new password",
 };
@@ -126,8 +127,8 @@ export function AuthForm({
     }
   }
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6 sm:py-16">
-      <h1 className="text-3xl font-semibold">{titles[action]}</h1>
+    <main data-design={action==="login"||action==="signup"?"v2":undefined} className={action==="login"||action==="signup"?designFont.variable+" mx-auto my-10 w-[calc(100%-2rem)] max-w-md space-y-6 rounded-2xl border bg-card p-6 shadow-sm sm:p-8":"mx-auto max-w-md space-y-6 p-6 sm:py-16"}>
+      <h1 className={action==="login"||action==="signup"?"text-center text-2xl font-bold tracking-tight":"text-3xl font-semibold"}>{titles[action]}</h1>
       {(action === "login" || action === "signup") && (
         <div className="grid gap-3">
           <Button disabled={busy || signupClosed} onClick={() => oauth("github")}>

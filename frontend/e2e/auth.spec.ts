@@ -37,7 +37,7 @@ test("cookie login, workspace switch, forbidden role and rate limit message", as
     .selectOption({ label: "Team" });
   await expect(page.getByText("http://127.0.0.1:3199/team-code", { exact: true })).toBeVisible();
   await expect(page.getByText("http://127.0.0.1:3199/personal-code", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Long URL").fill("https://example.com/test");
+  await page.getByRole('button',{name:'Create link',exact:true}).click();await page.getByLabel("Long URL").fill("https://example.com/test");
   await page.getByRole("button", { name: "Shorten", exact: true }).click();
   await expect(
     page.getByText("Too many requests.", { exact: false }),

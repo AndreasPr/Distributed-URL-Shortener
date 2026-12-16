@@ -15,7 +15,7 @@ export default function SettingsPage() {
   return (
     <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
       <SettingsNav />
-      <h1 className="text-3xl font-semibold">Settings</h1>
+      <h2 className="text-lg font-bold">Settings</h2>
       <section className="space-y-4 rounded-xl border bg-card p-6">
         <h2 className="text-xl font-semibold">Appearance</h2>
         <p className="text-muted-foreground">

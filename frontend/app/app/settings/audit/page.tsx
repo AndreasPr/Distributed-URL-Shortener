@@ -13,7 +13,7 @@ export default function AuditPage() {
   const shared = useWorkspaceIdentity();
   const identity = shared?.identity;
   return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
-    <SettingsNav /><h1 className="text-3xl font-semibold">Workspace audit</h1>
+    <SettingsNav /><h2 className="text-lg font-bold">Workspace audit</h2>
     {!identity ? <p role="status">{shared?.error || "Checking workspace permissions…"}</p>
       : !["owner", "admin"].includes(identity.role) ? <p>Only workspace owners and admins can read the audit log. Ask an owner or admin for access.</p>
       : <Audit key={identity.workspace_id} workspace={identity.workspace_id} />}
@@ -41,7 +41,7 @@ function Audit({workspace}: {workspace: string}) {
     <select id="audit-limit" className="min-h-11 rounded-md border bg-background p-2" value={limit} onChange={event => { setState(previous => ({...previous, loading:true, rows:[]})); setLimit(Number(event.target.value) as 25 | 50 | 100); }}>
       {[25, 50, 100].map(value => <option key={value}>{value}</option>)}
     </select>
-    {state.loading ? <p role="status">Loading audit…</p> : state.error ? <div role="alert"><p>{state.error}</p><Button className="min-h-11" variant="outline" onClick={() => {setState(previous => ({...previous, loading:true}));setRetry(value => value + 1);}}>Retry</Button></div>
+    {state.loading ? <p className="screen-loading" role="status">Loading audit…</p> : state.error ? <div role="alert"><p>{state.error}</p><Button className="min-h-11" variant="outline" onClick={() => {setState(previous => ({...previous, loading:true}));setRetry(value => value + 1);}}>Retry</Button></div>
       : <>{state.identityError && <p role="status">Member names are unavailable; identifiers are shown instead.</p>}
         {!state.rows.length ? <EmptyState title="No audit events yet" description="Recorded workspace changes will appear here." /> :
           <table className="block w-full md:table" aria-label="Workspace audit events">

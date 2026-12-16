@@ -54,7 +54,7 @@ export default function Account() {
   }
   return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-3xl p-4 sm:p-8 space-y-6`}>
     <SettingsNav />
-    <h1 className="text-3xl font-semibold">Account</h1>
+    <h2 className="text-lg font-bold">Account</h2>
     <p role="status" aria-live="polite">{message || shared?.error}</p>
     <section aria-labelledby="profile-title" className="rounded-xl border bg-card p-5 space-y-4">
       <h2 id="profile-title" className="text-xl font-semibold">Profile</h2>
