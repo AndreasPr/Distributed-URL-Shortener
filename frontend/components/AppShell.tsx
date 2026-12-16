@@ -122,8 +122,8 @@ export function AppShell({
     return (
       <>
         <header className="p-4">
-          <Link href="/" prefetch={false}>
-            Relaymark
+          <Link href="/" prefetch={false} className="brand-name">
+            <BrandMark /> Relaymark
           </Link>
         </header>
         {children}
@@ -192,9 +192,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       router.push(pathFor("/dashboard"));
   }
   const [collapsed, setCollapsed] = useState(false);
-  const legacyDemo = ["/demo", "/demo/design"].includes(pathname);
-  const scope = legacyDemo ? {} : { "data-design": "v2" };
-  const font = legacyDemo ? "" : designFont.variable;
+  const scope = { "data-design": "v2" };
+  const font = designFont.variable;
   const [generation, setGeneration] = useState(0);
   useEffect(() => {
     const change = () => {
@@ -221,8 +220,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     return (
       <>
         <header className="flex items-center justify-between border-b p-4">
-          <Link href="/" className="font-semibold">
-            Relaymark
+          <Link href="/" className="brand-name">
+            <BrandMark /> Relaymark
           </Link>
           <SessionLink />
         </header>
@@ -233,7 +232,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <>
       <Link
         href="/"
-        className="flex items-center gap-3 px-2 py-4 text-sm font-bold tracking-tight"
+        className="brand-name px-2 py-4"
         onClick={() => setMenu(false)}
       >
         <BrandMark />
@@ -306,6 +305,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {...scope}
             className={`${font} sticky top-0 z-30 flex items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:px-8 min-h-16 flex-wrap py-2`}
           >
+            <BrandMark small />
             <Dialog open={menu} onOpenChange={setMenu}>
               <DialogTrigger asChild>
                 <Button

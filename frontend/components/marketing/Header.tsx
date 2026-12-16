@@ -39,7 +39,7 @@ export function MarketingHeader() {
         href={href}
         onClick={() => setOpen(false)}
         aria-current={path === href ? "page" : undefined}
-        className="inline-flex items-center whitespace-nowrap hover:text-slate-900 dark:hover:text-white aria-[current]:font-semibold aria-[current]:text-blue-700 dark:aria-[current]:text-blue-400"
+        className="inline-flex items-center whitespace-nowrap hover:text-foreground dark:hover:text-paper aria-[current]:font-semibold aria-[current]:text-primary"
       >
         {label}
       </Link>
@@ -47,7 +47,7 @@ export function MarketingHeader() {
   }
   return (
     <header
-      className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#07080c]/95 backdrop-blur-md"
+      className="sticky top-0 z-40 w-full border-b border-divider bg-paper/95 dark:bg-background/95 backdrop-blur-md"
       onKeyDown={(e) => {
         if (!open) return;
         if (e.key === "Escape") {
@@ -75,14 +75,14 @@ export function MarketingHeader() {
         <Link
           href="/"
           aria-label="Relaymark home"
-          className="group flex items-center gap-2.5 text-base font-bold tracking-tight"
+          className="group brand-name"
         >
           <Mark />
           <span>Relaymark</span>
         </Link>
         <nav
           aria-label="Main navigation"
-          className="hidden lg:flex gap-4 xl:gap-6 text-xs font-medium text-slate-600 dark:text-slate-400"
+          className="hidden lg:flex gap-4 xl:gap-6 text-xs font-medium text-muted-foreground"
         >
           {nav(links)}
         </nav>

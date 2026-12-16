@@ -26,7 +26,7 @@ export function LegalPage({
         id="policy"
         className="w-full max-w-7xl mx-auto py-8 sm:py-12 px-4 sm:px-6 space-y-8"
       >
-        <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-xs">
+        <div className="p-4 rounded-xl border border-warning bg-warning-surface text-warning flex items-start gap-3 shadow-xs">
           <AlertTriangle className="size-5 shrink-0" />
           <div className="space-y-1">
             <strong className="text-sm">Draft policy</strong>
@@ -50,7 +50,7 @@ export function LegalPage({
         >
           {policies.map((p) => (
             <Link
-              className="inline-flex items-center text-xs font-medium rounded-lg px-3 bg-muted aria-[current]:bg-blue-600 aria-[current]:text-white"
+              className="inline-flex items-center text-xs font-medium rounded-lg px-3 bg-muted aria-[current]:bg-brand aria-[current]:text-paper"
               aria-current={p === path ? "page" : undefined}
               key={p}
               href={p}

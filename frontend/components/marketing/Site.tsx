@@ -37,10 +37,10 @@ const columns = {
 };
 function MarketingFooter() {
   return (
-    <footer className="border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#07080c] py-12 px-4 sm:px-6 text-xs text-slate-600 dark:text-slate-400">
+    <footer className="border-t border-divider bg-background py-12 px-4 sm:px-6 text-xs text-muted-foreground">
       <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-5 gap-8">
         <div className="space-y-3 col-span-2 lg:col-span-1">
-          <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+          <div className="brand-name text-foreground">
             <Mark small />
             Relaymark
           </div>
@@ -48,7 +48,7 @@ function MarketingFooter() {
             Manage short links, QR codes and bio pages in a workspace or through
             the API and MCP server.
           </p>
-          <p className="text-[11px] text-emerald-800 dark:text-emerald-400 font-medium">
+          <p className="text-[11px] text-success font-medium">
             ● Free plan available
           </p>
         </div>
@@ -71,7 +71,7 @@ function MarketingFooter() {
       </div>
       <div className="max-w-7xl mx-auto mt-8 pt-6 border-t flex flex-wrap justify-between gap-3 text-[11px]">
         <span>© Relaymark</span>
-        <span className="font-mono text-amber-800 dark:text-amber-400">
+        <span className="font-mono text-warning">
           Free-tier hosting · The server may sleep between visits. Quotas apply.
         </span>
         <div className="flex gap-3">

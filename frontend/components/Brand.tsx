@@ -1,26 +1,45 @@
-export function BrandMark({ className = "size-9" }: { className?: string }) {
+// Literal SVG paint fallbacks also work in standalone icons and next/og.
+export const brand = {
+  blue: "#1d4ed8",
+  white: "#ffffff",
+  night: "#07080c",
+  sky: "#93c5fd",
+};
+
+// QR output colors are user choices independent of the current UI theme.
+export const qrInk = { Black: "#000000", Forest: "#065f46", Violet: "#6d28d9" };
+
+export function BrandMark({
+  small = false,
+  size = small ? 24 : 32,
+}: {
+  small?: boolean;
+  size?: number;
+}) {
   return (
     <svg
-      viewBox="0 0 40 40"
-      className={className}
-      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      data-brand-mark=""
       aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
     >
-      <rect
-        width="40"
-        height="40"
-        rx="12"
-        fill="currentColor"
-        className="text-primary"
-      />
-      <path
-        d="M11 15h11a5 5 0 0 1 0 10H11m0 0 5-5m-5 5 5 5M29 15l-5-5m5 5-5 5"
-        stroke="currentColor"
-        className="text-primary-foreground"
-        strokeWidth="2.5"
+      <rect width="32" height="32" rx="8" fill={brand.blue} />
+      <g
+        transform="translate(7 7) scale(.75)"
+        stroke={brand.white}
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
+      >
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="18" cy="18" r="3" />
+        <path d="M8.5 7.5L15.5 14.5" />
+        <path d="M14 6H18V10" />
+        <path d="M10 18H6V14" />
+      </g>
     </svg>
   );
 }

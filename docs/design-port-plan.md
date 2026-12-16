@@ -264,7 +264,7 @@ Replacing Next with BrowserRouter breaks proxy/session/SSR/metadata/CSP assumpti
 
 ## Step 15.12b status (2026-11-19)
 
-Tokens, typography and button/badge/card/input/table/tabs/dialog/skeleton: **implemented for /design review only** via scoped styles on existing primitives. EmptyState, StatCard and CodeBlock: **implemented UI-only /design examples**. DesignSystemPage mapping is now an implemented opt-in gallery; all other route mappings above remain proposed. `/demo/design` stays v1. No production route migration, PageStateSimulator, backend feature or prototype dependency was adopted. See [token documentation](design-tokens.md) and [verification](design-tokens-verification.md).
+The palette is global as of [15.14d](adr/0066-single-palette-and-brand-mark.md). Both `/design` and `/demo/design` use the v2 gallery. Component geometry and local typography still use scoped styles. EmptyState, StatCard and CodeBlock remain available without importing the prototype.
 
 ## Step 15.14b public routes
 
@@ -278,7 +278,7 @@ Changelog uses selected actual merge PRs #70, #72–77, #79–83 and their origi
 
 ## Step 15.12d status (2026-11-21)
 
-**Implemented shell chrome:** the real sidebar, topbar, mobile drawer and command palette opt into v2 and the bundled local font; the content parent remains v1. Desktop collapse is memory-only. Review queue navigation consumes the shared `/me` platform-admin flag; demo keeps its v1 chrome, sample review queue and in-memory data. Create link resolves to the dashboard form in both modes. Account and Free plan limits are real palette destinations, not simulated actions.
+**Implemented shell chrome:** the real sidebar, topbar, mobile drawer and command palette opt into v2 and the bundled local font; the content parent inherits the global palette without a component wrapper. Desktop collapse is memory-only. Review queue navigation consumes the shared `/me` platform-admin flag; demo uses the same chrome and keeps its sample review queue and in-memory data. Create link resolves to the dashboard form in both modes. Account and Free plan limits are real palette destinations, not simulated actions.
 
 **Implemented public mobile navigation:** below sm, PublicHeader is an accessible disclosure with Escape/focus return. Desktop links and legacy auth/legal/report headers are preserved. No page-content, backend, dependency or API-client change. See [shell verification](design-shell-verification.md) and [ADR 0050](adr/0050-shared-shell-identity.md). Page contents and remaining migration steps stay proposed.
 

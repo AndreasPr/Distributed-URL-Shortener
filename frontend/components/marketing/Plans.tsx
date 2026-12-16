@@ -59,7 +59,7 @@ function PricingCard({
       data-plan={name}
       className={
         "panel relative overflow-visible gap-0 p-6 justify-between " +
-        (active ? "border-blue-600! ring-blue-500" : "ring-0")
+        (active ? "border-primary! ring-ring" : "ring-0")
       }
     >
       <div>
@@ -69,7 +69,7 @@ function PricingCard({
           </div>
         )}
         <h3 className="text-base font-bold">{name}</h3>
-        <p className="mt-1 text-xs text-blue-700 dark:text-blue-400 font-medium">
+        <p className="mt-1 text-xs text-primary font-medium">
           {plans[name][0]}
         </p>
         <p className="mt-2 text-xs font-medium text-muted-foreground leading-relaxed min-h-9">
@@ -161,8 +161,8 @@ export function Pricing() {
                 aria-checked={false}
                 className="w-11"
               >
-                <span className="block rounded-full bg-slate-300 dark:bg-slate-700 p-1">
-                  <span className="block rounded-full bg-white size-4" />
+                <span className="block rounded-full bg-border dark:bg-terminal-panel p-1">
+                  <span className="block rounded-full bg-paper size-4" />
                 </span>
               </button>{" "}
               Annual <Label>Planned</Label>
@@ -171,7 +171,7 @@ export function Pricing() {
           </div>
         ))}
       />
-      <div className="p-4 rounded-lg border border-amber-300 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/20 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200 max-w-3xl mx-auto">
+      <div className="p-4 rounded-lg border border-warning dark:border-warning/50 bg-warning-surface dark:bg-warning-surface/20 flex items-start gap-3 text-xs text-warning max-w-3xl mx-auto">
         <AlertTriangle className="size-4 shrink-0" aria-hidden />
         <div className="space-y-1">
           <p className="font-semibold">How creation limits work</p>
@@ -220,7 +220,7 @@ export function Pricing() {
                       <>
                         <Check
                           aria-hidden
-                          className="size-4 text-emerald-700 dark:text-emerald-400"
+                          className="size-4 text-success"
                         />
                         <span className="sr-only">Included</span>
                       </>

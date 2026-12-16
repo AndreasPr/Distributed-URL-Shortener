@@ -28,7 +28,7 @@ export function Action({
         (large ? "px-6 text-sm " : "px-4 text-xs ") +
         (outline
           ? "border bg-card text-foreground hover:bg-muted"
-          : "bg-blue-600 text-white hover:bg-blue-700")
+          : "bg-brand text-paper hover:bg-brand-hover")
       }
     >
       <Link href={href}>
@@ -51,7 +51,7 @@ export function Label({
         "text-[10px] font-semibold tracking-wider " +
         (neutral
           ? "bg-muted text-muted-foreground"
-          : "bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300")
+          : "bg-accent text-primary")
       }
     >
       {children}

@@ -1,5 +1,6 @@
 "use client";
 
+import { brand, qrInk } from "./Brand";
 import { Copy, Download } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -73,7 +74,7 @@ function QuickForm({ nonce, sample }: { nonce: string; sample: boolean }) {
         "../lib/qr-code"
       );
       const canvas = document.createElement("canvas");
-      drawPng(canvas, buildMatrix(url), 512, "#000000", "#ffffff");
+      drawPng(canvas, buildMatrix(url), 512, qrInk.Black, brand.white);
       const a = document.createElement("a");
       a.download = qrFilename(result.short_code, "png");
       a.href = canvas.toDataURL("image/png");
@@ -137,7 +138,7 @@ function QuickForm({ nonce, sample }: { nonce: string; sample: boolean }) {
           />
           <Button
             className={
-              sample ? "min-h-11" : "h-12 px-6 text-sm bg-blue-600 text-white"
+              sample ? "min-h-11" : "h-12 px-6 text-sm bg-brand text-paper"
             }
             disabled={busy || (!sample && !token)}
           >
@@ -160,7 +161,7 @@ function QuickForm({ nonce, sample }: { nonce: string; sample: boolean }) {
       </p>
       {result && url && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-primary bg-accent dark:bg-accent/20">
             {sample ? (
               <p className="break-all select-all">{url}</p>
             ) : (

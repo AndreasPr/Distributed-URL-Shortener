@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://distributed-url-shortener-two.vercel.app'),
   title: 'Relaymark | Links with clarity',
   description: 'Explore a browser-only demo of an event-driven URL shortener with analytics and abuse review. Run the real stack locally.',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
   openGraph: { title: 'Relaymark', description: 'Explore the interface. Run the real stack locally.', images: ['/opengraph-image'] },
   twitter: { card: 'summary_large_image' },
 }

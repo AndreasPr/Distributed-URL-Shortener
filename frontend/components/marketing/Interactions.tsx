@@ -27,8 +27,8 @@ export function Panels({
           aria-label={label}
           className={
             code
-              ? "max-w-full overflow-auto bg-slate-800 border-slate-700!"
-              : "rounded-xl p-1.5 max-w-full overflow-auto bg-slate-100 dark:bg-white/5"
+              ? "max-w-full overflow-auto bg-terminal-panel border-terminal-border!"
+              : "rounded-xl p-1.5 max-w-full overflow-auto bg-muted dark:bg-paper/5"
           }
         >
           {names.map((name, i) => (
@@ -38,10 +38,7 @@ export function Panels({
               className={
                 "shrink-0 text-xs font-semibold cursor-pointer transition-colors focus-visible:-outline-offset-4 " +
                 (code
-                  ? "text-slate-300 hover:text-white data-[state=active]:text-white " +
-                    (i
-                      ? "data-[state=active]:bg-indigo-600"
-                      : "data-[state=active]:bg-blue-600")
+                  ? "text-terminal-muted hover:text-paper data-[state=active]:text-paper data-[state=active]:bg-brand"
                   : "px-4 hover:text-foreground")
               }
             >
@@ -56,7 +53,7 @@ export function Panels({
           ))}
         </TabsList>
         {code && (
-          <span className="hidden sm:inline font-mono text-[11px] text-slate-300">
+          <span className="hidden sm:inline font-mono text-[11px] text-terminal-muted">
             Write access required
           </span>
         )}

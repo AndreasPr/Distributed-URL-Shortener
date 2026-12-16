@@ -1,4 +1,5 @@
 "use client";
+import { BrandMark } from "./Brand";
 import { useDemoMode } from "../lib/auth/demo-route";
 import Link from "next/link";
 import { designFont } from "../lib/design-font";
@@ -22,8 +23,8 @@ export function Onboarding() {
     return () => { window.removeEventListener("onboarding", update); window.removeEventListener("workspace-changed", reset); };
   }, []);
   return (
-    <section data-design={demo ? undefined : "v2"} aria-label="First-run checklist" className={`${demo ? "" : designFont.variable} space-y-3 rounded-xl border bg-card p-4`}>
-      <h2 className="text-xl font-semibold">Get started</h2>
+    <section data-design="v2" aria-label="First-run checklist" className={`${designFont.variable} space-y-3 rounded-xl border bg-card p-4`}>
+      <h2 className="text-xl font-semibold flex items-center gap-2"><BrandMark small />Get started</h2>
       {viewer && <p>Your viewer role can read links and analytics, but cannot create links. Ask an owner to change your role if needed.</p>}
       <ul className="space-y-2">
         {[

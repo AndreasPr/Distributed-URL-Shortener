@@ -12,7 +12,7 @@ export default function Page() {
         <div className="ml-3 border-l space-y-10">
           {changelog.map((item) => (
             <article key={item.pr} className="pl-7 relative space-y-2">
-              <span className="absolute -left-1.5 top-1 size-3 rounded-full bg-blue-600" />
+              <span className="absolute -left-1.5 top-1 size-3 rounded-full bg-brand" />
               <time className="text-xs font-mono text-muted-foreground">
                 {item.date}
               </time>
