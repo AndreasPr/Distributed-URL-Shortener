@@ -155,3 +155,14 @@ The new `frontend/e2e/app-fidelity.spec.ts` covers mixed, absent and empty agent
 ## Supporting changes outside the brief
 
 [ADR 0065](adr/0065-app-fidelity-measurement.md) and its [index entry](adr/README.md) document the two approved decisions. No backend, migration, API contract or dependency changes.
+
+## 15.14d — Palette and heading follow-up
+
+The comparison above records the original 15.14c measurements. [ADR 0066](adr/0066-single-palette-and-brand-mark.md) supersedes the palette scoping rule. The global defaults now reach unwrapped pages, portals, both demo entry points and system pages. Marketing and the workspace frame no longer override the primary color. The desktop and mobile demo snapshots cover the new square, blue controls and neutral surfaces.
+
+- Analytics uses a 20 px, 700 heading and 24 px section spacing. Its range picker keeps the accessible native select styled as a selected control for the real 7, 30 and 90 day windows (reason 4). No unsupported live range or latency badge appears (reason 1).
+- Link detail uses the requested 20 px, 700 heading even though the historical desktop probe measured a 24 px code. The breadcrumb links to the real or sample list. The underlined analytics control and QR dialog preserve the existing interactions without introducing a separate QR destination (reason 4).
+- The dark developer panel uses light terminal text in both themes. The light warning text on that panel measured 2.6:1 in axe (reason 3). Status colors elsewhere remain semantic. User-selected bio and printed QR colors stay independent (reason 4).
+- The public bio 404 uses its own static mark to preserve the session-free boundary (reason 4). The mark in a branded Studio frame sits below the QR quiet zone. The same SVG is used for both color schemes.
+
+Browser verification uses the local production build, fixture identity and both themes. The heading checks measure computed size and weight. They do not establish pixel parity or remeasure the old document offsets.

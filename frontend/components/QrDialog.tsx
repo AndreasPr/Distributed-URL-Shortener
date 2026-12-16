@@ -1,4 +1,5 @@
 'use client';
+import { brand, qrInk } from "./Brand";
 import { useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { buildMatrix, drawPng, qrFilename, renderSvg, validColors, type Correction } from '../lib/qr-code';
@@ -17,7 +18,7 @@ export function QrDialog({code,passwordProtected=false}: {code: string; password
 function QrContents({code,passwordProtected=false}: {code: string; passwordProtected?: boolean}) {
   const demo = useDemoMode(), id = useId();
   const url = demo ? `https://demo.invalid/${encodeURIComponent(code)}` : shortLink(code);
-  const [foreground, setForeground] = useState('#000000'), [background, setBackground] = useState('#ffffff');
+  const [foreground, setForeground] = useState(qrInk.Black), [background, setBackground] = useState(brand.white);
   const [level, setLevel] = useState<Correction>('M'), [size, setSize] = useState<256 | 512 | 1024>(512);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const result = useMemo(() => { try { return {matrix: buildMatrix(url, level), error: ''}; } catch { return {matrix: null, error: 'QR unavailable. Configure a valid HTTP or HTTPS short URL (maximum 2048 characters).'}; } }, [url, level]);
@@ -54,7 +55,7 @@ function QrContents({code,passwordProtected=false}: {code: string; passwordProte
       <label htmlFor={`${id}-fg`}>Foreground<input id={`${id}-fg`} className="block min-h-11 w-full" type="color" value={foreground} onChange={e => setForeground(e.target.value)}/></label>
       <label htmlFor={`${id}-bg`}>Background<input id={`${id}-bg`} className="block min-h-11 w-full" type="color" value={background} onChange={e => setBackground(e.target.value)}/></label>
     </div>
-    <Button className="min-h-11" variant="outline" onClick={() => { setForeground('#000000');setBackground('#ffffff'); }}>Reset colors</Button>
+    <Button className="min-h-11" variant="outline" onClick={() => { setForeground(qrInk.Black);setBackground(brand.white); }}>Reset colors</Button>
     <label htmlFor={`${id}-ecc`}>Error correction<select id={`${id}-ecc`} className="block min-h-11 w-full rounded border bg-background px-2" value={level} onChange={e => setLevel(e.target.value as Correction)}>{['L','M','Q','H'].map(value => <option key={value}>{value}</option>)}</select></label>
     <label htmlFor={`${id}-size`}>PNG size<select id={`${id}-size`} className="block min-h-11 w-full rounded border bg-background px-2" value={size} onChange={e => setSize(Number(e.target.value) as 256 | 512 | 1024)}>{[256,512,1024].map(value => <option key={value} value={value}>{value} px</option>)}</select></label>
     {!colorsOK && <p role="alert">Use a foreground darker than the background with at least 4:1 contrast. Inverted or low-contrast QR codes may not scan.</p>}

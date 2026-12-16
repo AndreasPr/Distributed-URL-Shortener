@@ -96,9 +96,9 @@ for (const theme of ['light', 'dark']) test(`v2 design isolation, contrast and p
   expect(await page.locator('#main-content').evaluate(el => el.closest('[data-design]'))).toBeNull()
   for (const path of ['/demo', '/demo/design']) {
     await page.goto(path)
-    await expect(page.locator('[data-design="v2"]')).toHaveCount(0)
+    await expect(page.locator('header[data-design="v2"]')).toBeVisible()
     const primary = await page.locator('body').evaluate(el => getComputedStyle(el).getPropertyValue('--primary').trim())
-    expect(primary).toBe(theme === 'light' ? '#0f766e' : '#5eead4')
+    expect(primary).toBe(theme === 'light' ? '#1d4ed8' : '#93c5fd')
   }
 })
 

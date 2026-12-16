@@ -12,7 +12,7 @@ function luminance(hex) {
   return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
 }
 function ratio(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
-for (const selector of ['[data-design="v2"] {', '.dark [data-design="v2"] {']) {
+for (const selector of [':root {', '.dark {']) {
   test(`AA token pairs ${selector}`, () => {
     const t = tokens(selector);
     for (const [fg, bg] of [['foreground', 'background'], ['card-foreground', 'card'], ['popover-foreground', 'popover'], ['primary-foreground', 'primary'], ['secondary-foreground', 'secondary'], ['muted-foreground', 'muted'], ['muted-foreground', 'card'], ['accent-foreground', 'accent'], ['destructive', 'background']]) assert.ok(ratio(t[fg], t[bg]) >= 4.5, `${fg}/${bg}`);
@@ -23,7 +23,7 @@ test('v2 style rules are scoped and no prototype imports are used', () => {
   const rules = css.split('/* Design v2')[1];
   for (const match of rules.matchAll(/([^{}]+)\{/g)) for (const selector of match[1].split(',')) assert.ok(selector.includes('[data-design="v2"]'), selector);
   const page = fs.readFileSync(path.join(__dirname, '../app/design/page.tsx'), 'utf8');
-  assert.ok(page.includes('usePathname() === "/design"'));
+  assert.ok(page.includes('["/design", "/demo/design"].includes(usePathname())'));
   assert.ok(page.includes('next/font/local'));
   assert.ok(!page.includes('docs/design-reference'));
 });

@@ -53,7 +53,7 @@ const designFont = localFont({
   variable: "--font-design", display: "swap", weight: "100 900",
 });
 export default function DesignPage() {
-  const v2 = usePathname() === "/design";
+  const v2 = ["/design", "/demo/design"].includes(usePathname());
   return (
     <main data-design={v2 ? "v2" : undefined} className={`mx-auto max-w-6xl space-y-8 p-4 sm:p-4 sm:p-8 ${v2 ? designFont.variable : ""}`}>
       <header className="space-y-3">
@@ -223,7 +223,7 @@ export default function DesignPage() {
                 Semantic color
               </CardTitle>
               <CardDescription>
-                {v2 ? "Blue accent, neutral surfaces; scoped to this gallery." : "One teal accent; colors adapt together."}
+                Blue accent, neutral surfaces.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -1,32 +1,20 @@
 /* Workspace frame. Keep marketing, public bio and the gallery independent. */
 [data-app-shell] > aside {
-  background: #fff;
-  border-color: #e2e8f0;
-}
-.dark [data-app-shell] > aside {
-  background: #0d1018;
-  border-color: #ffffff1a;
+  background: var(--card);
+  border-color: var(--divider);
 }
 [data-app-shell] > div > header {
-  background: #fffffff2;
-  border-color: #e2e8f0;
-}
-.dark [data-app-shell] > div > header {
-  background: #07080cf2;
-  border-color: #ffffff1a;
+  background: color-mix(in srgb, var(--card) 95%, transparent);
+  border-color: var(--divider);
 }
 [data-app-shell] :is(header, aside) button {
   min-height: 44px;
   min-width: 44px;
 }
 [data-app-shell] nav[aria-label="Main navigation"] a[aria-current] {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--accent);
+  color: var(--primary);
   font-weight: 600;
-}
-.dark [data-app-shell] nav[aria-label="Main navigation"] a[aria-current] {
-  background: #172554;
-  color: #bfdbfe;
 }
 [data-app-shell="screen"] #main-content > main {
   width: 100%;
@@ -35,12 +23,6 @@
   min-height: 100dvh;
   padding: clamp(1rem, 3vw, 2rem);
   font-size: 0.875rem;
-  --v2-shadow-card: 0 1px 2px #0f172a0d;
-}
-.dark [data-app-shell="screen"] #main-content > main {
-  --background: #07080c;
-  --card: #101219;
-  --muted: #1e2430;
 }
 [data-app-shell="screen"] main h1 {
   font-size: 1.25rem;
@@ -56,13 +38,7 @@
 [data-app-shell="screen"]
   main
   :is(section, article, [data-slot="card"], nav, li, th, td) {
-  border-color: #e2e8f0;
-}
-.dark
-  [data-app-shell="screen"]
-  main
-  :is(section, article, [data-slot="card"], nav, li, th, td) {
-  border-color: #ffffff1a;
+  border-color: var(--divider);
 }
 [data-app-shell="screen"]
   main

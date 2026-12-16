@@ -13,7 +13,7 @@ export function AnalyticsResults({ data }: {data: Analytics}) {
   const [table,setTable] = useState(false);
   const [now] = useState(() => new Date());
   const result = useMemo(() => analyticsSeries(data.timestamps,days,now),[data.timestamps,days,now]);
-  return <section className="space-y-5" aria-label="Click analytics">
+  return <section className="space-y-6" aria-label="Click analytics">
     <p className="break-all font-mono">{data.short_code}</p>
     <p className="text-sm">Time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone}. Days follow your local calendar.</p>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -24,7 +24,7 @@ export function AnalyticsResults({ data }: {data: Analytics}) {
       <StatCard title="Last click" value={result.last ? formatDate(result.last) : 'None'} description="From valid recorded timestamps" />
       <StatCard title="Peak day" value={result.peak ? `${result.peak.day} (${result.peak.clicks})` : 'None'} description="Within the selected window; earliest day wins ties" />
     </div>
-    <label className="block">Visible window <select className="ml-2 rounded border bg-background p-2" value={days} onChange={e => setDays(Number(e.target.value) as 7|30|90)}>{[7,30,90].map(day => <option key={day} value={day}>Last {day} days</option>)}</select></label>
+    <label className="block">Visible window <select className="ml-2 min-h-11 rounded-lg border border-divider bg-muted px-3 text-sm font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring" value={days} onChange={e => setDays(Number(e.target.value) as 7|30|90)}>{[7,30,90].map(day => <option key={day} value={day}>Last {day} days</option>)}</select></label>
     {!result.total ? <EmptyState title="No clicks recorded" description="Click timestamps will appear here after processing." /> : <>
       {!result.series.some(day => day.clicks) && <p>No clicks in this window.</p>}
       <AnalyticsChart data={result.series} />

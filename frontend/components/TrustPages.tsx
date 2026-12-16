@@ -73,7 +73,7 @@ export function WarningPage({ code }: { code: string }) {
     }
   }
   return <div className={`${designFont.variable} w-full mx-auto max-w-md text-sm text-center space-y-5 px-4 py-12`}>
-    <ShieldAlert className="mx-auto size-14 rounded-2xl p-3 bg-rose-500/10 text-rose-700 dark:text-rose-300"/><h1 className="text-center text-3xl font-extrabold tracking-tight">Review this destination</h1>
+    <ShieldAlert className="mx-auto size-14 rounded-2xl p-3 bg-destructive/10 text-destructive"/><h1 className="text-center text-3xl font-extrabold tracking-tight">Review this destination</h1>
     <p>This link is suspicious and may be unsafe. A warning is no guarantee that the destination is safe.</p>
     {error && <p role="alert">{error}</p>}
     {data && <><p>Destination host: <code className="mt-2 block break-all rounded-lg border bg-muted p-4">{data.host}</code></p>

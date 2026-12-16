@@ -7,6 +7,7 @@ import {
   drawPng,
   type Correction,
 } from "../../lib/qr-code";
+import { BrandMark, brand as palette, qrInk } from "../Brand";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 export function Studio() {
@@ -16,8 +17,8 @@ export function Studio() {
     [corners, setCorners] = useState("Rounded"),
     [brand, setBrand] = useState(false);
   const [url, setUrl] = useState("https://example.org/guide"),
-    [fg, ink] = useState("#1d4ed8"),
-    [bg, paper] = useState("#ffffff"),
+    [fg, ink] = useState(palette.blue),
+    [bg, paper] = useState(palette.white),
     [level, setLevel] = useState<Correction>("M"),
     [message, setMessage] = useState("");
   const result = useMemo(() => {
@@ -103,18 +104,16 @@ export function Studio() {
           <legend>Color presets</legend>
           <div className="flex gap-2 flex-wrap mt-2">
             {Object.entries({
-              Blue: "#1d4ed8",
-              Black: "#000000",
-              Forest: "#065f46",
-              Violet: "#6d28d9",
+              Blue: palette.blue,
+              ...qrInk,
             }).map(([name, value]) => (
               <Button
                 key={name}
                 variant="outline"
-                aria-pressed={fg === value && bg === "#ffffff"}
+                aria-pressed={fg === value && bg === palette.white}
                 onClick={() => {
                   ink(value);
-                  paper("#ffffff");
+                  paper(palette.white);
                 }}
               >
                 <svg width="16" height="16" aria-hidden>
@@ -248,16 +247,9 @@ export function Studio() {
                     {caption}
                   </text>
                   {brand && (
-                    <text
-                      x="512"
-                      y="1125"
-                      fontFamily="sans-serif"
-                      fontSize="32"
-                      textAnchor="middle"
-                      fill={bg}
-                    >
-                      Relaymark
-                    </text>
+                    <g transform="translate(488 1092)">
+                      <BrandMark size={48} />
+                    </g>
                   )}
                 </>
               )}

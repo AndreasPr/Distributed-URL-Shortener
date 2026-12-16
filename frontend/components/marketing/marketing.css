@@ -1,23 +1,11 @@
 [data-design="v2"].marketing {
-  --background: #fff;
-  --card: #fff;
-  --foreground: #0f172a;
-  --border: #e2e8f0;
-  --primary: #2563eb;
   --v2-radius-panel: 0.5rem;
   --v2-radius-control: 0.5rem;
-  --v2-shadow-card: 0 1px 2px #0000000d;
   background: var(--background);
   color: var(--foreground);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
-.dark [data-design="v2"].marketing {
-  --background: #07080c;
-  --card: #0f111a;
-  --foreground: #f1f5f9;
-  --border: #ffffff1a;
-  --primary: #60a5fa;
-}
+
 .marketing :is(a:not(.sr-only), button, input) {
   min-height: 44px;
 }
@@ -44,18 +32,18 @@
   justify-content: center;
   gap: 0.5rem;
   border-radius: 0.5rem;
-  background: #2563eb;
-  color: white;
+  background: var(--brand);
+  color: var(--paper);
   font-size: 0.75rem;
   font-weight: 600;
 }
 .marketing .action:hover {
-  background: #1d4ed8;
+  background: var(--brand-hover);
 }
 .marketing :focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--paper);
 }
 .marketing :is(.grid, .flex) > * {
   min-width: 0;
@@ -73,17 +61,17 @@
 .marketing .example > section {
   padding: 0;
   overflow: hidden;
-  background: #0f172a;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: var(--terminal);
+  color: var(--paper);
+  border-color: var(--terminal-border);
   font:
     12px ui-monospace,
     monospace;
 }
 .marketing .example > section > div {
-  background: #020617;
+  background: var(--terminal-code);
   padding: 0 0.875rem;
-  color: #cbd5e1;
+  color: var(--terminal-muted);
 }
 .marketing .example h2 {
   font: inherit;
@@ -98,11 +86,11 @@
 }
 .marketing .example button {
   background: transparent !important;
-  color: white;
+  color: var(--paper);
   border-color: transparent;
 }
 .marketing .example [role="status"] {
-  color: white;
+  color: var(--paper);
   margin: 0;
 }
 @media (prefers-reduced-motion: reduce) {

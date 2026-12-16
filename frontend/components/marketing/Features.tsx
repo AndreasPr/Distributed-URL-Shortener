@@ -32,34 +32,34 @@ export async function Features() {
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-700 dark:text-blue-400">
+            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
               <Code2 className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
               Section 01 · Developer API
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Create links with the REST API
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Give a script a scoped API key from a verified account. Set
             API_ORIGIN to the API address and replace the key placeholder before
             running this example.
           </p>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>Create one link with POST /shorten</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>
                 Check a batch with POST /urls/bulk/validate before submitting it
               </span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>Import valid rows together with POST /urls/bulk</span>
             </li>
           </ul>
@@ -75,7 +75,7 @@ export async function Features() {
       </section>
       <section
         id="analytics"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-slate-200 dark:border-white/10"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-divider"
       >
         <div className="order-2 lg:order-1">
           <div className="grid grid-cols-2 gap-4">
@@ -119,28 +119,28 @@ export async function Features() {
         </div>
         <div className="space-y-4 order-1 lg:order-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-800 dark:text-emerald-400">
+            <div className="w-8 h-8 rounded-lg bg-success-surface dark:bg-success-surface/40 border border-success dark:border-success/40 flex items-center justify-center text-success">
               <BarChart3 className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-success uppercase tracking-wider">
               Section 02 · Click Telemetry
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             See how each link performs
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Read click totals and timestamps for each short code. The sample
             charts group clicks into ten-minute intervals. New clicks can take
             time to appear.
           </p>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-success" />
               <span>View a link’s click history in the dashboard</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-success" />
               <span>Fetch results with GET /analytics/&#123;code&#125;</span>
             </li>
           </ul>
@@ -148,38 +148,38 @@ export async function Features() {
       </section>
       <section
         id="events"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-slate-200 dark:border-white/10"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-divider"
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
               <Webhook className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
               Section 03 · Event processing
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Click analytics in the background
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             After a redirect, a worker processes click events. Open analytics to
             see the results or read them from the API. Outbound webhooks are not
             available.
           </p>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>
                 Redis Streams carries click events on the hosted service
               </span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>Workers can resume pending work after a restart</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>
                 Repeated delivery of the same event does not add a second click
               </span>
@@ -195,39 +195,39 @@ export async function Features() {
       </section>
       <section
         id="mcp"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-slate-200 dark:border-white/10"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-divider"
       >
         <div className="order-2 lg:order-1">
           <Example title="MCP · Example tool call" code={mcp} />
         </div>
         <div className="space-y-4 order-1 lg:order-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-700 dark:text-blue-400">
+            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
               <Bot className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
               Section 04 · Autonomous Agents
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Native Model Context Protocol (MCP) Server
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Connect an MCP client to the local server with a scoped API key.
             Reads and writes use the same workspace permissions as the API.
             Writes require MCP_ALLOW_WRITE.
           </p>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>create_short_url creates a link with write access</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>get_analytics reads clicks for a short code</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
               <span>get_url_status checks the status of a link</span>
             </li>
           </ul>
@@ -240,36 +240,36 @@ export async function Features() {
       </section>
       <section
         id="security"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-slate-200 dark:border-white/10"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-divider"
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
+            <div className="w-8 h-8 rounded-lg bg-danger-surface dark:bg-danger-surface/40 border border-destructive dark:border-destructive/40 flex items-center justify-center text-destructive">
               <Shield className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-destructive uppercase tracking-wider">
               Section 05 · Security & Governance
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Control access and report abuse
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Choose who can manage links, add passwords and report suspicious
             destinations. Platform administrators review reports and can block
             harmful links.
           </p>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
               <span>Heuristics screen destinations for signs of phishing</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
               <span>Password protection uses scrypt hashing</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
               <span>Public reports require a security check</span>
             </li>
           </ul>
@@ -280,7 +280,7 @@ export async function Features() {
           </div>
         </div>
         <Card className="panel gap-0 py-0 ring-0">
-          <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
+          <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
             <h3 className="text-base font-semibold leading-none tracking-tight">
               Link protection
             </h3>
@@ -289,20 +289,20 @@ export async function Features() {
             </p>
           </div>
           <div className="p-5 md:p-6 space-y-3">
-            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/30 flex items-center justify-between text-xs">
-              <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+            <div className="p-3 rounded-lg bg-success-surface dark:bg-success-surface/30 border border-success dark:border-success/30 flex items-center justify-between text-xs">
+              <span className="font-semibold text-success">
                 Suspicious link
               </span>
               <Label>Warning</Label>
             </div>
-            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/30 flex items-center justify-between text-xs">
-              <span className="font-semibold text-blue-900 dark:text-blue-200">
+            <div className="p-3 rounded-lg bg-accent dark:bg-accent/30 border border-primary dark:border-primary/30 flex items-center justify-between text-xs">
+              <span className="font-semibold text-primary">
                 Malicious link
               </span>
               <Label>Blocked</Label>
             </div>
-            <div className="p-3 rounded-lg bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/30 flex items-center justify-between text-xs">
-              <span className="font-semibold text-purple-900 dark:text-purple-200">
+            <div className="p-3 rounded-lg bg-accent dark:bg-accent/30 border border-primary dark:border-primary/30 flex items-center justify-between text-xs">
+              <span className="font-semibold text-primary">
                 Rate limiting
               </span>
               <Label>Redis bucket</Label>
@@ -312,21 +312,21 @@ export async function Features() {
       </section>
       <section
         id="observability"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-slate-200 dark:border-white/10"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center pt-8 border-t border-divider"
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center text-amber-800 dark:text-amber-400">
+            <div className="w-8 h-8 rounded-lg bg-warning-surface dark:bg-warning-surface/40 border border-warning dark:border-warning/40 flex items-center justify-center text-warning">
               <Activity className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-amber-800 dark:text-amber-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-warning uppercase tracking-wider">
               Section 06 · Observability
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Understand service health
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Check service readiness and explore the sample health dashboard.
             Operators can monitor requests, redirect latency and worker backlog.
             The hosted service has no uptime guarantee.
@@ -338,26 +338,26 @@ export async function Features() {
             </Action>
           </div>
         </div>
-        <div className="p-5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f111a] font-mono text-xs text-slate-700 dark:text-slate-300 space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground pb-2 border-b border-slate-200 dark:border-white/5">
+        <div className="p-5 rounded-lg border border-divider bg-background font-mono text-xs text-muted-foreground space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground pb-2 border-b border-divider dark:border-paper/5">
             <span>SIGNAL</span>
             <span>UNIT</span>
           </div>
           <div className="flex justify-between">
             <span>Request volume</span>
-            <span className="text-emerald-800 dark:text-emerald-400 font-bold">
+            <span className="text-success font-bold">
               Requests
             </span>
           </div>
           <div className="flex justify-between">
             <span>Redirect p95</span>
-            <span className="text-emerald-800 dark:text-emerald-400 font-bold">
+            <span className="text-success font-bold">
               Seconds
             </span>
           </div>
           <div className="flex justify-between">
             <span>Worker backlog</span>
-            <span className="text-blue-700 dark:text-blue-400 font-bold">
+            <span className="text-primary font-bold">
               Events
             </span>
           </div>
@@ -367,7 +367,7 @@ export async function Features() {
           </div>
           <div className="flex justify-between">
             <span>HTTP errors</span>
-            <span className="text-emerald-800 dark:text-emerald-400 font-bold">
+            <span className="text-success font-bold">
               Responses
             </span>
           </div>

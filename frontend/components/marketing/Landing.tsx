@@ -42,14 +42,14 @@ export async function Landing({ nonce }: { nonce: string }) {
   return (
     <div className="w-full space-y-20 sm:space-y-28 py-10 px-4 sm:px-6 max-w-7xl mx-auto">
       <section className="text-center max-w-4xl mx-auto space-y-6 pt-4 sm:pt-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs text-slate-700 dark:text-slate-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-divider bg-background dark:bg-paper/5 text-xs text-muted-foreground">
+          <span className="w-2 h-2 rounded-full bg-success" />
           <span>Simple Short Links, Custom QR Codes & Link-in-Bio</span>
         </div>
-        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
+        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-tight">
           {contentFor("/").title}
         </h1>
-        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto">
+        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
           Create short links, design QR codes and bring your best work together
           on a bio page. See which links get clicks, or automate link creation with the API and MCP
           server.
@@ -66,33 +66,33 @@ export async function Landing({ nonce }: { nonce: string }) {
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground pt-2">
           <Link
             href="/qr-codes"
-            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+            className="hover:text-primary transition-colors flex items-center gap-1.5"
           >
-            <QrCode className="w-3.5 h-3.5 text-blue-500" />
+            <QrCode className="w-3.5 h-3.5 text-primary" />
             <span>Custom QR Codes</span>
           </Link>
           <span>·</span>
           <Link
             href="/#bio"
-            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+            className="hover:text-primary transition-colors flex items-center gap-1.5"
           >
-            <Smartphone className="w-3.5 h-3.5 text-indigo-500" />
+            <Smartphone className="w-3.5 h-3.5 text-primary" />
             <span>Link-in-Bio Pages</span>
           </Link>
           <span>·</span>
           <Link
             href="/use-cases"
-            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+            className="hover:text-primary transition-colors flex items-center gap-1.5"
           >
-            <Compass className="w-3.5 h-3.5 text-emerald-500" />
+            <Compass className="w-3.5 h-3.5 text-success" />
             <span>Use Cases</span>
           </Link>
           <span>·</span>
           <Link
             href="/developers"
-            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+            className="hover:text-primary transition-colors flex items-center gap-1.5"
           >
-            <Terminal className="w-3.5 h-3.5 text-amber-500" />
+            <Terminal className="w-3.5 h-3.5 text-warning" />
             <span>Developer Hub & MCP</span>
           </Link>
         </div>
@@ -100,10 +100,10 @@ export async function Landing({ nonce }: { nonce: string }) {
       <section className="space-y-8 max-w-5xl mx-auto">
         <div className="text-center space-y-2">
           <Label neutral>BUILT FOR EVERY WORKFLOW</Label>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Tailored tools for how you share
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-xl mx-auto">
             Share your work, connect printed materials to the web, or add links
             to an automated workflow.
           </p>
@@ -120,30 +120,30 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="creators">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase">
+                  <span className="text-xs font-mono font-bold text-primary uppercase">
                     Audience Showcase · Creators
                   </span>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-foreground">
                     One clean bio link for all your content and socials.
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     Put your portfolio, shop and newsletter behind one address.
                     Choose a theme, set the order and publish a page that works
                     on mobile.
                   </p>
-                  <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                  <ul className="space-y-2 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>
                         Choose a handle under <strong>/bio/</strong>
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Choose from five color themes</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>See click counts for the links you share</span>
                     </li>
                   </ul>
@@ -153,16 +153,16 @@ export async function Landing({ nonce }: { nonce: string }) {
                     </Action>
                   </div>
                 </div>
-                <div className="max-w-xs mx-auto w-full p-4 rounded-3xl border-4 border-slate-800 bg-slate-900 text-white shadow-xl space-y-3 text-center">
+                <div className="max-w-xs mx-auto w-full p-4 rounded-3xl border-4 border-terminal-border bg-terminal text-paper shadow-xl space-y-3 text-center">
                   <div
                     aria-hidden
-                    className="size-16 mx-auto rounded-full border-2 border-white/20 grid place-items-center bg-indigo-600 font-bold"
+                    className="size-16 mx-auto rounded-full border-2 border-paper/20 grid place-items-center bg-brand font-bold"
                   >
                     SC
                   </div>
                   <div>
                     <h4 className="font-bold text-sm">{bio.display_name}</h4>
-                    <p className="text-[11px] text-slate-300">{bio.bio}</p>
+                    <p className="text-[11px] text-terminal-muted">{bio.bio}</p>
                   </div>
                   <div className="space-y-2 pt-2">
                     {[
@@ -172,7 +172,7 @@ export async function Landing({ nonce }: { nonce: string }) {
                     ].map((title, i) => (
                       <div
                         key={title}
-                        className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-medium hover:bg-slate-700 transition-colors"
+                        className="p-2.5 rounded-xl bg-terminal-panel/80 border border-terminal-border text-xs font-medium hover:bg-terminal-panel transition-colors"
                       >
                         {["📸", "☕", "🎙️"][i]} {title}
                       </div>
@@ -184,30 +184,30 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="business">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-blue-700 dark:text-blue-400 uppercase">
+                  <span className="text-xs font-mono font-bold text-primary uppercase">
                     Audience Showcase · Small Business
                   </span>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-foreground">
                     High-resolution QR codes for print, storefronts, and menus.
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     Turn a short link into a QR code for a menu or sign. Choose
                     colors, preview the result and export the right format for
                     your printer.
                   </p>
-                  <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                  <ul className="space-y-2 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Use the same short link online and in print</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>
                         Vector SVG download with zero pixelation at any scale
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Choose foreground and background colors</span>
                     </li>
                   </ul>
@@ -217,8 +217,8 @@ export async function Landing({ nonce }: { nonce: string }) {
                     </Action>
                   </div>
                 </div>
-                <div className="p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#07090e] text-center space-y-4 max-w-xs mx-auto">
-                  <div className="p-4 rounded-xl bg-white dark:bg-white inline-block shadow-sm">
+                <div className="p-6 rounded-2xl border border-divider bg-background text-center space-y-4 max-w-xs mx-auto">
+                  <div className="p-4 rounded-xl bg-paper inline-block shadow-sm">
                     <svg
                       className="size-36 max-w-full"
                       aria-hidden="true"
@@ -247,30 +247,30 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="marketers">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-400 uppercase">
+                  <span className="text-xs font-mono font-bold text-success uppercase">
                     Audience Showcase · Marketers
                   </span>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-foreground">
                     Built-in UTM campaign tagging and bulk CSV import.
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     Add campaign parameters before you shorten a URL. For a
                     whole campaign, check a CSV for errors before creating the
                     links together.
                   </p>
-                  <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                  <ul className="space-y-2 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Add source, medium and campaign tags</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>
                         Validate up to {free.bulk_rows} rows per CSV import
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Check clicks for each campaign link</span>
                     </li>
                   </ul>
@@ -280,36 +280,36 @@ export async function Landing({ nonce }: { nonce: string }) {
                     </Action>
                   </div>
                 </div>
-                <div className="p-5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#07090e] space-y-3 text-xs">
-                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-2">
-                    <span className="font-bold text-slate-900 dark:text-white">
+                <div className="p-5 rounded-xl border border-divider bg-background space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b border-divider dark:border-paper/5 pb-2">
+                    <span className="font-bold text-foreground">
                       Campaign Attribution
                     </span>
                     <Label>Sample</Label>
                   </div>
                   <div className="space-y-1.5 font-mono text-[11px]">
-                    <div className="flex justify-between p-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5">
+                    <div className="flex justify-between p-1.5 rounded bg-paper dark:bg-card border border-divider dark:border-paper/5">
                       <span className="text-muted-foreground">utm_source:</span>
-                      <span className="text-blue-700 dark:text-blue-300 font-bold">
+                      <span className="text-primary font-bold">
                         newsletter
                       </span>
                     </div>
-                    <div className="flex justify-between p-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5">
+                    <div className="flex justify-between p-1.5 rounded bg-paper dark:bg-card border border-divider dark:border-paper/5">
                       <span className="text-muted-foreground">utm_medium:</span>
-                      <span className="text-emerald-800 dark:text-emerald-300 font-bold">
+                      <span className="text-success font-bold">
                         email
                       </span>
                     </div>
-                    <div className="flex justify-between p-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5">
+                    <div className="flex justify-between p-1.5 rounded bg-paper dark:bg-card border border-divider dark:border-paper/5">
                       <span className="text-muted-foreground">
                         utm_campaign:
                       </span>
-                      <span className="text-amber-800 dark:text-amber-300 font-bold">
+                      <span className="text-warning font-bold">
                         black_friday_2026
                       </span>
                     </div>
                   </div>
-                  <div className="p-2 rounded bg-blue-50 dark:bg-blue-950/30 text-[11px] text-blue-800 dark:text-blue-300 font-mono break-all">
+                  <div className="p-2 rounded bg-accent dark:bg-accent/30 text-[11px] text-primary font-mono break-all">
                     {campaign.url}
                   </div>
                 </div>
@@ -318,28 +318,28 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="developers">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-amber-800 dark:text-amber-400 uppercase">
+                  <span className="text-xs font-mono font-bold text-warning uppercase">
                     Audience Showcase · Developers
                   </span>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-foreground">
                     Create short links from your software or an AI assistant.
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     Use the REST API directly, or connect an MCP client to the
                     local server. Give each integration a scoped key and revoke
                     it when you’re done.
                   </p>
-                  <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                  <ul className="space-y-2 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>Scoped keys for reading and writing links</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>MCP tools over standard input and output</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>
                         Separate human, API and self-reported agent activity
                       </span>
@@ -362,16 +362,16 @@ export async function Landing({ nonce }: { nonce: string }) {
           ]}
         />
       </section>
-      <section className="p-8 sm:p-12 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-900 text-white space-y-8 max-w-5xl mx-auto shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-800 pb-6">
+      <section className="p-8 sm:p-12 rounded-3xl border border-divider bg-terminal text-paper space-y-8 max-w-5xl mx-auto shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-terminal-border pb-6">
           <div className="space-y-2 max-w-xl">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-400">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-terminal-muted">
               Developer & Agent Infrastructure
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-paper">
               Building something? Use the API or the MCP server for AI agents.
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-terminal-muted leading-relaxed">
               Create links from scripts, validate imports and connect your
               assistant to a local MCP server. Set API_ORIGIN to your API
               address and replace the key placeholder.
@@ -403,17 +403,17 @@ export async function Landing({ nonce }: { nonce: string }) {
       <section className="space-y-8">
         <div className="text-center max-w-xl mx-auto space-y-2">
           <Label neutral>ALL-IN-ONE LINK PLATFORM</Label>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Everything you need in one place
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Manage a single short link or prepare a campaign with a hundred destinations in one CSV file.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-700 dark:text-blue-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
                 <Link2 className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -426,8 +426,8 @@ export async function Landing({ nonce }: { nonce: string }) {
             </div>
           </Card>
           <Card id="qr" className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
                 <QrCode className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -440,8 +440,8 @@ export async function Landing({ nonce }: { nonce: string }) {
             </div>
           </Card>
           <Card id="bio" className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-800 dark:text-emerald-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-success-surface dark:bg-success-surface/40 border border-success dark:border-success/40 flex items-center justify-center text-success mb-2">
                 <Smartphone className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -454,8 +454,8 @@ export async function Landing({ nonce }: { nonce: string }) {
             </div>
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center text-amber-800 dark:text-amber-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-warning-surface dark:bg-warning-surface/40 border border-warning dark:border-warning/40 flex items-center justify-center text-warning mb-2">
                 <FileSpreadsheet className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -468,8 +468,8 @@ export async function Landing({ nonce }: { nonce: string }) {
             </div>
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 flex items-center justify-center text-purple-600 dark:text-purple-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
                 <BarChart3 className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -482,8 +482,8 @@ export async function Landing({ nonce }: { nonce: string }) {
             </div>
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
-            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-              <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mb-2">
+            <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
+              <div className="w-8 h-8 rounded-lg bg-danger-surface dark:bg-danger-surface/40 border border-destructive dark:border-destructive/40 flex items-center justify-center text-destructive mb-2">
                 <Shield className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -499,10 +499,10 @@ export async function Landing({ nonce }: { nonce: string }) {
       </section>
       <section className="space-y-8">
         <div className="text-center max-w-xl mx-auto space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Simple, Transparent Pricing
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             Start with a free workspace. Compare its limits with what’s being
             planned for creators, developers and teams.
           </p>
@@ -511,7 +511,7 @@ export async function Landing({ nonce }: { nonce: string }) {
         <div className="text-center pt-2">
           <Link
             href="/pricing"
-            className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
           >
             <span>Compare Free and planned tiers</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -519,11 +519,11 @@ export async function Landing({ nonce }: { nonce: string }) {
         </div>
       </section>
       <FAQ />
-      <section className="p-8 sm:p-12 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-[#0f111a] text-center space-y-4 max-w-4xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">
+      <section className="p-8 sm:p-12 rounded-3xl border border-divider bg-muted/70 dark:bg-background text-center space-y-4 max-w-4xl mx-auto">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground">
           Ready to create your first short link or QR code?
         </h2>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
           Start with a free workspace, choose an address, and share your first link on a printed menu or
           online.
         </p>

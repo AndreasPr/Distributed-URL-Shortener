@@ -6,6 +6,7 @@ function load(file){
  const context={exports:{},require:(name)=>{
   if(name.endsWith('marketing/Site'))return {Site:({children})=>React.createElement('main',null,children)};
   if(name.endsWith('marketing/metadata'))return {privateMetadata:()=>({})};
+  if(name==='./Brand')return load('components/Brand.tsx');
   if(name.endsWith('SystemPage'))return load('components/SystemPage.tsx');
   if(name.endsWith('design-font'))return {designFont:{variable:'bundled-local-font'}};
   if(name==='next/link')return ({href,children})=>React.createElement('a',{href},children);
@@ -18,7 +19,7 @@ function load(file){
 for(const file of ['app/error.tsx','app/global-error.tsx'])test(`${file} never renders private error fields and preserves retry`,()=>{
  const reset=()=>{};const error=Object.assign(new Error('PRIVATE_MESSAGE'),{stack:'PRIVATE_STACK',digest:'PRIVATE_DIGEST'});
  const element=React.createElement(load(file).default,{error,reset});const html=renderToStaticMarkup(element);
- assert.doesNotMatch(html,/PRIVATE_MESSAGE|PRIVATE_STACK|PRIVATE_DIGEST/);assert.match(html,/Something went wrong/);assert.match(html,/Try again/);assert.match(html,/data-design="v2"/);assert.match(html,/bundled-local-font/);
+ assert.doesNotMatch(html,/PRIVATE_MESSAGE|PRIVATE_STACK|PRIVATE_DIGEST/);assert.match(html,/Something went wrong/);assert.match(html,/data-brand-mark/);assert.match(html,/Try again/);assert.match(html,/data-design="v2"/);assert.match(html,/bundled-local-font/);
  if(file.includes('global')){assert.match(html,/<html lang="en">/);assert.match(html,/<body>/)}
  else assert.equal(load(file).default({error,reset}).props.retry,reset);
 });
