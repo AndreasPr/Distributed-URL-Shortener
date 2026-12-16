@@ -46,6 +46,29 @@ readline import: PASS
 
 Normal pytest now collects and runs both suites successfully. **There is no capture/plugin-disabling workaround in Makefile or CI.** The old baseline flag `-p no:capture` is no longer needed after recreating the environment. Merely checking out `.python-version` does not replace an old virtual environment.
 
+## Python style
+
+Follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
+with [ADR 0068](adr/0068-python-style-google.md). Prefer module imports for
+new first-party service and utility modules. Keep existing first-party and
+framework imports, use mypy, and exempt tests from docstring requirements.
+
+Run `make fmt` before committing, then `make lint`. Black and isort use 80
+columns. These targets and the corresponding hooks cover app/, eval/,
+mcp-server/mcp_server/, top-level scripts/*.py, alembic/ and all tests/.
+Keep any unavoidable line exception local and explain it.
+
+Run `.venv/bin/python scripts/style_audit.py` on a clean checkout to regenerate
+[the report](python-style-audit.md). The manual inventory includes nested scripts
+and excludes tests and migrations. It is not a CI threshold.
+Run `.venv/bin/python scripts/verify_ast_equal.py HEAD` before committing a
+format change. Strict comparison normalizes docstring whitespace only. Use
+`--normalize-imports` separately to check adjacent import groups after reviewing
+their execution order. Neither mode proves identical runtime behavior.
+Optional `--ignore-annotations` and `--ignore-docstrings` remove those checks.
+To hide the mechanical revision locally, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
 ## Commands
 
 | Target | Behavior |
@@ -54,16 +77,16 @@ Normal pytest now collects and runs both suites successfully. **There is no capt
 | `make down` | Stops Compose without deleting volumes |
 | `make logs` | Follows Compose logs, starting with the last 100 lines |
 | `make test` | Normal pytest discovery under tests/, statement coverage and ignored coverage.xml |
-| `make lint` | Black check, isort check (Black profile), full Flake8 on app/ |
+| `make lint` | Black, Google isort and Flake8 across the Python style scope |
 | `make typecheck` | Blocking mypy on all app modules, including untyped function bodies |
 | `make check` | lint + typecheck + test; nonzero on any failure |
-| `make fmt` | Applies isort and Black to app/ |
+| `make fmt` | Runs isort then Black across the Python style scope |
 | `make frontend-check` | npm ci, Next core-web-vitals ESLint with zero warnings, tsc --noEmit |
 | `make mcp-test` | MCP Black/isort/Flake8/mypy checks and protocol tests, with the same locked Python environment |
 | `make demo` | Prints `demo seeding is added in step 8.3`; no seed data yet |
 | `make lock` | Regenerates the three hashed, exact dependency locks |
 
-The backend lint/type scope is app/, matching the previous CI scope; MCP code has its own lint/type gate in make mcp-test; test code executes in its respective suites. Full Flake8 replaces the previous selected-error-only invocation. E203/W503 are the only style exceptions, for Black compatibility. Missing third-party typing metadata is suppressed only for named Kafka/OpenTelemetry modules in pyproject.toml, not globally. Application typing errors fail CI; no blanket application ignores were added.
+Backend type checks cover app/ and eval/; MCP code has its own lint/type gate in make mcp-test; test code executes in its respective suites. Full Flake8 replaces the previous selected-error-only invocation. E203/W503 are the only style exceptions, for Black compatibility. Missing third-party typing metadata is suppressed only for named Kafka/OpenTelemetry modules in pyproject.toml, not globally. Application typing errors fail CI; no blanket application ignores were added.
 
 Tests use in-memory SQLite and mocks. They do not establish PostgreSQL/Kafka end-to-end delivery or production readiness. Compose configuration cases require Docker CLI + Compose (no daemon) and explicitly skip if unavailable. Generated coverage, caches, Node artifacts, databases, and environment files must stay untracked.
 

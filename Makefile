@@ -27,10 +27,19 @@ test-integration:
 test-integration-slow:
 	$(PYTHON) -m pytest --run-integration -m "not docker" --cov=app --cov-report=term-missing --cov-report=xml --cov-report=json:coverage.json
 
-lint:
-	$(PYTHON) -m black --check app/ eval/ tests/integration/
-	$(PYTHON) -m isort --check-only app/ eval/ tests/integration/
-	$(PYTHON) -m flake8 app/ eval/ tests/integration/
+STYLE_PATHS := app/ eval/ mcp-server/mcp_server/ scripts/*.py alembic/ tests/
+
+.PHONY: lint-black lint-isort lint-flake8
+lint: lint-black lint-isort lint-flake8
+
+lint-black:
+	$(PYTHON) -m black --check $(STYLE_PATHS)
+
+lint-isort:
+	$(PYTHON) -m isort --check-only $(STYLE_PATHS)
+
+lint-flake8:
+	$(PYTHON) -m flake8 $(STYLE_PATHS)
 
 typecheck:
 	$(PYTHON) -m mypy app/ eval/
@@ -38,8 +47,8 @@ typecheck:
 check: lint typecheck test prometheus-check
 
 fmt:
-	$(PYTHON) -m isort app/ eval/ tests/integration/
-	$(PYTHON) -m black app/ eval/ tests/integration/
+	$(PYTHON) -m isort $(STYLE_PATHS)
+	$(PYTHON) -m black $(STYLE_PATHS)
 
 frontend-check:
 	cd frontend && npm ci --no-audit --no-fund
