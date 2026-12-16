@@ -1773,3 +1773,55 @@ All 580 paired heading probes matched font size and weight. 486 also met height 
 | both 390 | @FOOTER1 body | Relaymark | Relaymark | 39 1218.5 12 400 19.5 normal R0 | 39 1109.5 12 400 19.5 normal R0 | Pass |  |
 
 </details>
+
+## 15.14e — Public readiness
+
+At d3bece7 the app had root and global error boundaries, root and bio missing pages and no segment loading files. The demo description, undated sitemap and absent manifest, JSON-LD and security.txt were confirmed. Existing catalog metadata now uses page-first titles with an absolute homepage title. The exact robots allowlist is unchanged. The committed catalog and publication dates come from 1d80195. The contact handler uses the configured mailbox or the abuse page. See [web measurements](web-performance.md) for the production comparison, budgets and fixture instructions.
+
+### Second comparison
+
+The checked-in `scripts/fidelity/measure.mjs` targets app screens. Ran a temporary copy pointing at Docs and Pricing with its package lookup relocated and its comparator unchanged. The same-text rule compares height within 8% and exact font size and weight. Across both themes at 390 and 1440 px the results were:
+
+| Page | Comparable passes before → after | Different/empty before → after | Unpaired before → after | Outside comparable tolerance |
+|---|---|---|---|---|
+| Docs | 2/2 → 26/26 | 58 → 34 | 16 → 8 | 0 → 0 |
+| Pricing | 26/26 → 26/26 | 6 → 6 | 40 → 40 | 0 → 0 |
+
+The broader historical public probe grid includes unlike text. Repeated locally with the earlier reference captures and a scratch runner. **Docs 36/120 → 62/128. Pricing 50/108 → 68/108.** Pair counts can change with structure. Docs changed section typography, navigation and spacing. Pricing changed the plan descriptions and card layout. Neither comparison proves pixel parity.
+
+Remaining broader probes grouped across themes and widths (S is the section in document order):
+
+| Probe | Reason retained |
+|---|---|
+| Both @HEADER1 button | Keep the focusable brand and phone disclosure with accessible targets. |
+| Both @FOOTER1 and body | Real legal and contact navigation wraps differently. Keep readable brand text. |
+| Docs @NAV1 and button | The on-page navigation label precedes section anchors, shifting the first paired control. |
+| Docs S1, body, button, card | The numbered quickstart includes runnable instructions and a copy control with room for focus. |
+| Docs S2 and card | Explain mutually exclusive credentials and the 400 response on narrow screens. |
+| Docs S3 and card | Document available API operations in place of speculative SDK content. |
+| Docs S4 button and card | Keep the local MCP configuration and its copy action usable. |
+| Docs S5, body and card | Real Free limits wrap on mobile. |
+| Docs S6 and card | Keep recovery instructions alongside the status codes. |
+| Pricing S1 | No purchasable billing interval selector. |
+| Pricing S2 and button | Free has an availability label and a working action. |
+| Pricing S3 | No popularity claim or purchase flow for Pro. |
+| Pricing S4 | Team has no active checkout. |
+| Pricing S5, body, card and @TABLE1 | The comparison includes real per-workspace and import limits, with wrapping labels. |
+| Pricing S6, body and card | FAQ answers address current quota behavior and unavailable upgrades. |
+
+### Selected copy changes
+
+| Location | Before | After | Reason |
+|---|---|---|---|
+| Root title | Relaymark \| Links with clarity | Relaymark \| Short links and click analytics | Name the task. |
+| Features | Core Infrastructure Capabilities | Tools for sharing and managing links | Describe the user benefit. |
+| Security | Controls, with clear boundaries. | How we protect your links | Explain the purpose. |
+| Contact | Contact the operator. | Contact Relaymark | Use the product name. |
+| Empty links | Go to create form | Create your first link | Say what happens next. |
+| Shorten fallback | Failed to shorten URL | We couldn’t create the link. Check the destination and try again. | Give a recovery step. |
+| Settings | Planned plans — not final pricing | Future plans and limits | Remove repetition. |
+| Admin accessibility label | Runtime flags | Feature controls | Use plain language. |
+
+### Local checks
+
+Baseline 233 passed, one opt-in skip. Final 239 passed, one opt-in skip. Separate fault build 5 passed including the skipped server exception. Five CDP profiles passed. The initial builds stopped on a Next.js security advisory and the unchanged repeat builds exited 0. No dependency was upgraded. Review the advisory before deployment. Frontend gate, lint, TypeScript and 109 unit tests passed. See [app report](design-fidelity-app-report.md) for existing test edits. The console check covers catalog pages with fixtures, not live external integrations.

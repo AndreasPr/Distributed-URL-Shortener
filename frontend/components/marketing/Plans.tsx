@@ -31,19 +31,19 @@ const limits = [
 const plans = {
   Free: [
     "Individuals & small teams",
-    "Create links, share QR codes and track clicks in one workspace.",
+    "Share links and track clicks.",
   ],
   Pro: [
     "Creators & publishers",
-    "A planned option for people managing a growing collection of links.",
+    "For growing link collections.",
   ],
   Developer: [
     "Developers & AI agents",
-    "A planned option for teams building automated workflows.",
+    "For automated workflows.",
   ],
   Team: [
     "Shared workspaces",
-    "A planned option for organizations coordinating multiple contributors.",
+    "For shared publishing.",
   ],
 };
 function PricingCard({
@@ -58,7 +58,7 @@ function PricingCard({
     <Card
       data-plan={name}
       className={
-        "panel relative overflow-visible gap-0 p-6 justify-between " +
+        "panel relative text-base overflow-visible gap-0 p-6 justify-between " +
         (active ? "border-primary! ring-ring" : "ring-0")
       }
     >
@@ -72,14 +72,14 @@ function PricingCard({
         <p className="mt-1 text-xs text-primary font-medium">
           {plans[name][0]}
         </p>
-        <p className="mt-2 text-xs font-medium text-muted-foreground leading-relaxed min-h-9">
+        <p className="mt-2 text-xs font-medium text-muted-foreground leading-4">
           {plans[name][1]}
         </p>
         <p className="mt-5 pb-5 border-b text-3xl font-extrabold font-mono">
           {active ? "Free" : "Planned"}
         </p>
         <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider">
-          {active ? "Included by default" : "Still to be confirmed"}
+          {active ? "Included by default" : "Limits to be confirmed"}
         </p>
         <ul className="mt-2.5 space-y-2 text-xs leading-snug">
           {(active
@@ -109,7 +109,7 @@ function PricingCard({
           ))}
         </ul>
       </div>
-      <div className="mt-4 pt-4 text-center text-xs text-muted-foreground">
+      <div className="mt-4 pt-4 min-h-16 flex items-center justify-center text-center text-xs text-muted-foreground">
         {active ? (
           <Action href="/signup">Start Free</Action>
         ) : (
@@ -143,7 +143,7 @@ export function Pricing() {
       data-pricing=""
       className="w-full space-y-16 py-12 px-4 sm:px-6 max-w-7xl mx-auto"
     >
-      <SectionHeader path="/pricing" label="CLEAR & HONEST PRICING">
+      <SectionHeader path="/pricing" label="PLANS">
         Free includes link management, QR codes and API access. Compare the
         current limits with our plans for the future.
       </SectionHeader>
@@ -152,17 +152,17 @@ export function Pricing() {
         names={["Personal & Business", "Developer & AI Agents"]}
         panels={(["personal", "developer"] as const).map((group) => (
           <div key={group} className="space-y-12">
-            <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center justify-center gap-3 pt-1 text-xs font-medium text-muted-foreground">
               Monthly{" "}
               <button
                 aria-label="Annual billing"
                 disabled
                 role="switch"
                 aria-checked={false}
-                className="w-11"
+                className="w-11 inline-flex items-center justify-center [&>span]:w-full"
               >
-                <span className="block rounded-full bg-border dark:bg-terminal-panel p-1">
-                  <span className="block rounded-full bg-paper size-4" />
+                <span className="block rounded-full bg-border dark:bg-terminal-panel p-0.5">
+                  <span className="block rounded-full bg-paper size-5" />
                 </span>
               </button>{" "}
               Annual <Label>Planned</Label>

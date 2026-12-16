@@ -4,11 +4,12 @@ import {fetchPublicBio,type PublicBio as Data} from '../lib/bio';
 import {designFont} from '../lib/design-font';
 import {Button} from './ui/button';
 
-export function BioRenderer({data,sample=false}:{data:Data;sample?:boolean}) {
+export function BioRenderer({data,sample=false,preview=false}:{data:Data;sample?:boolean;preview?:boolean}) {
+ const Heading=preview?"h3":"h1";
  return <section data-design="v2" data-bio-theme={data.theme} className={`${designFont.variable} bio-page mx-auto w-full max-w-lg rounded-xl p-6`} aria-label="Bio profile">
   {sample&&<p>Sample — local data only.</p>}
   <div aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border text-2xl">{data.display_name.slice(0,2).toUpperCase()}</div>
-  <h1 className="mt-4 break-words text-center text-3xl font-bold">{data.display_name}</h1>
+  <Heading className="mt-4 break-words text-center text-3xl font-bold">{data.display_name}</Heading>
   <p className="my-4 whitespace-pre-wrap break-words text-center">{data.bio}</p>
   <ul className="space-y-3">{data.links.map(link=><li key={link.short_code}>
    <a className="block min-h-11 rounded-lg border p-3 text-center font-semibold focus-visible:outline focus-visible:outline-2" href={sample?`https://example.invalid/${encodeURIComponent(link.short_code)}`:`/s/${encodeURIComponent(link.short_code)}`} rel="noopener noreferrer nofollow ugc">{link.title}</a>

@@ -45,7 +45,7 @@ export default function Page() {
           <p key="What to include">
             Provide the short code and a concise explanation. Never send
             passwords, API keys or authentication tokens. Reports are reviewed;
-            automated flags alone are not proof of wrongdoing.
+            an automated warning alone does not establish abuse.
           </p>,
         ],
         [

@@ -51,7 +51,7 @@ export default function ShortenForm() {
       window.dispatchEvent(new CustomEvent('onboarding', { detail: 'create' }))
       window.dispatchEvent(new Event('links-changed'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to shorten URL')
+      setError(err instanceof Error ? err.message : 'We couldn’t create the link. Check the destination and try again.')
     } finally {
       setPassword('')
       setLoading(false)

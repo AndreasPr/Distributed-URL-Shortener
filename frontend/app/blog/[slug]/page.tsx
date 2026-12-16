@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { posts } from "../../../lib/content/posts";
 import { evidenceUrl } from "../../../lib/content/public-pages";
+import { StructuredData } from "../../../components/marketing/StructuredData";
 import { Site } from "../../../components/marketing/Site";
 import { Share } from "../../../components/marketing/Articles";
 import { publicMetadata } from "../../../components/marketing/metadata";
@@ -20,6 +21,7 @@ export default async function Page(props: Props) {
   const post = await article(props);
   return (
     <Site path={post.path}>
+      <StructuredData post={post} />
       <article className="w-full max-w-4xl mx-auto py-12 px-4 sm:px-6 space-y-8">
         <Link className="inline-flex items-center underline" href="/blog">
           Back to blog

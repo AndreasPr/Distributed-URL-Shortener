@@ -156,7 +156,7 @@ for (const theme of ["light", "dark"]) {
       page.on("pageerror", (e) => errors.push(e.message));
       const check = async () => {
         // App Router streams metadata independently of the in-memory rows.
-        await expect(page).toHaveTitle("Relaymark | Links with clarity");
+        await expect(page).toHaveTitle("Relaymark | Short links and click analytics");
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,

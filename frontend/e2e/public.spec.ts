@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations, route).toEqual([]);
       expect(new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!).href).toBe(new URL(route, siteOrigin).href);
-      await expect(page).toHaveTitle(/^Relaymark \| /);
+      await expect(page).toHaveTitle(/ \| Relaymark$/);
       const response = await page.request.get(route);
       expect(response.headers()['content-security-policy']).toContain("'nonce-");
       if (route === '/') await page.screenshot({ path: `/tmp/public-${theme}-${width}.png`, fullPage: true });

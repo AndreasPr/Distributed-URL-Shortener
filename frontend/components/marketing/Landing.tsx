@@ -366,7 +366,7 @@ export async function Landing({ nonce }: { nonce: string }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-terminal-border pb-6">
           <div className="space-y-2 max-w-xl">
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-terminal-muted">
-              Developer & Agent Infrastructure
+              API and AI tools
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-paper">
               Building something? Use the API or the MCP server for AI agents.
@@ -374,7 +374,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             <p className="text-xs sm:text-sm text-terminal-muted leading-relaxed">
               Create links from scripts, validate imports and connect your
               assistant to a local MCP server. Set API_ORIGIN to your API
-              address and replace the key placeholder.
+              address and supply your key privately.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">

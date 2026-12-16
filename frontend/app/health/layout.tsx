@@ -1,6 +1,6 @@
 import { Site } from "../../components/marketing/Site";
 export const metadata = {
-  title: "Relaymark | System Health",
+  title: "System Health",
   description: "Current service checks and controls.",
   alternates: { canonical: "/health" },
   openGraph: {

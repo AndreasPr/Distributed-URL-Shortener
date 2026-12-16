@@ -28,7 +28,7 @@ export function WorkspaceUsage(){
  <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
  {(['human','api','agent','unknown'] as const).map(via=><div className="rounded-lg bg-muted p-4" key={via}><dt>{originLabel(via)}</dt><dd className="text-2xl font-semibold tabular-nums">{data.attribution?.[via]}</dd></div>)}
  </dl></>}
- <h3 className="font-semibold">Planned plans — not final pricing</h3><div className="flex flex-wrap gap-3">{data.plans.filter(p=>p.status==='planned').map(p=><div key={p.id} className="rounded border p-3"><p className="capitalize">{p.id} — Planned</p><Button disabled>Billing is not available yet</Button></div>)}</div>
+ <h3 className="font-semibold">Future plans and limits</h3><div className="flex flex-wrap gap-3">{data.plans.filter(p=>p.status==='planned').map(p=><div key={p.id} className="rounded border p-3"><p className="capitalize">{p.id} — Planned</p><Button disabled>Billing is not available yet</Button></div>)}</div>
  <ul>{data.declared.map(p=><li key={p.name}>{p.name.replaceAll('_',' ')} — {declarationLabel(p)}</li>)}</ul>
  </>}
  </section>;

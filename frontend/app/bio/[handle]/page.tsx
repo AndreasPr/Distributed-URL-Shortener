@@ -3,7 +3,7 @@ import {notFound} from 'next/navigation';
 import {BioRenderer} from '../../../components/PublicBio';
 import type {PublicBio} from '../../../lib/bio';
 export const dynamic='force-dynamic';
-export const metadata:Metadata={title:'Bio page · Relaymark',robots:{index:false,follow:false,noarchive:true},openGraph:{images:[]},twitter:{images:[]}};
+export const metadata:Metadata={title:'Bio page',robots:{index:false,follow:false,noarchive:true},openGraph:{images:[]},twitter:{images:[]}};
 export default async function Page({params}:{params:Promise<{handle:string}>}) {
  const {handle}=await params;
  let response:Response;

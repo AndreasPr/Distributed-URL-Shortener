@@ -44,7 +44,7 @@ export async function Features() {
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Give a script a scoped API key from a verified account. Set
-            API_ORIGIN to the API address and replace the key placeholder before
+            API_ORIGIN to the API address and supply your key privately before
             running this example.
           </p>
           <ul className="space-y-2 text-xs text-muted-foreground">
