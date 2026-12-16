@@ -89,3 +89,5 @@ Current overview: [engineering design](../design.md).
 - [0052 — Timestamp analytics, bounded detail lookup and public health](0052-analytics-detail-health-contracts.md)
 
 - [0053 — Settings navigation and page-local key secrets](0053-settings-and-key-secret-lifecycle.md)
+
+- [0065 — App fidelity measurement and loaded-link statistics](0065-app-fidelity-measurement.md)

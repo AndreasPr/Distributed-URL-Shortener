@@ -1,0 +1,169 @@
+/* Workspace frame. Keep marketing, public bio and the gallery independent. */
+[data-app-shell] > aside {
+  background: #fff;
+  border-color: #e2e8f0;
+}
+.dark [data-app-shell] > aside {
+  background: #0d1018;
+  border-color: #ffffff1a;
+}
+[data-app-shell] > div > header {
+  background: #fffffff2;
+  border-color: #e2e8f0;
+}
+.dark [data-app-shell] > div > header {
+  background: #07080cf2;
+  border-color: #ffffff1a;
+}
+[data-app-shell] :is(header, aside) button {
+  min-height: 44px;
+  min-width: 44px;
+}
+[data-app-shell] nav[aria-label="Main navigation"] a[aria-current] {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+.dark [data-app-shell] nav[aria-label="Main navigation"] a[aria-current] {
+  background: #172554;
+  color: #bfdbfe;
+}
+[data-app-shell="screen"] #main-content > main {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 2rem);
+  font-size: 0.875rem;
+  --v2-shadow-card: 0 1px 2px #0f172a0d;
+}
+.dark [data-app-shell="screen"] #main-content > main {
+  --background: #07080c;
+  --card: #101219;
+  --muted: #1e2430;
+}
+[data-app-shell="screen"] main h1 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+[data-app-shell="screen"] main h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+[data-app-shell="screen"]
+  main
+  :is(section, article, [data-slot="card"], nav, li, th, td) {
+  border-color: #e2e8f0;
+}
+.dark
+  [data-app-shell="screen"]
+  main
+  :is(section, article, [data-slot="card"], nav, li, th, td) {
+  border-color: #ffffff1a;
+}
+[data-app-shell="screen"]
+  main
+  [aria-label="Link statistics"]
+  [data-slot="card"] {
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+[data-app-shell="screen"] main [data-slot="card-title"] {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+[data-app-shell="screen"] main th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--muted);
+}
+[data-app-shell="screen"] main section#usage {
+  scroll-margin-top: 12rem;
+  border-width: 1px;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  background: var(--card);
+}
+[data-app-shell="screen"] main nav a[aria-current] {
+  font-weight: 600;
+}
+[data-app-shell="screen"]
+  main
+  :is(
+    button,
+    select,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"])
+  ) {
+  min-height: 44px;
+}
+[data-app-shell="screen"] main [role="alert"] {
+  overflow-wrap: anywhere;
+}
+[data-app-shell="screen"] main[data-moderation] h1 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+[data-app-shell="screen"] main .screen-loading {
+  padding: 1rem;
+  min-height: 12rem;
+  border-radius: 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--muted);
+}
+[data-app-shell="screen"] main .screen-loading::after {
+  display: block;
+  content: "";
+  margin-top: 1rem;
+  height: 7rem;
+  background: repeating-linear-gradient(
+    var(--muted) 0 1.5rem,
+    transparent 1.5rem 2.5rem
+  );
+}
+[data-app-shell="screen"] main [role="alert"]:not(:empty) {
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  color: var(--destructive);
+  padding: 1rem;
+}
+body:has([data-app-shell="screen"])
+  [data-slot="dialog-content"][data-design="v2"]:not(.h-dvh) {
+  border-radius: 1rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+body:has([data-app-shell="screen"])
+  [data-slot="dialog-content"]
+  :is(button, [cmdk-item]) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+[data-app-shell="screen"] main h1[data-overview="true"] {
+  font-size: 1.125rem;
+}
+[data-app-shell="screen"] main h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+[data-app-shell="screen"] > div > header {
+  min-height: 3.5rem;
+  padding: 0.3125rem 1rem;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  [data-app-shell="screen"] > div > header {
+    padding-inline: 1.5rem;
+  }
+}
+[data-app-shell="screen"] main [aria-label="Recent links"] td {
+  padding: 0.5rem;
+  font-size: 0.75rem;
+}
+[data-app-shell="screen"] main [aria-label="Recent links"] tr:hover {
+  background: var(--muted);
+}

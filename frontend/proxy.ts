@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
   headers.set("Content-Security-Policy", csp);
   let response = NextResponse.next({ request: { headers } });
   const path = request.nextUrl.pathname;
-  const protectedRoute = [
+  const protectedRoute = path === "/links" || [
     "/dashboard",
     "/analytics",
     "/flagged",

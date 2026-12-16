@@ -1,0 +1,9 @@
+"use client";
+import { createContext, useContext } from "react";
+type Actions = { create: () => void; setCodes: (codes: string[]) => void };
+export const LinkActions = createContext<Actions | null>(null);
+export function useLinkActions() {
+  const value = useContext(LinkActions);
+  if (!value) throw new Error("Links require an app shell");
+  return value;
+}

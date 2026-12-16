@@ -39,7 +39,7 @@ test('demo controls are sample, local only, no backend requests',async({page})=>
 });
 test('creation, bulk and password-specific controls show effective state',async({page})=>{
  await page.route(api+'/status',r=>r.fulfill({json:{signups_enabled:true,link_creation_enabled:false,llm_enabled:false,read_only_mode:false,bulk_import_enabled:false,password_links_enabled:false}}));
- await login(page);await expect(page.getByRole('button',{name:'Shorten',exact:true})).toBeDisabled();await expect(page.getByText('Setting or changing link passwords is temporarily disabled. Removal and unlock still work.').first()).toBeVisible();
+ await login(page);await page.getByRole('button',{name:'Create link',exact:true}).click();await expect(page.getByRole('button',{name:'Shorten',exact:true})).toBeDisabled();await expect(page.getByText('Setting or changing link passwords is temporarily disabled. Removal and unlock still work.').first()).toBeVisible();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Import CSV'}).click();await expect(page.getByRole('dialog')).toContainText('Bulk import is temporarily disabled.');
 });
 

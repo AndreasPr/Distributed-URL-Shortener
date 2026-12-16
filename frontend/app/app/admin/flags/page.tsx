@@ -10,7 +10,7 @@ import {Dialog,DialogContent,DialogTitle,DialogDescription} from '../../../../co
 export default function FlagsPage(){
  const demo=useDemoMode(), shared=useWorkspaceIdentity();
  const permitted=demo||shared?.identity?.platform_admin===true;
- return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-5 p-4 sm:p-8`}>
+ return <main data-moderation="" data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-5 p-4 sm:p-8`}>
   <h1 className="text-3xl font-semibold">Feature controls</h1>
   <p>{demo?'Sample — fixed data; changes affect only this page until it is closed.':'Platform-wide restrictions. Healthy processes converge within the configured cache TTL.'}</p>
   {!demo&&!shared?.identity?<p role="status">{shared?.error||'Checking permissions…'}</p>:!permitted?<p role="alert">This page is for platform administrators (403).</p>:<Controls demo={demo}/>}
@@ -33,8 +33,8 @@ function Controls({demo}:{demo:boolean}){
  }
  return <>
  {error&&<div role="alert"><p>{error}</p><Button className="min-h-11" onClick={()=>{setError('');setAttempt(v=>v+1)}}>Retry controls</Button></div>}
- {!data&&!error&&<p role="status">Loading controls…</p>}
- {data&&<><section aria-label="Runtime flags" className="space-y-3">{data.flags.map(flag=><article key={flag.name} className="rounded-lg border bg-card p-4 space-y-2">
+ {!data&&!error&&<p className="screen-loading" role="status">Loading controls…</p>}
+ {data&&<><section aria-label="Runtime flags" className="grid gap-4 lg:grid-cols-2">{data.flags.map(flag=><article key={flag.name} className="min-w-0 rounded-xl border bg-card p-5 space-y-2 shadow-xs">
  <h2 className="text-lg font-semibold break-words">{flag.name}</h2><p>{flag.description}</p>
  <p>Environment ceiling: {flag.environment_enabled?'enabled':'disabled'} · Effective: {flag.effective?'enabled':'disabled'}</p>
  <p className="break-all text-sm">Last change: {flag.updated_at?`${new Date(flag.updated_at).toISOString()} · ${flag.actor_label||'unknown actor'}`:'No runtime change recorded'}</p>

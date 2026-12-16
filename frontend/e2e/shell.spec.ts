@@ -30,7 +30,7 @@ test('mobile drawer closes on navigation and restores focus on Escape', async ({
   const menu = page.getByRole('button', { name: 'Open navigation' })
   await menu.click()
   await page.getByRole('dialog').getByRole('link', { name: 'Links', exact: true }).click()
-  await expect(page).toHaveURL(/dashboard$/)
+  await expect(page).toHaveURL(/\/demo\/links$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await menu.click()
   await page.keyboard.press('Escape')
@@ -154,7 +154,7 @@ for (const theme of ['light', 'dark']) test(`shell scopes, keyboard and axe: ${t
   await expect(page.getByRole('complementary', { name: 'Service status' })).toBeVisible();
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Links', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const palette = page.getByRole('button', { name: 'Open command palette' });

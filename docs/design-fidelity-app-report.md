@@ -1,0 +1,157 @@
+# Signed-in screens · 15.14c
+
+Branch `step-15-14c-app-screens`. [ADR 0065](adr/0065-app-fidelity-measurement.md) records the measurement and loaded-list decisions.
+
+## Local comparison
+
+[Reproduction instructions](../scripts/fidelity/README.md) cover the scratch reference, production Next server and fixture identity provider. The tool visits 1440 and 390 px in light and dark. It records role, ordinal, text, height, document top, type size, weight, line height, tracking, padding, gap, radius and colors in local JSON. Matching text after whitespace normalization is required. Singles have no opposite element. Different or empty text contributes to pairs but stays out of both pass and failure counts.
+
+| Screen | Pairs | Different or empty text | Comparable | Within | Outside | Single |
+|---|---:|---:|---:|---:|---:|---:|
+| Dashboard | 16 | 16 | 0 | 0 | 0 | 66 |
+| Links | 16 | 16 | 0 | 0 | 0 | 6 |
+| Detail | 16 | 16 | 0 | 0 | 0 | 54 |
+| Analytics | 16 | 16 | 0 | 0 | 0 | 50 |
+| Bio | 16 | 16 | 0 | 0 | 0 | 30 |
+| MCP | 28 | 28 | 0 | 0 | 0 | 70 |
+| Settings | 0 | 0 | 0 | 0 | 0 | 74 |
+| Usage | 4 | 4 | 0 | 0 | 0 | 56 |
+| Onboarding | 4 | 4 | 0 | 0 | 0 | 4 |
+| Account | 20 | 16 | 4 | 4 | 0 | 46 |
+| Keys | 20 | 16 | 4 | 4 | 0 | 14 |
+| Members | 20 | 16 | 4 | 4 | 0 | 38 |
+| Audit | 20 | 16 | 4 | 4 | 0 | 14 |
+| Queue | 12 | 12 | 0 | 0 | 0 | 26 |
+| Flags | 12 | 12 | 0 | 0 | 0 | 54 |
+| Login | 4 | 0 | 4 | 4 | 0 | 12 |
+| Signup | 4 | 0 | 4 | 4 | 0 | 12 |
+| Overall | 228 | 204 | 24 | 24 | 0 | 626 |
+
+Only three distinct titles account for the 24 comparable probes. The shared settings title covers four pages across four combinations. Login and signup each contribute a separate title across four combinations. No other screen has a passing or failing text-matched pair.
+
+### Additional layout observations
+
+First h1 at 1440 px, light theme. Values are height / document top / font size / weight. These readings include unlike text for inspection only. Demo notices and real reliability controls shift headings down. The prototype's simulator and fake control rows shift other headings in the opposite direction. The unchanged analytics and detail headings retain larger type. Onboarding and the selected Usage section start below h1 level.
+
+| Screen | Reference | Relaymark |
+|---|---|---|
+| Account | 28 / 88 / 20px / 700 | 28 / 125 / 20px / 700 |
+| Analytics | 28 / 162 / 20px / 700 | 36 / 140.5 / 30px / 600 |
+| Audit | 28 / 88 / 20px / 700 | 28 / 125 / 20px / 700 |
+| Bio | 28 / 88 / 20px / 700 | 28 / 132.5 / 20px / 700 |
+| Dashboard | 28 / 183 / 18px / 700 | 28 / 153.5 / 18px / 700 |
+| Detail | 32 / 227 / 24px / 700 | 36 / 140.5 / 30px / 600 |
+| Flags | 32 / 151.5 / 24px / 700 | 32 / 132.5 / 24px / 700 |
+| Keys | 28 / 88 / 20px / 700 | 28 / 125 / 20px / 700 |
+| Links | 28 / 162 / 20px / 700 | 28 / 153.5 / 20px / 700 |
+| Login | 32 / 201 / 24px / 700 | 32 / 167 / 24px / 700 |
+| MCP | 28 / 162 / 20px / 700 | 28 / 132.5 / 20px / 700 |
+| Members | 28 / 88 / 20px / 700 | 28 / 125 / 20px / 700 |
+| Queue | 32 / 151.5 / 24px / 700 | 32 / 132.5 / 24px / 700 |
+| Settings | — | 28 / 132.5 / 20px / 700 |
+| Signup | 32 / 201 / 24px / 700 | 32 / 167 / 24px / 700 |
+| Usage | 28 / 88 / 20px / 700 | — |
+
+A passing pair must have the same computed font size and weight and height within 8%. Repeated settings titles are repeated probes. This sample does not establish pixel parity, a color match, equal document offsets or zero layout shift. The app and reference use different landmarks and copy. Cards built with divs are not automatically semantic sections. No mismatched text was promoted into a passing pair.
+
+## First-load JavaScript
+
+Fresh Chromium contexts with the same in-memory fixture session, 1440×900, light theme, production build, direct navigation through network idle. Sum resource timing encodedBodySize and decodedBodySize for JS URLs, including speculative loads that completed by the cutoff. No login page assets from the previous context. This is a local observation, not a bundle budget or a hosted measurement.
+
+| Page | Encoded before → after (bytes) | Decoded before → after (bytes) |
+|---|---:|---:|
+| /dashboard | 307,441 → 308,485 (+1,044) | 1,018,340 → 1,022,540 (+4,200) |
+| /app/keys | 291,514 → 294,569 (+3,055) | 971,998 → 979,951 (+7,953) |
+
+## Screen decisions and limitations
+
+Reasons follow the brief. 1 means unverifiable content, 2 missing capability, 3 accessibility or security and 4 a real contract.
+
+| Element | Reason | Implementation |
+|---|---|---|
+| Sidebar brand | 1 | No invented edge version or enterprise identity beside Relaymark. |
+| Workspace switcher | 4 | The existing shared selector and owner-only new-workspace dialog stay in the topbar, including on mobile, to avoid mounting two selectors and fetching membership twice. |
+| Sidebar plan panel | 2 | Free plan limits replaces a simulated monthly redirect meter. No metering request is made for the sidebar. |
+| Sidebar navigation | 4 | Separate Dashboard and Links. Retain the existing signed-in Health and Design destinations. Workspace audit distinguishes the sidebar entry from the Audit settings tab. |
+| Demo destinations | 4 | No real member, audit or account editor in the in-memory sample. The existing API key sign-in explanation remains. |
+| Admin links | 3 | Only the existing human platform-admin signal exposes review and flags outside the labeled demo. |
+| Billing | 2 | No purchase destination or invoices. Existing planned tiers in Usage remain disabled. |
+| Webhooks | 2 | No subscription, delivery log or replay endpoint. |
+| Customers | 2 | No customer directory or support tools. |
+| Palette | 4 | Real routes, permitted creation and loaded codes only. Clear codes on list teardown or workspace changes. No remote search. |
+| Navigation prefetch | 4 | Disable speculative sidebar and full-list navigation so simply opening the dashboard does not request the new destination pages. |
+| Topbar and drawer | 3 | Wrapping controls, keyboard dialog focus and touch targets take priority over fixed-height mobile chrome. |
+| Service banner | 4 | Keep cold-start and control notices in the document flow. The sample banner also changes vertical offsets. |
+| Monthly clicks | 4 | “Clicks on listed links” sums click_count from the loaded list, with no monthly window. |
+| Active links | 4 | “Links shown” counts loaded rows. Archive filters do not guarantee redirect availability. |
+| Anycast latency | 1 | “Links expiring soon” counts real expiries strictly after now through seven days inclusive. |
+| Agent invocations | 4 | “Agent-created links (loaded)” counts only created_via equal to agent. Show the loaded count and Sample on demo cards. No usage request. Human, API and unknown rows contribute zero. |
+| Percentage comparisons | 1 | Omit the simulated previous period and trend arrows. |
+| Traffic chart | 4 | Top links by clicks ranks up to five loaded links. The helper identifies the loaded count. No workspace history request. |
+| Recent table | 4 | Five recent rows by default. Preserve dashboard filters, filtered pagination, refresh, import and the full list at /links. Metrics can cover more rows than the preview. |
+| Table actions | 4 | Keep existing tag, origin, password, expiry, archive, edit, delete and local QR behavior. No fabricated multi-row operation. |
+| Creation | 4 | Header and empty state use one dialog with ShortenForm. Palette creation from other screens opens the dashboard dialog. Preserve the standalone /demo sandbox and its separate anonymous sample exercise. |
+| UTM | 4 | The existing disclosure edits the form draft in place and keeps replacement confirmation. |
+| Edit | 3 | Keep existing password removal, permission and confirmation controls separate from creation. |
+| QR | 3 | Existing local encoder and download validation remain. No hosted QR tracking. |
+| CSV | 4 | Existing validation, quota hints, preview and commit steps are authoritative. |
+| Onboarding | 4 | Dashboard checklist persists only for the active tab and workspace. No compulsory workspace setup or key issuance. |
+| Detail | 4 | Keep /links/[code] unchanged, including bounded lookup and real short code. |
+| Analytics | 4 | Keep per-link timestamp analytics unchanged. No simulated live geography or anycast latency. |
+| Bio | 4 | Use real editable fields, publication controls and preview. The editor distinguishes a failed load from an empty page and offers retry. |
+| MCP | 2 | Show the actual tool manifest and attribution. No live gateway telemetry, hosted agent connection or per-agent permissions. |
+| Appearance | 4 | Reference settings index redirects to keys. The app keeps its real theme preference page, counted as singles. |
+| Usage | 4 | /settings#usage reads the existing tenant response. Display the four attribution counts only when supplied. MCP retains its existing tenant counts. Demo keeps the single Appearance navigation link and sample meters. |
+| Account | 3 | Preserve session controls, data export and typed deletion. No fake connected providers or SSO. |
+| Keys | 3 | Retain one-time secret display, permitted scopes and revocation. |
+| Members | 4 | Real viewer role, pending invitations, owner confirmations and last-owner checks replace simulated seats and email delivery. |
+| Audit | 4 | Existing permitted events and UTC times replace invented history. The comparison fixture uses empty members and audit arrays. |
+| Login | 3 | Real provider buttons and configured email login replace simulated auth and error toggles. |
+| Signup | 3 | Dedicated signup route and configured CAPTCHA remain. Compare against the signup mode of the reference login page. |
+| Review | 4 | Keep actual allow/block decisions, restricted access, plain destination text and pagination. |
+| Flags | 4 | Keep locked controls, effective state, confirmation with reason and real event history. |
+| State simulator | 4 | Loading placeholders, errors, retries and empty actions are driven by the real client. No fabricated errors or success switches. |
+
+## Existing tests changed
+
+- `shell.spec.ts` — “mobile drawer closes on navigation and restores focus on Escape” expects /demo/links. “shell scopes, keyboard and axe” checks Dashboard as current on /dashboard. New coverage checks Links as current on /links.
+- `auth.spec.ts` opens the create modal before checking 429 feedback.
+- `entitlements.spec.ts` opens it for the creation quota test.
+- `flags.spec.ts` opens it for disabled creation and password messages, then closes it before CSV import.
+- `links.spec.ts` checks the empty-state button opens the form and dismisses the demo result before deletion.
+- `password-links.spec.ts` opens the dialog for submission, demo limitations and phone accessibility, then closes it before editing.
+
+The original desktop images predate the password notice and UTM disclosure. Fresh production renders from the unmodified baseline and the changed branch confirmed the content already existed before the shell change. After compensating for the shift, the form/footer region had no differences over two levels per RGB channel except one dark phone border pixel differing by three. The checked-in screenshots use the same viewport sizes, names, mask and tolerance.
+
+| Updated file under frontend/e2e/public.spec.ts-snapshots | Difference |
+|---|---|
+| demo-light-1280.png | White 256 px sidebar, Dashboard and Links separated, smaller brand, plan link, compact topbar. Form moves 8 px right and 8 px up. |
+| demo-dark-1280.png | Dark sidebar and header surfaces, same navigation and form shift. |
+| demo-light-390.png | Light compact header, mobile create button and 8 px upward shift. Drawer remains closed. |
+| demo-dark-390.png | Dark compact header, mobile create button and 8 px upward shift. Drawer remains closed. |
+
+## Verification
+
+| Check | Observed result | Exit |
+|---|---|---:|
+| Baseline production build and Playwright | Unchanged build after advisory, 219 passed, 1 skipped | 0 |
+| Final production build | Next.js 16.4.3 advisory first blocked the command. The same source built with the reminder still present. | 1 then 0 |
+| Production Playwright | 229 passed (1.4m), 1 skipped | 0 |
+| Injected system-error fixture, separate production build | 1 passed (3.2s) | 0 |
+| Local comparison | 17 screens, 4 combinations each | 0 |
+| node --check scripts/fidelity/measure.mjs | No diagnostics | 0 |
+| make frontend-check | Clean installation, ESLint, 107 tests and nonincremental TypeScript | 0 |
+| npm run lint | eslint . --max-warnings=0 | 0 |
+| npx tsc --noEmit | No diagnostics | 0 |
+| npm test | 107 passed, 0 failed, 0 skipped | 0 |
+| git diff --check | No whitespace errors | 0 |
+
+The initial browser run had 12 failures (207 passed, one skipped). It exposed duplicate Audit names, stale inline selectors, a demo navigation change, and the approved shell and screenshot updates. Qualification runs then passed 225 and 229 tests as coverage grew. One subsequent run timed out waiting for network idle in the viewer key test (228 passed). The trace showed speculative navigation requests. Prefetch was disabled for sidebar and View all links destinations. This does not establish the sole cause of the timeout. A separate run caught the dark phone axe check during a title transition (228 passed). The new test now asserts the expected title and completed drawer transition before scanning. No Playwright retries, changed timeouts or relaxed assertions. An early make frontend-check exited 2 when the global token scope test caught the shell CSS. The shell now owns its own stylesheet.
+
+The security advisory remains unresolved. No dependency change or backend check was made. The error fixture exists only in a disposable copy. The browser tests use the local identity provider, not live accounts. The fixture server emitted intermittent broken-pipe diagnostics. Console assertions apply to the named sample journey.
+
+The new `frontend/e2e/app-fidelity.spec.ts` covers mixed, absent and empty agent counts, expiries, click sums, ranking, one list request and only health alongside it after excluding auth, identity and existing status polling. It also checks protection, switching, code selection, hash navigation, mobile creation, UTM preview, axe and console errors in both themes, and held loads, denial and recovery for Links, Bio, MCP and Usage. Existing suites cover the other real dialogs, admin visibility, viewer permissions, failures and sample workflows. This does not prove every possible state on every screen, every 44 px target, every browser, or hosted identity and deployment behavior.
+
+## Supporting changes outside the brief
+
+[ADR 0065](adr/0065-app-fidelity-measurement.md) and its [index entry](adr/README.md) document the two approved decisions. No backend, migration, API contract or dependency changes.

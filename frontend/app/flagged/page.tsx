@@ -12,7 +12,7 @@ const forbidden = 'This page is for platform administrators'
 export default function FlaggedPage() {
   const demo = useDemoMode(), shared = useWorkspaceIdentity()
   const permitted = demo || shared?.identity?.platform_admin === true
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-6xl space-y-5 p-4 sm:p-8`}>
+  return <main data-moderation="" data-design="v2" className={`${designFont.variable} mx-auto max-w-6xl space-y-5 p-4 sm:p-8`}>
     <h1 className="text-3xl font-semibold">Flagged URLs</h1>
     <p>{demo ? 'Sample review queue; decisions stay in this tab until reload.' : 'A verified platform-admin session is required to review flagged links.'} Destinations are shown as text to avoid accidental visits.</p>
     {!demo && !shared?.identity ? <p role="status">{shared?.error || 'Checking permissions…'}</p> : !permitted ? <p>{forbidden}</p> : <Queue />}
@@ -60,7 +60,7 @@ function Queue() {
     <h2 ref={heading} tabIndex={-1} className="sr-only">Unreviewed links</h2>
     <Button className="min-h-11" variant="outline" disabled={loading} onClick={() => {setLoading(true);void load()}}>Refresh</Button>
     {error && <p role="alert">{error}</p>}{actionError && <p role="alert">{actionError}</p>}
-    {loading && <p role="status">Loading…</p>}
+    {loading && <p className="screen-loading" role="status">Loading…</p>}
     {!loading && !error && !rows.length && <p>No unreviewed links on this page.</p>}
     {!error && rows.map(row => <Card key={row.short_code} className="space-y-3 p-4">
       <h3 className="break-all text-lg font-semibold">{row.short_code}</h3><Badge variant={row.verdict === 'malicious' ? 'destructive' : 'secondary'}>{row.verdict}</Badge>{row.created_via==="anonymous" && <Badge variant="secondary">Anonymous</Badge>}

@@ -23,7 +23,7 @@ export default function Keys() {
   const identity = shared?.identity;
   return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-4xl space-y-6 p-4 sm:p-8`}>
     <SettingsNav />
-    <h1 className="text-3xl font-semibold">Programmatic API keys</h1>
+    <h2 className="text-lg font-bold">Programmatic API keys</h2>
     <p>Keys are for scripts. Your browser uses your signed-in session. Only workspace admins and owners can manage keys.</p>
     {!identity ? <p role="status">{shared?.error || "Checking workspace permissions…"}</p>
       : !["owner", "admin"].includes(identity.role) ? <section aria-label="Key access"><p>{forbidden}</p></section>
@@ -108,7 +108,7 @@ function WorkspaceKeys() {
     <Button ref={createButton} onClick={() => { setActionError(""); setScope("read"); setName(""); setCreateOpen(true); }}>Create key</Button>
     <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">Workspace keys</h2>
     <p role="status" aria-live="polite">{message}</p>
-    {loading ? <p role="status">Loading keys…</p> : error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>Retry</Button></div>
+    {loading ? <p className="screen-loading" role="status">Loading keys…</p> : error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>Retry</Button></div>
       : !rows.length ? <EmptyState title="No API keys yet" description="Create a scoped key when a script needs access to this workspace." />
       : <ul className="grid gap-4 sm:grid-cols-2">{rows.map(row => <li key={row.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
         <h3 className="break-words font-semibold">{row.name}</h3>

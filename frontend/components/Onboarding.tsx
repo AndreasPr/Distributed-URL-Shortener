@@ -25,13 +25,13 @@ export function Onboarding() {
     <section data-design={demo ? undefined : "v2"} aria-label="First-run checklist" className={`${demo ? "" : designFont.variable} space-y-3 rounded-xl border bg-card p-4`}>
       <h2 className="text-xl font-semibold">Get started</h2>
       {viewer && <p>Your viewer role can read links and analytics, but cannot create links. Ask an owner to change your role if needed.</p>}
-      <ul className="space-y-3">
+      <ul className="space-y-2">
         {[
           ["create", "Create your first link"],
           ["copy", "Copy it"],
           ["analytics", "Open analytics"],
         ].filter(([id]) => !viewer || id !== "create").map(([id, title]) => (
-          <li key={id}>
+          <li key={id} className="flex min-h-11 items-center gap-3 rounded-lg border bg-background px-3 text-sm">
             <span
               role="img"
               aria-label={done.includes(id) ? "Completed" : "Not completed"}
