@@ -16,7 +16,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-import app.models.analytics  # noqa: E402 - register after path setup
+# register Analytics model on shared Base
+import app.models.analytics  # noqa: E402 - after path setup
 import app.models.api_key  # noqa: E402,F401 - register after path setup
 from app.models.url import Base  # noqa: E402 - after path setup
 
