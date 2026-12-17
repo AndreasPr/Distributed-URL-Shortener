@@ -130,7 +130,7 @@ def create_short_url(
     return {"short_code": code, **attribution.fields()}
 
 
-@router.post("/shorten/anonymous")
+@router.post("/shorten/anonymous", response_model=None)
 def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
     try:
         url, features = anonymous.screen(db, payload)
@@ -161,7 +161,9 @@ def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
 
 
 @router.post(
-    "/urls/bulk/validate", summary="Preview bulk rows without consuming quota"
+    "/urls/bulk/validate",
+    summary="Preview bulk rows without consuming quota",
+    response_model=None,
 )
 def bulk_validate(
     req: BulkRequest,
@@ -172,7 +174,11 @@ def bulk_validate(
     return run_bulk(db, key, req.rows, headers=request.headers)
 
 
-@router.post("/urls/bulk", summary="Create all rows in one transaction")
+@router.post(
+    "/urls/bulk",
+    summary="Create all rows in one transaction",
+    response_model=None,
+)
 def bulk_create(
     req: BulkRequest,
     request: Request,
@@ -182,7 +188,7 @@ def bulk_create(
     return run_bulk(db, key, req.rows, commit=True, headers=request.headers)
 
 
-@router.get("/analytics/{short_code}")
+@router.get("/analytics/{short_code}", response_model=None)
 def analytics(
     short_code: str,
     key: Principal = Depends(require_analytics),
@@ -204,7 +210,9 @@ def analytics(
 
 
 @router.get(
-    "/urls", summary="List recent links, excluding soft-deleted entries"
+    "/urls",
+    summary="List recent links, excluding soft-deleted entries",
+    response_model=None,
 )
 def list_urls(
     limit: int = Query(default=20, ge=1, le=100),
@@ -255,7 +263,7 @@ def get_health_db() -> Iterator[Session | None]:
         sessions.close()
 
 
-@router.get("/health")
+@router.get("/health", response_model=None)
 def health(request: Request, db: Session | None = Depends(get_health_db)):
     db_status = "reachable"
 
@@ -321,7 +329,7 @@ def reliability_status():
     )
 
 
-@router.get("/livez")
+@router.get("/livez", response_model=None)
 def livez(response: Response):
     """Process liveness; deliberately independent of backing services."""
     revision = os.getenv("RENDER_GIT_COMMIT", "")
@@ -330,7 +338,7 @@ def livez(response: Response):
     return {"status": "ok"}
 
 
-@router.get("/health/redis")
+@router.get("/health/redis", response_model=None)
 def redis_health():
     try:
         pong = read_cache(redis_client.ping)
@@ -347,7 +355,11 @@ def redis_health():
         raise HTTPException(status_code=503, detail="Redis unavailable")
 
 
-@router.get("/urls/{code}", summary="Read a link in the current workspace")
+@router.get(
+    "/urls/{code}",
+    summary="Read a link in the current workspace",
+    response_model=None,
+)
 def get_url(
     code: str,
     key: Principal = Depends(require_read),
@@ -361,7 +373,11 @@ def get_url(
     return rows[0]
 
 
-@router.patch("/urls/{code}", summary="Edit metadata, expiry or paused state")
+@router.patch(
+    "/urls/{code}",
+    summary="Edit metadata, expiry or paused state",
+    response_model=None,
+)
 def update_url(
     code: str,
     patch: URLPatch,
@@ -406,7 +422,7 @@ class KeyCreate(BaseModel):
     )
 
 
-@router.post("/api-keys", status_code=201)
+@router.post("/api-keys", status_code=201, response_model=None)
 def new_key(
     payload: KeyCreate,
     key: Principal = Depends(require_keys),
@@ -438,8 +454,12 @@ def new_key(
     }
 
 
-@router.get("/api-keys")
-@router.get("/admin/keys", summary="List key metadata (never key hashes)")
+@router.get("/api-keys", response_model=None)
+@router.get(
+    "/admin/keys",
+    summary="List key metadata (never key hashes)",
+    response_model=None,
+)
 def admin_keys(
     key: Principal = Depends(require_keys),
     db: Session = Depends(get_db),
@@ -462,7 +482,9 @@ def admin_revoke(
 
 
 @router.get(
-    "/admin/flagged", summary="Unreviewed suspicious and malicious links"
+    "/admin/flagged",
+    summary="Unreviewed suspicious and malicious links",
+    response_model=None,
 )
 def admin_flagged(
     limit: int = Query(50, ge=1, le=100),
@@ -491,6 +513,7 @@ def admin_review(
 @router.get(
     "/urls/{code}/status",
     summary="Link lifecycle without redirecting or recording a click",
+    response_model=None,
 )
 def url_status(
     code: str = Path(pattern=r"^[A-Za-z0-9_-]{1,32}$"),
@@ -537,6 +560,7 @@ def url_status(
 @router.get(
     "/admin/activity/{code}",
     summary="Per-code clicks and actual 429s in completed minute buckets",
+    response_model=None,
 )
 def activity(
     code: str = Path(pattern=r"^[A-Za-z0-9_-]{1,32}$"),
@@ -584,7 +608,7 @@ def redirect(code: str, db: Session = Depends(get_db)):
     return RedirectResponse(url=long_url)
 
 
-@router.get("/admin/flags")
+@router.get("/admin/flags", response_model=None)
 def get_flags(
     response: Response,
     principal: Principal = Depends(require_platform_admin),
@@ -602,7 +626,7 @@ def get_flags(
         ) from None
 
 
-@router.patch("/admin/flags/{name}")
+@router.patch("/admin/flags/{name}", response_model=None)
 def patch_flag(
     name: str,
     change: FlagChange,

@@ -101,7 +101,7 @@ def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
     return row, verdict
 
 
-@router.get("/warnings/{code}")
+@router.get("/warnings/{code}", response_model=None)
 def warning(code: str, db: Session = Depends(get_db)):
     row, verdict = warning_row(db, code)
     return {
@@ -111,7 +111,7 @@ def warning(code: str, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/warnings/{code}/continue")
+@router.post("/warnings/{code}/continue", response_model=None)
 def continue_warning(
     code: str, request: Request, db: Session = Depends(get_db)
 ):
@@ -136,7 +136,7 @@ class ReportCreate(BaseModel):
     captcha_token: str = Field(min_length=1, max_length=2048)
 
 
-@router.post("/reports", status_code=202)
+@router.post("/reports", status_code=202, response_model=None)
 def report(
     payload: ReportCreate, request: Request, db: Session = Depends(get_db)
 ):
@@ -193,7 +193,7 @@ class DomainInput(BaseModel):
         return value
 
 
-@router.get("/admin/denylist")
+@router.get("/admin/denylist", response_model=None)
 def denylist(
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
@@ -207,7 +207,7 @@ def denylist(
     )
 
 
-@router.post("/admin/denylist", status_code=201)
+@router.post("/admin/denylist", status_code=201, response_model=None)
 def add_domain(
     payload: DomainInput,
     key: Principal = Depends(require_platform_admin),
@@ -232,7 +232,7 @@ def remove_domain(
     return Response(status_code=204)
 
 
-@router.get("/admin/reports/{code}")
+@router.get("/admin/reports/{code}", response_model=None)
 def report_history(
     code: str,
     limit: int = Query(50, ge=1, le=100),
@@ -297,7 +297,7 @@ def suspend(
     return Response(status_code=204)
 
 
-@router.get("/workspaces/{workspace_id}/audit")
+@router.get("/workspaces/{workspace_id}/audit", response_model=None)
 def workspace_audit(
     workspace_id: UUID,
     limit: int = Query(50, ge=1, le=100),
@@ -322,7 +322,7 @@ def workspace_audit(
     ]
 
 
-@router.get("/me/export")
+@router.get("/me/export", response_model=None)
 def export(
     response: Response,
     key: Principal = Depends(get_principal),

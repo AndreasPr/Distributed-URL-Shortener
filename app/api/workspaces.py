@@ -98,7 +98,7 @@ def serialize_workspace(workspace: Workspace) -> dict:
     }
 
 
-@router.get("/me")
+@router.get("/me", response_model=None)
 def me(request: Request, principal: Principal = Depends(get_principal)):
     # Peer-only cannot safely enforce a shared pre-authentication IP bucket.
     # Once authenticated, retain the auth quota separately for each principal.
@@ -124,7 +124,7 @@ def me(request: Request, principal: Principal = Depends(get_principal)):
     }
 
 
-@router.get("/workspaces")
+@router.get("/workspaces", response_model=None)
 def workspaces(
     principal: Principal = Depends(require_permission("workspaces:read")),
     db: Session = Depends(get_db),
@@ -141,7 +141,7 @@ def workspaces(
     return [serialize_workspace(row) for row in rows]
 
 
-@router.post("/workspaces", status_code=201)
+@router.post("/workspaces", status_code=201, response_model=None)
 def create_workspace(
     payload: WorkspaceCreate,
     principal: Principal = Depends(require_permission("workspaces:create")),
@@ -173,7 +173,7 @@ def create_workspace(
     return serialize_workspace(row)
 
 
-@router.get("/workspaces/{workspace_id}/members")
+@router.get("/workspaces/{workspace_id}/members", response_model=None)
 def members(
     workspace_id: UUID,
     principal: Principal = Depends(require_permission("workspaces:read")),
@@ -216,7 +216,9 @@ def members(
     }
 
 
-@router.post("/workspaces/{workspace_id}/members", status_code=201)
+@router.post(
+    "/workspaces/{workspace_id}/members", status_code=201, response_model=None
+)
 def invite(
     workspace_id: UUID,
     payload: InviteCreate,
@@ -438,7 +440,7 @@ def usage(
     return workspace_usage(db, principal, workspace)
 
 
-@router.get("/workspaces/{workspace_id}/bio")
+@router.get("/workspaces/{workspace_id}/bio", response_model=None)
 def get_bio(
     workspace_id: UUID,
     response: Response,
@@ -460,7 +462,7 @@ def get_bio(
         ) from None
 
 
-@router.put("/workspaces/{workspace_id}/bio")
+@router.put("/workspaces/{workspace_id}/bio", response_model=None)
 async def put_bio(
     workspace_id: UUID,
     request: Request,
