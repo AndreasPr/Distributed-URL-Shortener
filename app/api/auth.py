@@ -1,3 +1,9 @@
+"""Resolve request credentials and enforce common permission checks.
+
+The dependencies authenticate before checking workspace grants. Resource lookup
+and creator-specific restrictions remain with each operation.
+"""
+
 from collections.abc import Callable
 import logging
 from uuid import UUID
@@ -36,6 +42,24 @@ def get_principal(
     bearer: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
     x_workspace_id: str | None = Header(default=None),
 ) -> Principal:
+    """Authenticate one credential and count its outcome.
+
+    Args:
+        request: Source of the original headers, including conflicting schemes.
+        raw: API key extracted by the security dependency.
+        db: Session for key lookup or user provisioning and membership checks.
+        bearer: Security dependency advertising bearer authentication. The raw
+            header is parsed independently.
+        x_workspace_id: Optional user workspace selection. Keys use their
+            stored workspace.
+
+    Returns:
+        A user with a verified token or a key with a scope-derived role.
+
+    Raises:
+        HTTPException: 400 for competing credentials, 401 for missing or
+            invalid credentials, or 503 after rolling back a database failure.
+    """
     authorization = request.headers.get("authorization")
     if "x-api-key" in request.headers and authorization is not None:
         auth_failure_total.labels(reason="ambiguous_credentials").inc()
@@ -104,6 +128,17 @@ def get_principal(
 def require_verified_user(
     principal: Principal = Depends(get_principal),
 ) -> Principal:
+    """Require confirmed email for human mutations.
+
+    Args:
+        principal: Authenticated user or machine identity.
+
+    Returns:
+        The unchanged principal. Keys bypass this email check.
+
+    Raises:
+        HTTPException: 403 if a human has no confirmed email.
+    """
     if principal.auth_method == "user" and not principal.email_verified:
         raise HTTPException(
             403,
@@ -116,12 +151,34 @@ def require_verified_user(
 
 
 def authorize_mutation(request: Request, principal: Principal) -> None:
+    """Charge writes only after the human verification check.
+
+    Args:
+        request: Matched request supplying the method and limiter template.
+        principal: Identity whose bucket pays for the attempt.
+
+    Raises:
+        HTTPException: Verification failed, the bucket is empty or the limiter
+            is unavailable.
+    """
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         require_verified_user(principal)
         limit_write(request, principal.rate_identity)
 
 
-def require_permission(permission: str) -> Callable:
+def require_permission(
+    permission: str,
+) -> Callable[[Request, Principal], Principal]:
+    """Build a workspace permission dependency for a route.
+
+    Args:
+        permission: Operation required after the shared mutation checks.
+
+    Returns:
+        A dependency that returns the principal or raises HTTP 403 for a
+        missing role grant or scope. A denied write can consume quota.
+    """
+
     def dependency(
         request: Request, principal: Principal = Depends(get_principal)
     ) -> Principal:
@@ -136,6 +193,19 @@ def require_permission(permission: str) -> Callable:
 def require_platform_admin(
     request: Request, principal: Principal = Depends(get_principal)
 ) -> Principal:
+    """Restrict global moderation to verified human administrators.
+
+    Args:
+        request: Matched operation used to charge mutations.
+        principal: Authenticated caller with a separate platform grant.
+
+    Returns:
+        The platform administrator, without changing workspace context.
+
+    Raises:
+        HTTPException: 403 for a key or unqualified user, or a write-limit
+            error.
+    """
     require_verified_user(principal)
     if principal.auth_method != "user" or not principal.platform_admin:
         raise HTTPException(403, "Platform administrator required")

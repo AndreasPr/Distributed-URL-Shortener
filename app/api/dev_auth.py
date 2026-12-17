@@ -1,4 +1,8 @@
-"""Unauthenticated identities for an explicitly opted-in local demo only."""
+"""Offer two seeded identities for local authentication exercises.
+
+The mode guard hides both endpoints in production. These routes do not contact
+an external identity provider.
+"""
 
 import time
 from typing import Literal
@@ -24,11 +28,18 @@ router = APIRouter(prefix="/auth", tags=["Local demo authentication"])
 
 
 def local_only() -> None:
+    """Hide demo authentication unless local mode is explicitly active.
+
+    Raises:
+        HTTPException: 404 for production or another authentication mode.
+    """
     if settings.AUTH_MODE != "local" or settings.ENVIRONMENT == "production":
         raise HTTPException(404, "Not found")
 
 
 class DevLogin(BaseModel):
+    """Select the local owner or viewer account. The owner is the default."""
+
     model_config = ConfigDict(extra="forbid")
     user: Literal["owner", "viewer"] = "owner"
 
@@ -37,6 +48,17 @@ class DevLogin(BaseModel):
 def dev_users(
     response: Response, db: Session = Depends(get_db)
 ) -> list[dict[str, str]]:
+    """List the accounts available for local sign-in.
+
+    \f
+
+    Args:
+        response: Receives a no-store directive.
+        db: Session used to ensure the demo accounts exist.
+
+    Returns:
+        Configured account names paired with their subject IDs.
+    """
     response.headers["Cache-Control"] = "no-store"
     seed_demo_users(db)
     return [
@@ -48,6 +70,22 @@ def dev_users(
 def dev_login(
     body: DevLogin, response: Response, db: Session = Depends(get_db)
 ) -> dict:
+    """Sign in as a local demo user for 15 minutes.
+
+    \f
+
+    Args:
+        body: Selected demo role.
+        response: Prevents caching a successful login.
+        db: Session for seeding accounts and checking the selected identity.
+
+    Returns:
+        Signed bearer credential, token type and lifetime in seconds.
+
+    Raises:
+        HTTPException: 401 if the selected subject cannot establish a
+            principal.
+    """
     seed_demo_users(db)
     now = int(time.time())
     claims = {

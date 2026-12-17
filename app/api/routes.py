@@ -1,3 +1,10 @@
+"""Serve link management, public navigation and operational probes.
+
+Workspace dependencies scope private resources. Global moderation requires a
+separate grant. The link service owns reservation, persistence and redirect
+resolution.
+"""
+
 from collections.abc import Iterator
 from datetime import datetime
 from datetime import timedelta
@@ -76,6 +83,12 @@ analytics_service = AnalyticsService()
 
 
 class PasswordOptions(TypedDict, total=False):
+    """Distinguish omitted protection from a supplied password.
+
+    Attributes:
+        password: Plain text forwarded only when protection was requested.
+    """
+
     password: str
 
 
@@ -93,7 +106,25 @@ def create_short_url(
     request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str | None]:
+    """Create a short link with an optional alias, password or expiry.
+
+    \f
+
+    Args:
+        req: Validated destination and link options.
+        request: Headers used to record client attribution.
+        key: Writer whose verified human owner pays the creation allowance.
+        db: Session for destination checks, quota, reservation and outbox.
+
+    Returns:
+        Reserved code and origin metadata after the service commits. Repeating
+        a generated-code request can create a second link.
+
+    Raises:
+        HTTPException: Owner or quota checks failed, the destination was
+            denied, or an alias collision returned 409.
+    """
     from app.services.trust import consume_creation
     from app.services.trust import creation_user
     from app.services.trust import destination_denied
@@ -131,7 +162,25 @@ def create_short_url(
 
 
 @router.post("/shorten/anonymous", response_model=None)
-def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
+def anonymous_create(
+    payload: anonymous.Input, db: Session = Depends(get_db)
+) -> dict[str, str | datetime]:
+    """Create a temporary short link that expires in seven days.
+
+    \f
+
+    Args:
+        payload: Public destination and challenge response.
+        db: Session for screening and insertion in the anonymous workspace.
+
+    Returns:
+        Code, public short URL and UTC deadline. Successful attempts update
+        creation and, when applicable, flagged counters.
+
+    Raises:
+        HTTPException: Screening or limits refused creation, or an unexpected
+            error triggered rollback and a retryable 503.
+    """
     try:
         url, features = anonymous.screen(db, payload)
         expiry = datetime.now(timezone.utc) + timedelta(days=7)
@@ -170,7 +219,25 @@ def bulk_validate(
     request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
-):
+) -> dict[str, object]:
+    """Preview row errors and available capacity without creating links.
+
+    \f
+
+    Args:
+        req: Candidate rows in submission order.
+        request: Provides headers for origin classification.
+        key: Workspace writer whose owner and allowances are checked.
+        db: Read session for quota and alias checks. No capacity is reserved.
+
+    Returns:
+        Current allowance and per-row results. A successful preview cannot
+        guarantee that a later submission will fit.
+
+    Raises:
+        HTTPException: Import controls, size or caller eligibility prevent
+            preview.
+    """
     return run_bulk(db, key, req.rows, headers=request.headers)
 
 
@@ -184,7 +251,26 @@ def bulk_create(
     request: Request,
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
-):
+) -> dict[str, list[dict[str, str | int | None]]]:
+    """Create a batch of links together. Invalid rows prevent the entire
+    import.
+
+    \f
+
+    Args:
+        req: Ordered rows to validate again at submission.
+        request: Origin headers shared by all created links.
+        key: Writer supplying workspace and verified creator context.
+        db: Commits quotas, links, tags, abuse work and the audit together.
+
+    Returns:
+        Numbered codes and attribution. Counts and cache eviction follow
+        commit. A retry can allocate additional codes.
+
+    Raises:
+        HTTPException: Policy or quota refusal, invalid rows, an alias race or
+            an unavailable write path.
+    """
     return run_bulk(db, key, req.rows, commit=True, headers=request.headers)
 
 
@@ -193,7 +279,23 @@ def analytics(
     short_code: str,
     key: Principal = Depends(require_analytics),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str | int | list[datetime | str | None]]:
+    """Read the click count and recorded timestamps for a link.
+
+    \f
+
+    Args:
+        short_code: Code to look up without navigating to the destination.
+        key: Analytics reader selecting the tenant.
+        db: Session for the scoped lookup and click queries.
+
+    Returns:
+        Link code, count and timestamps from stored click history.
+
+    Raises:
+        HTTPException: 404 for a missing or inaccessible link, 503 for a read
+            failure.
+    """
     try:
         return analytics_service.get_analytics(
             db, short_code, workspace_id=key.workspace_id
@@ -225,7 +327,29 @@ def list_urls(
     ),
     key: Principal = Depends(require_read),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, str | int | bool | list[str] | None]]:
+    """Browse recent links with click counts and tags. Deleted links are
+    omitted.
+
+    \f
+
+    Args:
+        limit: Page size from 1 to 100.
+        q: Literal substring of the code, title or destination.
+        tag: Label normalized before exact matching.
+        status: Archive filter, independent of the expiry deadline.
+        offset: Matching rows to skip.
+        created_via: Optional origin filter. Unknown matches absent
+            attribution.
+        key: Reader establishing the workspace for all filters.
+        db: Session for the link aggregate and tag lookup.
+
+    Returns:
+        Newest matches first, including rows with no clicks.
+
+    Raises:
+        HTTPException: 422 for invalid tag syntax or 503 if listing fails.
+    """
     if tag is not None:
         try:
             tag = normalize_tag(tag)
@@ -250,7 +374,12 @@ def list_urls(
 
 
 def get_health_db() -> Iterator[Session | None]:
-    """Allow readiness to report session acquisition failures as degraded."""
+    """Let readiness report a missing database session as degraded.
+
+    Yields:
+        A request session or None on acquisition failure. The dependency
+        generator is closed in either case.
+    """
     sessions = get_db()
     try:
         db = next(sessions)
@@ -264,7 +393,23 @@ def get_health_db() -> Iterator[Session | None]:
 
 
 @router.get("/health", response_model=None)
-def health(request: Request, db: Session | None = Depends(get_health_db)):
+def health(
+    request: Request, db: Session | None = Depends(get_health_db)
+) -> dict[str, object] | JSONResponse:
+    """Check database and Redis availability and report worker readiness where
+    applicable.
+
+    \f
+
+    Args:
+        request: Application state holding the optional worker supervisor.
+        db: Probe session, possibly absent after acquisition failure.
+
+    Returns:
+        Reachability details after a SQL probe and a breaker-aware Redis ping.
+        Missing workers, pending migrations, unhealthy workers or failed probes
+        produce a degraded 503 response.
+    """
     db_status = "reachable"
 
     try:
@@ -313,15 +458,35 @@ def health(request: Request, db: Session | None = Depends(get_health_db)):
 
 @router.get("/admin/usage")
 def admin_usage(
-    principal=Depends(require_usage_admin), db: Session = Depends(get_db)
-):
+    principal: Principal = Depends(require_usage_admin),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Inspect service usage and configured quota estimates.
+
+    \f
+
+    Args:
+        principal: Platform administrator or eligible administrator-owned key
+            authorized for this snapshot.
+        db: Session used to measure database resources and link counts.
+
+    Returns:
+        Non-cacheable JSON with best-effort provider measurements.
+    """
     return JSONResponse(
         usage_snapshot(db), headers={"Cache-Control": "no-store"}
     )
 
 
 @router.get("/status")
-def reliability_status():
+def reliability_status() -> JSONResponse:
+    """Read the service controls currently visible to clients.
+
+    \f
+
+    Returns:
+        A non-cacheable JSON snapshot of public controls.
+    """
     from app.services.reliability import public_controls
 
     return JSONResponse(
@@ -330,8 +495,18 @@ def reliability_status():
 
 
 @router.get("/livez", response_model=None)
-def livez(response: Response):
-    """Process liveness; deliberately independent of backing services."""
+def livez(response: Response) -> dict[str, str]:
+    """Check whether the API process can respond.
+
+    \f
+
+    Args:
+        response: Receives the deployment revision only for a lowercase
+            40-digit hexadecimal commit ID.
+
+    Returns:
+        An OK status independent of database, Redis or worker readiness.
+    """
     revision = os.getenv("RENDER_GIT_COMMIT", "")
     if re.fullmatch(r"[0-9a-f]{40}", revision):
         response.headers["X-Deployment-Revision"] = revision
@@ -339,7 +514,19 @@ def livez(response: Response):
 
 
 @router.get("/health/redis", response_model=None)
-def redis_health():
+def redis_health() -> dict[str, str | int]:
+    """Check Redis connectivity and the number of keys in the selected
+    database.
+
+    \f
+
+    Returns:
+        Ping status and database size. A false ping with a size produces an
+        error status in the body.
+
+    Raises:
+        HTTPException: 503 for a missing result or a failed probe.
+    """
     try:
         pong = read_cache(redis_client.ping)
         size = read_cache(redis_client.dbsize)
@@ -364,7 +551,22 @@ def get_url(
     code: str,
     key: Principal = Depends(require_read),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str | int | bool | list[str] | None]:
+    """Read one link, including its tags and recorded click count.
+
+    \f
+
+    Args:
+        code: Exact code to load, including archived links.
+        key: Workspace reader entitled to inspect the destination.
+        db: Session for the tenant-scoped detail query.
+
+    Returns:
+        The same metadata shape as one entry in the recent links list.
+
+    Raises:
+        HTTPException: 404 for deleted, unknown or out-of-scope codes.
+    """
     rows = service.repo.list_recent(
         db, limit=1, workspace_id=key.workspace_id, status="all", code=code
     )
@@ -383,7 +585,25 @@ def update_url(
     patch: URLPatch,
     key: Principal = Depends(require_edit),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str | int | bool | list[str] | None]:
+    """Update selected link settings and return the saved details.
+
+    \f
+
+    Args:
+        code: Existing code whose destination must remain unchanged.
+        patch: Explicit edits, including any removals.
+        key: Editor subject to creator checks unless granted link management.
+        db: Session used to commit the edit and read back the result.
+
+    Returns:
+        Fresh metadata after cache eviction. A read failure can occur after the
+        write committed.
+
+    Raises:
+        HTTPException: 404 for an inaccessible link, or a refusal from edit
+            controls.
+    """
     if not service.update(db, code, patch, key):
         raise HTTPException(404, "Not found")
     return get_url(code, key, db)
@@ -399,7 +619,23 @@ def delete_url(
     code: str,
     key: Principal = Depends(require_edit),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Retire a link while keeping its short code reserved.
+
+    \f
+
+    Args:
+        code: Workspace code to retire.
+        key: Editor restricted to their own links unless a manager.
+        db: Session for the soft deletion committed before cache eviction.
+
+    Returns:
+        No content after a successful deletion.
+
+    Raises:
+        HTTPException: 404 if the link is absent, already deleted or outside
+            edit scope.
+    """
     if not service.delete(
         db,
         code,
@@ -416,6 +652,8 @@ def delete_url(
 
 
 class KeyCreate(BaseModel):
+    """Name a key and choose one to three scopes from read, write and admin."""
+
     name: str = Field(min_length=1, max_length=100, pattern=r".*\S.*")
     scopes: list[Literal["read", "write", "admin"]] = Field(
         min_length=1, max_length=3
@@ -427,7 +665,25 @@ def new_key(
     payload: KeyCreate,
     key: Principal = Depends(require_keys),
     db: Session = Depends(get_db),
-):
+) -> dict[str, int | str | list[str]]:
+    """Issue an API key. Save the secret now because it is shown only once.
+
+    \f
+
+    Args:
+        payload: Display name and requested scopes.
+        key: Key manager. A delegated request inherits the parent key creator
+            when available.
+        db: Session used for creator lookup and audited key issuance.
+
+    Returns:
+        Key metadata and the newly issued secret. Each call can issue another
+        credential.
+
+    Raises:
+        HTTPException: 403 after rollback if scopes exceed the creator’s
+            membership.
+    """
     creator = key.user_id
     if key.api_key_id is not None:
         parent = db.get(APIKey, key.api_key_id)
@@ -463,7 +719,19 @@ def new_key(
 def admin_keys(
     key: Principal = Depends(require_keys),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, object]]:
+    """List workspace API key metadata, including revoked keys.
+
+    \f
+
+    Args:
+        key: Principal with permission to manage workspace credentials.
+        db: Read session scoped to the selected tenant.
+
+    Returns:
+        Key identifiers, prefixes, scopes and lifecycle times in ID order.
+        Secret material and hashes are excluded.
+    """
     return list_keys(db, workspace_id=key.workspace_id)
 
 
@@ -473,7 +741,23 @@ def admin_revoke(
     key_id: int,
     key: Principal = Depends(require_keys),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Revoke a workspace API key. Repeating a successful revocation is safe.
+
+    \f
+
+    Args:
+        key_id: Numeric key identifier.
+        key: Manager supplying the workspace and optional human actor.
+        db: Commits a revocation and audit only on the first change.
+
+    Returns:
+        Empty 204 response for both newly and previously revoked keys.
+
+    Raises:
+        HTTPException: 404 for a missing key or a key belonging to another
+            tenant.
+    """
     if not revoke_key(
         db, key_id, workspace_id=key.workspace_id, actor_id=key.user_id
     ):
@@ -491,7 +775,20 @@ def admin_flagged(
     offset: int = Query(0, ge=0),
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, object]]:
+    """List suspicious or malicious links awaiting a review decision.
+
+    \f
+
+    Args:
+        limit: Maximum rows to return, from 1 to 100.
+        offset: Number of earlier review candidates to skip.
+        key: Platform reviewer authorized to see the global queue.
+        db: Joins each assessment to its undeleted link in the same tenant.
+
+    Returns:
+        Oldest candidates first, including anonymous links.
+    """
     return flagged(db, limit, offset, workspace_id=None)
 
 
@@ -501,7 +798,24 @@ def admin_review(
     request: ReviewRequest,
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Record an allow or block decision for a link.
+
+    \f
+
+    Args:
+        code: Global code used to derive the owning workspace.
+        request: Decision to record against an existing assessment.
+        key: Human moderator identified in the review and audit records.
+        db: Commits the decision and audit before cache invalidation.
+
+    Returns:
+        No content. Repeated reviews can replace the previous decision.
+
+    Raises:
+        HTTPException: 404 if the link or its reviewable record cannot be
+            found.
+    """
     url = db.query(URL).filter_by(short_code=code).first()
     if url is None or not review(
         db, code, request.decision, str(key.id), workspace_id=url.workspace_id
@@ -519,7 +833,23 @@ def url_status(
     code: str = Path(pattern=r"^[A-Za-z0-9_-]{1,32}$"),
     key: Principal = Depends(require_read),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str | datetime | None]:
+    """Inspect link status without following the link or recording a click.
+
+    \f
+
+    Args:
+        code: Validated path identifier.
+        key: Reader selecting the workspace for both lookups.
+        db: Reads the link and any stored verdict.
+
+    Returns:
+        Code, expiry and verdict with deletion taking precedence over archival,
+        expiry and blocking. Active does not guarantee redirect access.
+
+    Raises:
+        HTTPException: 404 when no row belongs to this workspace.
+    """
     row = (
         db.query(URL)
         .filter_by(short_code=code, workspace_id=key.workspace_id)
@@ -567,7 +897,24 @@ def activity(
     window_minutes: int = Query(60, ge=1, le=60),
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> dict[str, object]:
+    """Inspect clicks and rate-limit rejections over completed minutes.
+
+    \f
+
+    Args:
+        code: Global code excluding anonymous links.
+        window_minutes: Number of complete minutes, from 1 to 60.
+        key: Platform administrator permitted to inspect cross-tenant signals.
+        db: Resolves the workspace before querying click counts.
+
+    Returns:
+        Window bounds, velocities and rejection counts with per-source
+        availability. Failed data sources can yield null measurements.
+
+    Raises:
+        HTTPException: 404 for anonymous or missing links.
+    """
     # Explicit global lookup only after the platform-admin dependency succeeds.
     url = db.query(URL).filter_by(short_code=code).first()
     if url is None or url.workspace_id == ANONYMOUS_WORKSPACE_ID:
@@ -586,7 +933,22 @@ def activity(
         451: {"description": "Blocked by abuse verdict or admin review"},
     },
 )
-def redirect(code: str, db: Session = Depends(get_db)):
+def redirect(code: str, db: Session = Depends(get_db)) -> RedirectResponse:
+    """Follow a short link or open its password or warning page.
+
+    \f
+
+    Args:
+        code: Public identifier resolved independently of a signed-in session.
+        db: Request session for lifecycle checks during resolution.
+
+    Returns:
+        A temporary redirect. Only the direct destination branch increments the
+        redirect metric here. Password prompts disable caching.
+
+    Raises:
+        HTTPException: 404 if unavailable, 410 if expired or 451 if blocked.
+    """
     try:
         long_url = service.resolve(db, code)
     except LinkPasswordRequired:
@@ -613,7 +975,22 @@ def get_flags(
     response: Response,
     principal: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> dict[str, object]:
+    """Inspect feature controls and recent changes.
+
+    \f
+
+    Args:
+        response: Marks the administrative view as non-cacheable.
+        principal: Platform administrator entitled to inspect all controls.
+        db: Reads stored overrides and up to twenty recent events.
+
+    Returns:
+        Configured, stored and effective values with event history.
+
+    Raises:
+        HTTPException: 503 with a five-second retry delay after rollback.
+    """
     response.headers["Cache-Control"] = "no-store"
     try:
         return admin_view(db)
@@ -633,7 +1010,26 @@ def patch_flag(
     response: Response,
     principal: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> dict[str, object]:
+    """Set a feature control and return the updated controls.
+
+    \f
+
+    Args:
+        name: Registered control to change.
+        change: Requested value and reason.
+        response: Disables caching of the refreshed view.
+        principal: Platform administrator recorded on a transition.
+        db: Commits the override and any transition event before reloading.
+
+    Returns:
+        Change indicator and current state. Reapplying the same value adds no
+        transition event.
+
+    Raises:
+        HTTPException: A rejected change or 503 on unexpected failure. A
+            failure while reloading does not undo a committed transition.
+    """
     response.headers["Cache-Control"] = "no-store"
     try:
         changed = set_flag(db, name, change, str(principal.user_id))
@@ -655,7 +1051,29 @@ def public_bio(
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-):
+) -> JSONResponse:
+    """Read a published profile and its visible links.
+
+    \f
+
+    The separate Redis counter allows 120 requests per minute. A counter error
+    bypasses only this cap.
+
+    Args:
+        handle: Public profile name.
+        request: Context for the visitor limit where supported.
+        response: Injected response. Returned JSON responses carry their own
+            headers.
+        db: Session for publication and visibility checks.
+
+    Returns:
+        Non-cacheable profile with a background view count, generic 404 for
+        unavailable pages or 503 after a lookup failure.
+
+    Raises:
+        HTTPException: Public limiting failed or the global minute cap was
+            exceeded.
+    """
     import time
 
     from fastapi import BackgroundTasks
