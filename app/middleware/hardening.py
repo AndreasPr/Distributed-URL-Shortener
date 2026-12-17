@@ -1,4 +1,8 @@
-"""Bound request buffering and keep client errors free of internal details."""
+"""Bound incoming HTTP bodies and sanitize outbound error details.
+
+The ASGI wrapper limits bytes before parsing. Exception handlers shape
+validation and server failures without deciding authentication or quotas.
+"""
 
 import asyncio
 import logging
@@ -17,6 +21,11 @@ logger = logging.getLogger(__name__)
 
 
 def anonymous_invalid() -> JSONResponse:
+    """Count one invalid anonymous request without reflecting submitted fields.
+
+    Returns:
+        A non-cacheable 422 response shared by size and schema failures.
+    """
     from app.services.anonymous import counter
 
     counter.labels("invalid").inc()
@@ -33,13 +42,35 @@ def anonymous_invalid() -> JSONResponse:
 
 
 class BodyLimitMiddleware:
+    """Buffer each HTTP body independently before passing it downstream.
+
+    Attributes:
+        app: Next ASGI application, also used directly for non-HTTP traffic.
+        limit: Default maximum body size in bytes. The bulk routes have a
+            separate configured ceiling.
+    """
+
     def __init__(self, app: ASGIApp, limit: int) -> None:
+        """Keep the downstream application and default byte ceiling across
+        requests.
+        """
         self.app = app
         self.limit = limit
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
+        """Read the body once and replay it as a single request message.
+
+        A disconnect ends processing. The ten-second read budget produces 408
+        on timeout. Excess bytes produce 413 except for anonymous creation,
+        which uses the fixed invalid-request response.
+
+        Args:
+            scope: ASGI protocol and path used to choose the byte limit.
+            receive: Source of chunks and disconnect notifications.
+            send: Channel for downstream responses or an early error.
+        """
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -83,6 +114,7 @@ class BodyLimitMiddleware:
         delivered = False
 
         async def replay() -> Message:
+            """Replay the body once before resuming transport reads."""
             nonlocal delivered
             if delivered:
                 return await receive()
@@ -97,8 +129,29 @@ class BodyLimitMiddleware:
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    """Install application-wide handlers for validation and unexpected errors.
+
+    Sensitive paths receive fixed errors. Other validation responses retain the
+    location, message and type. Unexpected errors expose no exception text to
+    clients.
+
+    Args:
+        app: FastAPI instance whose exception registry is modified.
+    """
+
     @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, exc: RequestValidationError):
+    async def validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        """Avoid echoing sensitive input even through validation field names.
+
+        Args:
+            request: Matched path and method selecting the error format.
+            exc: Validation failure whose input and context must stay private.
+
+        Returns:
+            A 422 response with either a fixed error or reduced field details.
+        """
         if (
             request.method == "POST"
             and request.scope["path"] == "/shorten/anonymous"
@@ -162,7 +215,19 @@ def install_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unexpected_error(request: Request, exc: Exception):
+    async def unexpected_error(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
+        """Record the exception class without logging its message.
+
+        Args:
+            request: Request supplied by the framework and omitted from the
+                log.
+            exc: Unhandled failure used only for its type.
+
+        Returns:
+            Generic JSON with status 500.
+        """
         logger.error("Unhandled request error (%s)", type(exc).__name__)
         return JSONResponse(
             {"detail": "Internal server error"}, status_code=500

@@ -1,5 +1,9 @@
-"""Inspect DLQ envelopes or replay valid clicks without changing their\
- event IDs."""
+"""Run trusted operator commands for maintenance and dead-letter recovery.
+
+Database commands use local configuration and explicit resource identifiers.
+Replay uses the configured broker and preserves click identifiers. Neither path
+authenticates an HTTP request.
+"""
 
 import argparse
 import base64
@@ -21,6 +25,26 @@ from app.services.api_keys import revoke_key
 
 
 def dead_letters(bus: EventBus, action: str, limit: int) -> int:
+    """Inspect failed clicks or republish their original events.
+
+    Inspection prints selected metadata. Replay preserves the event ID so
+    downstream inserts can deduplicate retries. Both acknowledge only after the
+    requested operation succeeds.
+
+    Args:
+        bus: Broker adapter. The caller remains responsible for closing it.
+        action: Use list for an isolated inspection group or replay for the
+            persistent recovery cursor.
+        limit: Maximum envelopes to process before returning.
+
+    Returns:
+        Count acknowledged before the limit or five seconds of idle polling.
+
+    Raises:
+        ValueError: An envelope or original click fails validation.
+        Exception: Broker failures propagate. A successful publish followed by
+            a failed acknowledgment can result in redelivery.
+    """
     # Listing uses an ephemeral group and never advances the replay
     # group's cursor.
     group = (
@@ -64,6 +88,17 @@ def dead_letters(bus: EventBus, action: str, limit: int) -> int:
 
 
 def main() -> None:
+    """Dispatch the operator command selected by process arguments.
+
+    Key creation prints the issued secret once. Plan changes and profile
+    controls update stored state. Purge invokes retention cleanup. Dead-letter
+    operations close their bus even when replay fails.
+
+    Raises:
+        SystemExit: Argument parsing fails or an operation reports a command
+            error.
+        RuntimeError: Purge or key management has no session factory.
+    """
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     dlq = sub.add_parser("dlq")

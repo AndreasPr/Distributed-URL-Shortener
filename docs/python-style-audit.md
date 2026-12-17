@@ -1,6 +1,6 @@
 # Python style audit
 
-Source commit `4b3ec7b227d4fd444287320f9470fc9f11680fd9` (2026-12-16).
+Source commit `bd206eb60de1ea20e537af2b750fa7652dbce596` (2026-12-17).
 
 Tracked Python in app, eval, mcp-server/mcp_server and
 scripts, recursively. Counts use working files and the HEAD
@@ -17,15 +17,15 @@ resolution.
 | --- | ---: |
 | Python files | 128 |
 | Lines over 80 | 19 |
-| Public modules missing docstrings | 26 |
-| Public classes missing docstrings | 110 |
-| Public functions missing docstrings | 399 |
-| Functions missing complete annotations | 185 |
+| Public modules missing docstrings | 22 |
+| Public classes missing docstrings | 97 |
+| Public functions missing docstrings | 321 |
+| Functions missing complete annotations | 128 |
 | Broad Exception handlers | 66 |
 | Bare except handlers | 0 |
 | Application asserts | 2 |
-| Functions over 40 lines | 73 |
-| From imports | 1192 |
+| Functions over 40 lines | 87 |
+| From imports | 1198 |
 | Module imports | 217 |
 | Mutable defaults | 0 |
 
@@ -40,16 +40,16 @@ Lines from def to the final statement, including nested bodies.
 | `scripts/check_readme.py` | `check` | 126 |
 | `app/repositories/url_repository.py` | `list_recent` | 125 |
 | `app/services/data_rights.py` | `purge_due` | 120 |
+| `app/cli.py` | `main` | 119 |
 | `scripts/chaos/run.py` | `main` | 116 |
 | `scripts/run_perf.py` | `main` | 113 |
-| `app/cli.py` | `main` | 108 |
+| `app/middleware/rate_limiter.py` | `rate_limit_middleware` | 107 |
 | `scripts/smoke_prod.py` | `smoke` | 105 |
+| `app/middleware/hardening.py` | `install_error_handlers` | 104 |
 | `app/services/user_auth.py` | `user_principal` | 104 |
 | `app/services/url_service.py` | `shorten` | 102 |
 | `app/services/usage.py` | `usage_snapshot` | 102 |
 | `app/services/bulk_links.py` | `run_bulk` | 101 |
-| `eval/abuse/run.py` | `evaluate` | 99 |
-| `eval/abuse/report.py` | `main` | 97 |
 
 ## Group A verification
 
@@ -106,3 +106,189 @@ tags.
 URLResponse: Return the short code and, when available, its origin and agent label.
 PASS: 5 schema descriptions changed, no other changes
 ```
+
+## Group B verification
+
+The same inventory visited app/api, app/middleware, app/main.py,
+app/hosted.py and app/cli.py on master `4b71939` and at `bd206eb`.
+All public definitions have documentation without exemptions. The
+40-line measurement includes the new docstrings.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Python files | 12 | 12 |
+| Lines over 80 | 0 | 0 |
+| Public modules missing docstrings | 4 | 0 |
+| Public classes missing docstrings | 13 | 0 |
+| Public functions missing docstrings | 78 | 0 |
+| Functions missing complete annotations | 57 | 0 |
+| Broad Exception handlers | 22 | 22 |
+| Bare except handlers | 0 | 0 |
+| Application asserts | 0 | 0 |
+| Functions over 40 lines | 13 | 27 |
+| From imports | 262 | 268 |
+| Module imports | 24 | 24 |
+| Mutable defaults | 0 | 0 |
+
+### Source comparison
+
+The first comparison ignores only docstrings and annotations after
+the decorator commit. The second includes the two opt-in exceptions
+against the tooling commit, whose application code matches master.
+The third applies just the 12 application diffs to a clean master tree
+and uses the updated checker. Tooling and tests are reviewed separately.
+
+```text
+ae472ae5c240: 12 Python files checked, 0 differences
+80886a1b7415: 12 Python files checked, 0 differences
+4b719396e27b: 12 Python files checked, 0 differences
+```
+
+Reproduce from the branch using the unchanged default comparison first.
+
+```bash
+python scripts/verify_ast_equal.py ae472ae --ignore-docstrings --ignore-annotations
+python scripts/verify_ast_equal.py 80886a1 --ignore-docstrings --ignore-annotations \
+  --allow-annotation-imports --allow-response-model-none
+```
+
+Both API trust and workspace modules use datetime for timestamps. The
+lifespan uses AsyncIterator. Rate limiting uses Callable for the fallback
+clock, RequestResponseEndpoint for dispatch and Response for its result.
+
+### HTTP contracts
+
+FastAPI infers validation and a response schema from a return annotation.
+These previously unmodeled operations now specify `response_model=None`
+explicitly to preserve the original behavior.
+
+```text
+POST /shorten/anonymous
+POST /urls/bulk/validate
+POST /urls/bulk
+GET /analytics/{short_code}
+GET /urls
+GET /health
+GET /livez
+GET /health/redis
+GET /urls/{code}
+PATCH /urls/{code}
+POST /api-keys
+GET /api-keys
+GET /admin/keys
+GET /admin/flagged
+GET /urls/{code}/status
+GET /admin/activity/{code}
+GET /admin/flags
+PATCH /admin/flags/{name}
+GET /warnings/{code}
+POST /warnings/{code}/continue
+POST /reports
+GET /admin/denylist
+POST /admin/denylist
+GET /admin/reports/{code}
+GET /workspaces/{workspace_id}/audit
+GET /me/export
+GET /me
+GET /workspaces
+POST /workspaces
+GET /workspaces/{workspace_id}/members
+POST /workspaces/{workspace_id}/members
+GET /workspaces/{workspace_id}/bio
+PUT /workspaces/{workspace_id}/bio
+```
+
+The baseline and branch produced identical response snapshots for all
+55 FastAPI method/path pairs, including the metrics route. The regression
+test in `tests/test_group_b_contract.py` covers the response model, field
+representation, status, class, model options and OpenAPI responses.
+
+Use `python scripts/openapi_diff.py before.json after.json --allow-operation-descriptions`
+with ordered exports from `app.main.app.openapi()`. The flag permits
+operation-level prose in addition to schema descriptions. Without it the
+original schema-only check applies. Response descriptions remain protected.
+The form feed separates the public paragraph from implementation details.
+
+```text
+AccountDeletion: Confirm account deletion by entering DELETE exactly.
+DevLogin: Select the local owner or viewer account. The owner is the default.
+DomainInput: Provide a domain of up to 253 characters without a scheme or path.
+InviteCreate: Invite an email address to a workspace. The default role is member.
+KeyCreate: Name a key and choose one to three scopes from read, write and admin.
+MemberPatch: Identify the member and the replacement workspace role.
+ReportCreate: Report a short code for phishing, malware, spam or another concern.
+Include the challenge response.
+RolePatch: Choose the new role for the member named in the path.
+WorkspaceCreate: Name a workspace and choose a slug of lowercase letters, digits and
+single separating hyphens.
+GET /auth/dev-users
+POST /auth/dev-login
+GET /me
+DELETE /me
+GET /workspaces
+POST /workspaces
+GET /workspaces/{workspace_id}/members
+POST /workspaces/{workspace_id}/members
+PATCH /workspaces/{workspace_id}/members
+DELETE /workspaces/{workspace_id}/members
+PATCH /workspaces/{workspace_id}/members/{user_id}
+DELETE /workspaces/{workspace_id}/members/{user_id}
+GET /workspaces/{workspace_id}/usage
+GET /workspaces/{workspace_id}/bio
+PUT /workspaces/{workspace_id}/bio
+GET /warnings/{code}
+POST /warnings/{code}/continue
+POST /reports
+GET /admin/denylist
+POST /admin/denylist
+DELETE /admin/denylist/{domain}
+GET /admin/reports/{code}
+POST /admin/links/{code}/disable
+POST /admin/users/{user_id}/suspend
+GET /workspaces/{workspace_id}/audit
+GET /me/export
+POST /unlock/{code}
+POST /shorten
+POST /shorten/anonymous
+POST /urls/bulk/validate
+POST /urls/bulk
+GET /analytics/{short_code}
+GET /urls
+GET /health
+GET /admin/usage
+GET /status
+GET /livez
+GET /health/redis
+GET /urls/{code}
+PATCH /urls/{code}
+DELETE /urls/{code}
+POST /api-keys
+GET /api-keys
+GET /admin/keys
+DELETE /admin/keys/{key_id}
+DELETE /api-keys/{key_id}
+GET /admin/flagged
+POST /admin/flagged/{code}/review
+GET /urls/{code}/status
+GET /admin/activity/{code}
+GET /{code}
+GET /admin/flags
+PATCH /admin/flags/{name}
+GET /bio/{handle}
+PASS: 9 schema descriptions changed, 54 operation descriptions changed, no other changes
+```
+
+The generated MCP manifest matched the committed copy. The existing API
+contract fixture and API change log required no edits.
+
+### Local checks
+
+All 12 Group B modules imported in separate interpreters. Black, isort,
+Flake8, mypy and pre-commit passed. The clean master unit run passed 993
+tests at 94.81% coverage. The branch passed 1,020 at 94.82%, including 27
+contract checks. The separate MCP suite passed 51 tests.
+
+Docker did not start the new Prometheus, Ryuk and Valkey containers.
+The full check timed out during Prometheus validation (exit 124).
+Integration ended with 1 failure and 42 errors (make exit 2), including
+Docker socket read timeouts. Neither Docker-backed gate is verified.

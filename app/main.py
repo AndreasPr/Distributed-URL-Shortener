@@ -1,4 +1,11 @@
+"""Assemble the HTTP application and manage its process resources.
+
+Middleware and routers are registered at import time. The lifespan owns
+background services, while the supervisor handles worker readiness.
+"""
+
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 import os
@@ -35,7 +42,23 @@ logging.getLogger().info(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Keep background services alive for the serving lifetime of the API.
+
+    Shutdown closes supervised workers off the event loop, stops flag refreshes
+    and releases the publisher and telemetry resources.
+
+    Args:
+        app: Application whose state exposes the supervisor in combined and
+            worker roles.
+
+    Yields:
+        Control to the ASGI server once the publisher and flag refresher have
+        started. Worker readiness can still be pending.
+
+    Raises:
+        RuntimeError: Startup safety checks reject the local binding.
+    """
     started = time.monotonic()
     supervisor = None
     if settings.CLIENT_IP_MODE == "peer_only":
@@ -76,7 +99,6 @@ app.middleware("http")(rate_limit_middleware)
 app.add_middleware(BodyLimitMiddleware, limit=settings.MAX_REQUEST_BODY_BYTES)
 app.add_middleware(ReliabilityControls)
 
-# Add CORS middleware FIRST (so it executes FIRST in middleware stack)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -104,10 +126,18 @@ except Exception:
     logging.getLogger().exception("configure_metrics failed")
 
 
-async def _on_startup():
+async def _on_startup() -> None:
+    """Validate the listener before starting metrics and event publication.
+
+    Tracing and logging setup failures are logged without preventing publisher
+    startup. The final yield gives other tasks a turn without waiting for
+    backing services.
+
+    Raises:
+        OSError: The configured metrics listener cannot bind.
+    """
     validate_local_binding()
     logging.getLogger().info("APP STARTUP event - initializing observability")
-    # Initialize tracing and instrumentation (non-fatal on error)
     try:
         init_tracing(service_name="api")
     except Exception as exc:  # pragma: no cover - defensive
@@ -115,7 +145,6 @@ async def _on_startup():
             "Tracing initialization failed (%s)", type(exc).__name__
         )
 
-    # Configure logging with tracing (best-effort)
     try:
         configure_logging_with_tracing()
     except Exception:
@@ -142,7 +171,12 @@ app.add_middleware(
 instrument_app(app)
 
 
-async def _on_shutdown():
+async def _on_shutdown() -> None:
+    """Close the publisher and release the optional metrics listener.
+
+    API mode waits for tracing shutdown. Other roles allow one second for
+    publisher close and wait half a second for a daemon exporter thread.
+    """
     if settings.APP_ROLE == "api":
         await asyncio.to_thread(publisher.close)
         await asyncio.to_thread(shutdown_tracing)

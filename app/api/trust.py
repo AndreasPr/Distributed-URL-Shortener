@@ -1,5 +1,11 @@
-"""Public warning/report flow and explicitly global platform moderation."""
+"""Handle public link challenges and moderation decisions.
 
+A public code identifies a link across tenants. Only the platform dependencies
+authorize global administration. Audit reads and personal exports use narrower
+scopes.
+"""
+
+from datetime import datetime
 import re
 from typing import Literal
 from urllib.parse import urlsplit
@@ -53,6 +59,16 @@ router = APIRouter()
 
 
 def public_limit(request: Request) -> None:
+    """Charge a public request only when the peer policy allows IP limits.
+
+    Args:
+        request: Matched route and address used for a ten-token burst with one
+            token restored per minute.
+
+    Raises:
+        HTTPException: 429 for exhaustion or 503 when the bucket cannot be
+            checked.
+    """
     # A platform peer identifies many visitors; exhausting its bucket must not
     # lock them all out. Report CAPTCHA verification remains mandatory below.
     if settings.CLIENT_IP_MODE == "peer_only":
@@ -70,6 +86,19 @@ def public_limit(request: Request) -> None:
 
 
 def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
+    """Recheck lifecycle and blocking rules before exposing warning details.
+
+    Args:
+        db: Holds a shared row lock for the current transaction.
+        code: Global public code, independent of a caller workspace.
+
+    Returns:
+        Link and optional verdict. A suspicious verdict is not a prerequisite.
+
+    Raises:
+        HTTPException: 404 for a missing, deleted, archived or protected link,
+            410 for expiry, or 451 for a denied destination or block.
+    """
     row = db.scalar(
         select(URL)
         .where(URL.short_code == code)
@@ -100,8 +129,25 @@ def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
     return row, verdict
 
 
-@router.get("/warnings/{code}")
-def warning(code: str, db: Session = Depends(get_db)):
+@router.get("/warnings/{code}", response_model=None)
+def warning(
+    code: str, db: Session = Depends(get_db)
+) -> dict[str, str | list[str] | None]:
+    """Inspect the destination host and available warning reasons without
+    following the link.
+
+    \f
+
+    Args:
+        code: Public identifier to inspect.
+        db: Session used for the locked eligibility check.
+
+    Returns:
+        Hostname, code and reasons, with an empty list if no verdict exists.
+
+    Raises:
+        HTTPException: The link is unavailable, expired or blocked.
+    """
     row, verdict = warning_row(db, code)
     return {
         "host": urlsplit(row.long_url).hostname,
@@ -110,10 +156,26 @@ def warning(code: str, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/warnings/{code}/continue")
+@router.post("/warnings/{code}/continue", response_model=None)
 def continue_warning(
     code: str, request: Request, db: Session = Depends(get_db)
-):
+) -> dict[str, str]:
+    """Request the destination after acknowledging a warning.
+
+    \f
+
+    Args:
+        code: Public link being followed.
+        request: Supplies the public rate-limit context.
+        db: Rechecks link state before resolution can enqueue a click.
+
+    Returns:
+        Destination in a JSON field for the client to follow.
+
+    Raises:
+        HTTPException: The public limit refused access or the link is missing,
+            protected, expired or blocked.
+    """
     warning_row(db, code)
     public_limit(request)
     try:
@@ -130,15 +192,38 @@ def continue_warning(
 
 
 class ReportCreate(BaseModel):
+    """Report a short code for phishing, malware, spam or another concern.
+    Include the challenge response.
+    """
+
     short_code: str = Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")
     category: Literal["phishing", "malware", "spam", "other"]
     captcha_token: str = Field(min_length=1, max_length=2048)
 
 
-@router.post("/reports", status_code=202)
+@router.post("/reports", status_code=202, response_model=None)
 def report(
     payload: ReportCreate, request: Request, db: Session = Depends(get_db)
-):
+) -> dict[str, str]:
+    """Submit a report for moderation. A receipt confirms submission only.
+
+    \f
+
+    Each submission creates a row. Existing malicious verdicts and explicit
+    blocks are retained. Other verdicts can return to review.
+
+    Args:
+        payload: Link identifier, category and single challenge response.
+        request: Identifies the public reporting bucket.
+        db: Locks the link and commits each report with its verdict changes.
+
+    Returns:
+        Receipt after commit and best-effort cache invalidation.
+
+    Raises:
+        HTTPException: Challenge or rate check failed, or the link is missing
+            or deleted.
+    """
     public_limit(request)
     verify_captcha(payload.captcha_token, "report")
     row = db.scalar(
@@ -181,22 +266,46 @@ def report(
 
 
 class DomainInput(BaseModel):
+    """Provide a domain of up to 253 characters without a scheme or path."""
+
     domain: str = Field(min_length=1, max_length=253)
 
     @field_validator("domain")
     @classmethod
     def normalize(cls, value: str) -> str:
+        """Canonicalize a domain for matching and deletion.
+
+        Args:
+            value: Domain text after the input length check.
+
+        Returns:
+            Lowercase ASCII labels encoded with IDNA and no trailing dots.
+
+        Raises:
+            ValueError: Encoding fails or the result lacks a valid dotted form.
+        """
         value = value.lower().rstrip(".").encode("idna").decode()
         if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", value):
             raise ValueError("Provide a domain, not a URL")
         return value
 
 
-@router.get("/admin/denylist")
+@router.get("/admin/denylist", response_model=None)
 def denylist(
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> list[str]:
+    """List up to 1,000 denied domains in alphabetical order.
+
+    \f
+
+    Args:
+        key: Verified platform administrator.
+        db: Reads the global destination policy.
+
+    Returns:
+        Stored hostnames, without link or reporter metadata.
+    """
     return list(
         db.scalars(
             select(DeniedDomain.domain)
@@ -206,12 +315,24 @@ def denylist(
     )
 
 
-@router.post("/admin/denylist", status_code=201)
+@router.post("/admin/denylist", status_code=201, response_model=None)
 def add_domain(
     payload: DomainInput,
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str]:
+    """Add a domain to the denylist. An existing entry is left unchanged.
+
+    \f
+
+    Args:
+        payload: Canonical domain to block.
+        key: Platform administrator changing global policy.
+        db: Commits an insert only if the initial lookup misses.
+
+    Returns:
+        Normalized domain for both existing and new entries.
+    """
     if db.get(DeniedDomain, payload.domain) is None:
         db.add(DeniedDomain(domain=payload.domain))
         db.commit()
@@ -223,7 +344,22 @@ def remove_domain(
     domain: str,
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Remove a domain from the denylist if present.
+
+    \f
+
+    Args:
+        domain: Name to canonicalize before lookup.
+        key: Platform administrator authorized to remove the rule.
+        db: Commits only when a row is deleted.
+
+    Returns:
+        An empty 204 response even for a missing entry.
+
+    Raises:
+        ValueError: The path value cannot be parsed as a domain.
+    """
     row = db.get(DeniedDomain, DomainInput(domain=domain).domain)
     if row:
         db.delete(row)
@@ -231,13 +367,27 @@ def remove_domain(
     return Response(status_code=204)
 
 
-@router.get("/admin/reports/{code}")
+@router.get("/admin/reports/{code}", response_model=None)
 def report_history(
     code: str,
     limit: int = Query(50, ge=1, le=100),
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, str | datetime]]:
+    """Read the most recent reports for a short code.
+
+    \f
+
+    Args:
+        code: Global link identifier.
+        limit: Maximum number of reports, from 1 to 100.
+        key: Platform moderator with cross-workspace access.
+        db: Reads report records without requiring a current verdict.
+
+    Returns:
+        Newest first, with report IDs, categories and submission times. An
+        unknown code yields an empty list.
+    """
     return [
         {"id": row.id, "category": row.category, "created_at": row.created_at}
         for row in db.scalars(
@@ -254,7 +404,23 @@ def disable_link(
     code: str,
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Disable a short link and record the decision.
+
+    \f
+
+    Args:
+        code: Global identifier of the target link.
+        key: Platform moderator recorded as the actor.
+        db: Locks the link and commits the deletion timestamp with the audit
+            event before cache invalidation.
+
+    Returns:
+        No content. Repeating the operation writes another audit entry.
+
+    Raises:
+        HTTPException: 404 when no link holds the code.
+    """
     row = db.scalar(select(URL).where(URL.short_code == code).with_for_update())
     if not row:
         raise HTTPException(404, "Link not found")
@@ -277,7 +443,24 @@ def suspend(
     user_id: UUID,
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Suspend an account and disable its links and API keys.
+
+    \f
+
+    Args:
+        user_id: Account to suspend across workspaces.
+        key: Platform administrator responsible for the action.
+        db: Locks the account and commits suspension, disabling and audit
+            records together.
+
+    Returns:
+        No content. The caller workspace receives the suspension audit if the
+        user has no links.
+
+    Raises:
+        HTTPException: 404 for an unknown account.
+    """
     row = db.scalar(
         select(User).where(User.id == str(user_id)).with_for_update()
     )
@@ -296,13 +479,29 @@ def suspend(
     return Response(status_code=204)
 
 
-@router.get("/workspaces/{workspace_id}/audit")
+@router.get("/workspaces/{workspace_id}/audit", response_model=None)
 def workspace_audit(
     workspace_id: UUID,
     limit: int = Query(50, ge=1, le=100),
     key: Principal = Depends(require_permission("keys:manage")),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, str | datetime | None]]:
+    """List recent workspace actions, newest first.
+
+    \f
+
+    Args:
+        workspace_id: Requested audit scope.
+        limit: Maximum entries to return, from 1 to 100.
+        key: Principal with key management rights in this workspace.
+        db: Reads only events in the selected tenant.
+
+    Returns:
+        Event IDs, actions, actor identifiers, targets and timestamps.
+
+    Raises:
+        HTTPException: 404 for a missing workspace or mismatched scope.
+    """
     workspace_for(db, key, workspace_id)
     return [
         {
@@ -321,12 +520,27 @@ def workspace_audit(
     ]
 
 
-@router.get("/me/export")
+@router.get("/me/export", response_model=None)
 def export(
     response: Response,
     key: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
-):
+) -> dict[str, object]:
+    """Download a copy of your account data.
+
+    \f
+
+    Args:
+        response: Disables caching of the export.
+        key: Signed-in user whose records are requested.
+        db: Reads data by user ID across workspace boundaries.
+
+    Returns:
+        Personal export for the authenticated subject.
+
+    Raises:
+        HTTPException: 403 if the request uses an API key.
+    """
     if key.user_id is None:
         raise HTTPException(403, "Human sign-in required")
     response.headers["Cache-Control"] = "no-store"
@@ -339,7 +553,24 @@ def unlock(
     payload: PasswordInput,
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> Response:
+    """Submit a password to request a protected link’s destination.
+
+    \f
+
+    Args:
+        code: Public link identifier.
+        payload: Validated password input.
+        request: Supplies the public access-limit context.
+        db: Session rolled back on database failure.
+
+    Returns:
+        Non-cacheable destination response after counting a successful unlock.
+
+    Raises:
+        HTTPException: A failed attempt, lifecycle restriction, rate limit or
+            unavailable store. Each mapped outcome updates the unlock counter.
+    """
     try:
         result = _unlock(code, payload.password, request, db)
     except SQLAlchemyError:
@@ -361,7 +592,28 @@ def unlock(
     return result
 
 
-def _unlock(code: str, password: str, request: Request, db: Session):
+def _unlock(
+    code: str, password: str, request: Request, db: Session
+) -> Response:
+    """Verify access against the current password generation before resolution.
+
+    Missing and unprotected links still perform dummy verification. A valid
+    password clears failures before the final review check, so clearing
+    failures does not promise a redirect.
+
+    Args:
+        code: Bounded lookup key. Malformed values use the missing-link path.
+        password: Candidate text passed to verification.
+        request: Client context for the public limit.
+        db: Holds a shared lock while checking link state and resolving.
+
+    Returns:
+        Destination with the password response headers.
+
+    Raises:
+        HTTPException: Invalid credentials, missing or unavailable link,
+            expiry, block, pending review or exhausted attempt budget.
+    """
     # Bound arbitrary lookup/key inputs. No destination or existence in
     # this error.
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code):
