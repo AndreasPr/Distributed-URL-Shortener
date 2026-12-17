@@ -9,6 +9,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import timezone
+from typing import cast
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -136,14 +137,18 @@ def validate_rows(
     for number, raw in enumerate(rows, 1):
         alias = raw.get("alias")
         try:
-            destination = URLCreate(
+            # Pydantic parses raw URL and expiry cells here.
+            destination = cast(Callable[..., URLCreate], URLCreate)(
                 long_url=raw.get("long_url"), expires_at=raw.get("expires_at")
             )
             code = None
             if destination_denied(db, str(destination.long_url)):
                 code = "destination_denied"
             else:
-                URLCreate(long_url=destination.long_url, custom_alias=alias)
+                # URLCreate validates the untyped alias cell here.
+                cast(Callable[..., URLCreate], URLCreate)(
+                    long_url=destination.long_url, custom_alias=alias
+                )
                 if alias and alias in seen:
                     code = "alias_duplicate_in_batch"
                 elif (
@@ -253,11 +258,15 @@ def run_bulk(
                 created_by_user_id=user.id,
                 attribution=attribution,
             )
-            row = db.scalar(
-                select(URL).where(
-                    URL.short_code == code,
-                    URL.workspace_id == principal.workspace_id,
-                )
+            # INSERT RETURNING just reserved this code in this transaction.
+            row = cast(
+                URL,
+                db.scalar(
+                    select(URL).where(
+                        URL.short_code == code,
+                        URL.workspace_id == principal.workspace_id,
+                    )
+                ),
             )
             row.title = item.title
             repo.replace_tags(

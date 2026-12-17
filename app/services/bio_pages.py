@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date
 from datetime import timedelta
 import re
+from typing import cast
 from typing import Self
 import unicodedata
 
@@ -540,7 +541,13 @@ def save_page(
             ]
             for link in new_links:
                 if destination_denied(
-                    db, str(URLCreate(long_url=link.long_url).long_url)
+                    db,
+                    str(
+                        # Pydantic validates raw URL text here.
+                        cast(Callable[..., URLCreate], URLCreate)(
+                            long_url=link.long_url
+                        ).long_url
+                    ),
                 ):
                     raise HTTPException(422, "Destination not allowed")
             if new_links:
@@ -582,7 +589,10 @@ def save_page(
                 row = old_codes.get(link.short_code)
                 if row is None:
                     destination = str(
-                        URLCreate(long_url=link.long_url).long_url
+                        # URLCreate parses the submitted text before use.
+                        cast(Callable[..., URLCreate], URLCreate)(
+                            long_url=link.long_url
+                        ).long_url
                     )
                     code = URLRepository().create_with_code(
                         db,
