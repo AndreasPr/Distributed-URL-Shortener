@@ -1,4 +1,8 @@
-"""Only the authenticated Supabase user endpoint attests email confirmation."""
+"""Read email confirmation from the authenticated Supabase profile.
+
+The caller controls refresh frequency and persists trusted results.
+Profile metadata supplied by users cannot establish confirmation.
+"""
 
 from datetime import datetime
 import json
@@ -10,6 +14,21 @@ from app.observability.metrics import auth_email_verification_total
 
 
 def confirmed_email(subject: str, token: str) -> tuple[str, bool] | None:
+    """Check the authenticated subject and record the lookup outcome.
+
+    The request disables redirects, uses a two-second socket timeout and
+    reads at most 64 KiB before accepting the profile. Confirmation requires
+    a timestamp with a timezone. Each handled outcome increments a counter.
+
+    Args:
+        subject: Expected account identifier from the verified session.
+        token: Bearer credential for that account.
+
+    Returns:
+        Lowercase email and confirmation state. A missing timestamp means
+        unconfirmed. None signals that the caller should keep prior state
+        after missing configuration, request failure or an invalid profile.
+    """
     if not settings.SUPABASE_ANON_KEY:
         auth_email_verification_total.labels(result="unconfigured").inc()
         return None

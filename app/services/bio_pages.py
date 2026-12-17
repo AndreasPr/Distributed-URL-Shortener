@@ -1,5 +1,9 @@
-"""Bio presentation; all new destinations pass through existing link\
- safety rules."""
+"""Manage one workspace profile and its ordered short links.
+
+Editors see link state and counters. Public reads expose only display
+content and eligible codes. Redirect enforcement remains with the link
+service, including password and warning checks.
+"""
 
 from collections.abc import Callable
 from collections.abc import Mapping
@@ -80,6 +84,17 @@ RESERVED = set(RESERVED_CODES) | {
 
 
 def handle_value(value: str) -> str:
+    """Canonicalize a proposed public handle before lookup or storage.
+
+    Args:
+        value: ASCII name with optional surrounding whitespace.
+
+    Returns:
+        Lowercase words separated by single hyphens.
+
+    Raises:
+        ValueError: Invalid syntax, length, numeric name or reserved spelling.
+    """
     if not value.isascii():
         raise ValueError("Invalid handle")
     value = value.strip().lower()
@@ -94,6 +109,19 @@ def handle_value(value: str) -> str:
 
 
 def text_value(value: str, maximum: int, minimum: int = 0) -> str:
+    """Normalize profile text while rejecting contact and control patterns.
+
+    Args:
+        value: Submitted plain text.
+        maximum: Inclusive character limit after NFC normalization and trimming.
+        minimum: Fewest normalized characters allowed.
+
+    Returns:
+        Trimmed NFC text.
+
+    Raises:
+        ValueError: Unsupported characters, length or contact pattern.
+    """
     if any(
         unicodedata.category(c).startswith("C")
         or c == "\u034f"
@@ -114,6 +142,18 @@ def text_value(value: str, maximum: int, minimum: int = 0) -> str:
 
 
 class LinkInput(BaseModel):
+    """Describe one ordered entry with exactly one source.
+
+    Strict input rejects extra fields. Referencing a code does not establish
+    that the workspace may reuse it.
+
+    Attributes:
+        title: Plain label of 1 to 60 characters.
+        short_code: Existing reference, mutually exclusive with long_url.
+        long_url: New destination validated against creation rules.
+        active: Whether the entry may appear on the public page.
+    """
+
     model_config = ConfigDict(extra="forbid", strict=True)
     title: str
     short_code: str | None = None
@@ -122,11 +162,21 @@ class LinkInput(BaseModel):
 
     @field_validator("title")
     @classmethod
-    def title_text(cls, value):
+    def title_text(cls, value: str) -> str:
+        """Require a nonempty plain label within the link title limit."""
         return text_value(value, 60, 1)
 
     @model_validator(mode="after")
-    def one_reference(self):
+    def one_reference(self) -> Self:
+        """Validate the selected link source before any workspace lookup.
+
+        Returns:
+            The same entry with the original destination text retained.
+
+        Raises:
+            ValueError: Both sources or neither supplied, a malformed nonempty
+                code, or a destination rejected by link validation.
+        """
         if (self.short_code is None) == (self.long_url is None):
             raise ValueError("Choose an existing link or a new destination")
         if self.short_code and not re.fullmatch(
@@ -139,6 +189,21 @@ class LinkInput(BaseModel):
 
 
 class BioInput(BaseModel):
+    """Validate a complete editor submission before applying plan limits.
+
+    Fields are strict and unknown keys fail validation. A delete request
+    still needs the required profile fields.
+
+    Attributes:
+        handle: Canonical public name.
+        display_name: Nonempty plain heading up to 60 characters.
+        bio: Optional profile copy up to 280 characters.
+        theme: Supported presentation identifier.
+        published: Requested visibility, independent of operator suspension.
+        delete: Remove the page instead of saving its content.
+        links: Replacement order of up to 100 entries before quota checks.
+    """
+
     model_config = ConfigDict(extra="forbid", strict=True)
     handle: str
     display_name: str
@@ -150,32 +215,65 @@ class BioInput(BaseModel):
 
     @field_validator("handle")
     @classmethod
-    def handle_text(cls, value):
+    def handle_text(cls, value: str) -> str:
+        """Apply the same canonical spelling used by operator lookups."""
         return handle_value(value)
 
     @field_validator("display_name")
     @classmethod
-    def name_text(cls, value):
+    def name_text(cls, value: str) -> str:
+        """Require a visible heading within the profile name limit."""
         return text_value(value, 60, 1)
 
     @field_validator("bio")
     @classmethod
-    def bio_text(cls, value):
+    def bio_text(cls, value: str) -> str:
+        """Allow empty profile copy while enforcing the plain-text limit."""
         return text_value(value, 280)
 
     @field_validator("theme")
     @classmethod
-    def theme_id(cls, value):
+    def theme_id(cls, value: str) -> str:
+        """Restrict presentation choices to supported theme identifiers.
+
+        Args:
+            value: Submitted theme name.
+
+        Returns:
+            The original case-sensitive identifier.
+
+        Raises:
+            ValueError: No matching theme exists.
+        """
         if value not in THEMES:
             raise ValueError("Unknown theme")
         return value
 
 
-def page_for(db, workspace):
+def page_for(db: Session, workspace: str) -> BioPage | None:
+    """Look up an authorized workspace profile regardless of publication.
+
+    Args:
+        db: Caller-managed read session.
+        workspace: Tenant identifier supplied by the permission check.
+
+    Returns:
+        The workspace page or None before its first save or after deletion.
+    """
     return db.scalar(select(BioPage).where(BioPage.workspace_id == workspace))
 
 
-def live_status(row, verdict):
+def live_status(row: URL, verdict: URLVerdict | None) -> str:
+    """Classify a link for profile display at the current UTC time.
+
+    Args:
+        row: Workspace link, including any lifecycle timestamps.
+        verdict: Matching moderation record when present.
+
+    Returns:
+        The first applicable state in deletion, archive, expiry and block
+        order. Active links may still require a warning or password.
+    """
     if row.deleted_at:
         return "deleted"
     if row.archived_at:
@@ -193,7 +291,20 @@ def live_status(row, verdict):
     return "active"
 
 
-def page_links(db, page):
+def page_links(
+    db: Session, page: BioPage
+) -> Sequence[
+    Row[tuple[BioLink, URL, URLVerdict]] | Row[tuple[BioLink, URL, None]]
+]:
+    """Read ordered references with their workspace links and verdicts.
+
+    Args:
+        db: Session used for a single joined read.
+        page: Profile whose workspace must also own each linked URL.
+
+    Returns:
+        Entry, URL and optional verdict rows ordered by position then URL ID.
+    """
     return db.execute(
         select(BioLink, URL, URLVerdict)
         .join(URL, URL.id == BioLink.url_id)
@@ -209,11 +320,19 @@ def page_links(db, page):
     ).all()
 
 
-def view_key(page_id, day):
+def view_key(page_id: str, day: date) -> str:
+    """Build the counter key from a page ID and a UTC calendar date."""
     return f"bio:views:{page_id}:{day.isoformat()}"
 
 
-def count_view(page_id):
+def count_view(page_id: str) -> None:
+    """Increment the approximate view count and renew its 90-day expiry.
+
+    Redis pipeline failures are ignored. Repeated calls count separately.
+
+    Args:
+        page_id: Stable page identifier independent of changes to its handle.
+    """
     try:
         pipe = cache.redis_client.pipeline(transaction=True)
         key = view_key(page_id, utcnow().date())
@@ -224,7 +343,16 @@ def count_view(page_id):
         pass  # Approximate counters must never affect the public response.
 
 
-def daily_views(page_id):
+def daily_views(page_id: str) -> list[dict[str, str | int | None]]:
+    """Read the last 30 UTC calendar days of profile activity.
+
+    Args:
+        page_id: Identifier for a single profile’s Redis counters.
+
+    Returns:
+        Oldest day first through today. Absent keys yield zero, while a
+        failed read or conversion marks the whole series unavailable.
+    """
     days = [utcnow().date() - timedelta(days=i) for i in range(29, -1, -1)]
     try:
         values = cache.redis_client.mget(
@@ -238,7 +366,17 @@ def daily_views(page_id):
         return [{"date": day.isoformat(), "views": None} for day in days]
 
 
-def owner_view(db, workspace):
+def owner_view(db: Session, workspace: str) -> dict[str, object]:
+    """Assemble editor state including hidden entries and click counts.
+
+    Args:
+        db: Session that can see the caller’s flushed edits before commit.
+        workspace: Tenant authorized for the editor read.
+
+    Returns:
+        A page envelope with daily views and per-link state, or a null page
+        when no profile exists. This read does not increment views.
+    """
     page = page_for(db, workspace)
     if page is None:
         return {"page": None}
@@ -268,7 +406,21 @@ def owner_view(db, workspace):
     }
 
 
-def public_view(db, handle):
+def public_view(db: Session, handle: str) -> tuple[str, dict[str, object]]:
+    """Resolve a published handle without exposing private destinations.
+
+    Args:
+        db: Session for the visibility and link reads.
+        handle: Exact stored handle to look up.
+
+    Returns:
+        Page ID for separate view accounting and display data restricted to
+        active entries with eligible links.
+
+    Raises:
+        HTTPException: The same 404 covers missing or hidden pages, disabled
+            publishing and missing, suspended or deleted creators.
+    """
     page = db.scalar(select(BioPage).where(BioPage.handle == handle))
     creator = (
         db.get(User, page.created_by_user_id)
@@ -297,7 +449,37 @@ def public_view(db, handle):
     }
 
 
-def save_page(db, principal, payload, *, headers=None):
+def save_page(
+    db: Session,
+    principal: Principal,
+    payload: BioInput,
+    *,
+    headers: Mapping[str, str] | None = None,
+) -> dict[str, object]:
+    """Replace or delete a profile under the creator and workspace locks.
+
+    Reuse only references already attached to the page. Archive omitted
+    links, including all links on deletion. New destinations consume quota
+    and stage abuse checks alongside the page, links and audit entries.
+    Flush before building the editor response and commit the transaction
+    before counting creations and invalidating changed codes. Replaying a
+    new destination can allocate a different code.
+
+    Args:
+        db: Write session rolled back on failure inside the transaction.
+        principal: Authorized editor with a verified active creation identity.
+        payload: Complete validated page or deletion request.
+        headers: Optional attribution hints for new links only.
+
+    Returns:
+        Editor state or a null page after deletion.
+
+    Raises:
+        HTTPException: Missing workspace, ineligible creator, quota refusal,
+            invalid references, blocked destinations or paused operations.
+            Integrity errors become a generic handle conflict (409).
+        CodeGenerationExhausted: No generated code could be reserved.
+    """
     from app.services.link_attribution import creation_attribution
 
     attribution = creation_attribution(principal, headers)
@@ -331,7 +513,7 @@ def save_page(db, principal, payload, *, headers=None):
                 )
                 db.execute(delete(BioLink).where(BioLink.page_id == page.id))
                 db.delete(page)
-            result = {"page": None}
+            result: dict[str, object] = {"page": None}
             db.commit()
         else:
             if payload.published and not effective("bio_publishing"):
@@ -459,7 +641,19 @@ def save_page(db, principal, payload, *, headers=None):
     return result
 
 
-def set_disabled(db, handle, disabled):
+def set_disabled(db: Session, handle: str, disabled: bool) -> None:
+    """Commit an operator visibility decision and an audit entry.
+
+    Every invocation records the decision, even when visibility is unchanged.
+
+    Args:
+        db: Operator session used to lock the page and commit the audit.
+        handle: Public name normalized before lookup.
+        disabled: Set the suspension time when true or clear it when false.
+
+    Raises:
+        ValueError: The handle is invalid or no matching profile exists.
+    """
     page = db.scalar(
         select(BioPage)
         .where(BioPage.handle == handle_value(handle))

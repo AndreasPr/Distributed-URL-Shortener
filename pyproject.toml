@@ -45,3 +45,15 @@ precision = 2
 module = ["app.api.*", "app.middleware.*", "app.main", "app.hosted", "app.cli"]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "app.services", "app.services.activity_signals",
+    "app.services.analytics_service", "app.services.anonymous",
+    "app.services.api_keys", "app.services.auth_startup",
+    "app.services.bio_pages", "app.services.bulk_links",
+    "app.services.code_generator", "app.services.data_rights",
+    "app.services.email_verification", "app.services.entitlements",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
