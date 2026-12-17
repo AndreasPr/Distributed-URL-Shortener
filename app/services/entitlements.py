@@ -14,6 +14,7 @@ from pydantic import ConfigDict
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from app.api.principal import Principal
 from app.core.config import settings

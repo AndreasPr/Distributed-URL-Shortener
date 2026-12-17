@@ -1,8 +1,13 @@
 """Bio presentation; all new destinations pass through existing link\
  safety rules."""
 
+from collections.abc import Callable
+from collections.abc import Mapping
+from collections.abc import Sequence
+from datetime import date
 from datetime import timedelta
 import re
+from typing import Self
 import unicodedata
 
 from fastapi import HTTPException
@@ -13,9 +18,12 @@ from pydantic import field_validator
 from pydantic import model_validator
 from sqlalchemy import delete
 from sqlalchemy import select
+from sqlalchemy.engine import Row
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.abuse.persistence import enqueue_created
+from app.api.principal import Principal
 from app.cache import redis_client as cache
 from app.models.identity import User
 from app.models.identity import Workspace
