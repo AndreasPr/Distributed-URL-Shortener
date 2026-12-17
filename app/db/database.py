@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Generator
 import logging
 
 from sqlalchemy import Connection
