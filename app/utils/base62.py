@@ -1,8 +1,21 @@
+"""Encode integers with the shortener's case-sensitive alphabet.
+
+The character order determines the result. This module supplies neither
+randomness nor collision detection.
+"""
+
 charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 
 def encode_base62(num: int) -> str:
-    """Encode positive IDs; zero returns an empty string (DB IDs start at 1)."""
+    """Represent a positive identifier using lowercase letters first.
+
+    Args:
+        num: Integer identifier.
+
+    Returns:
+        Most significant digit first, or an empty string for zero or less.
+    """
     base = len(charset)
     encoded = []
 

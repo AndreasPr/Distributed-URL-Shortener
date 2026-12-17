@@ -1,5 +1,8 @@
-"""Share only overlapping loads; never retain a process-local\
- destination cache."""
+"""Coalesce overlapping loads for the same cache key.
+
+A completed result lives only as long as its waiting callers need it.
+Separate processes do not share these futures.
+"""
 
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError
@@ -14,15 +17,37 @@ T = TypeVar("T")
 
 
 class SingleFlight(Generic[T]):
-    def __init__(self):
+    """Coordinate waiters by key without serializing unrelated loads."""
+
+    def __init__(self) -> None:
         self._lock = Lock()
         self._pending: dict[str, Future[T]] = {}
 
     def invalidate(self, key: str) -> None:
+        """Detach an in-flight load without cancelling existing waiters.
+
+        Args:
+            key: Entry whose next caller should start a fresh load.
+        """
         with self._lock:
             self._pending.pop(key, None)
 
     def run(self, key: str, load: Callable[[], T], wait: float = 0.25) -> T:
+        """Share an active load until a waiter reaches its time budget.
+
+        Args:
+            key: Identifier shared by equivalent requests.
+            load: Operation safe to repeat concurrently after a timeout.
+            wait: Seconds a follower will wait. The owner has no time limit.
+
+        Returns:
+            The shared result or an independent result if work is still pending
+            at timeout. Each follower increments the cache wait counter.
+
+        Raises:
+            BaseException: The owner's failure reaches waiting callers. A
+                fallback load propagates its own failure.
+        """
         with self._lock:
             future = self._pending.get(key)
             owner = future is None

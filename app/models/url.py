@@ -1,3 +1,9 @@
+"""Map short-code reservations and searchable labels.
+
+The database reserves codes globally. A timestamp changes link state
+without releasing a reservation or authorizing a redirect.
+"""
+
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint
@@ -17,6 +23,27 @@ from app.models.tenant import TenantRecord
 
 
 class URL(TenantRecord, Base):
+    """Bind a workspace destination to its redirect and management state.
+
+    A missing creator is allowed. Archival, expiry and soft deletion are
+    independent, and none removes the underlying row.
+
+    Attributes:
+        id: Internal identifier used by tags and profile placements.
+        short_code: Nullable, globally unique when set.
+        long_url: Required destination.
+        created_at: Nullable timestamp defaulting to database time.
+        created_via: Human, API, agent or anonymous origin when known.
+        agent_label: Optional self-reported client label.
+        title: Optional dashboard label of up to 120 characters.
+        password_hash: Null for an unprotected link.
+        password_set_at: Optional time of the password change.
+        archived_at: Set when the link is paused.
+        expires_at: Optional deadline for redirects.
+        deleted_at: Soft deletion time, null on undeleted links.
+        created_by: Optional creator string used for key ownership checks.
+    """
+
     __tablename__ = "urls"
     __table_args__ = (
         Index("ix_urls_workspace_deleted", "workspace_id", "deleted_at"),
@@ -58,6 +85,14 @@ class URL(TenantRecord, Base):
 
 
 class LinkTag(Base):
+    """Index one normalized tag per link for workspace filtering.
+
+    Attributes:
+        url_id: Parent link whose physical removal deletes the tag.
+        workspace_id: Required tenant supplied by the writer.
+        tag: Label of up to 32 characters, unique within the link.
+    """
+
     __tablename__ = "link_tags"
     __table_args__ = (
         Index("ix_link_tags_workspace_tag", "workspace_id", "tag"),

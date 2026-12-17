@@ -1,3 +1,9 @@
+"""Read redirect data and coordinate short-lived Redis fill leases.
+
+The process shares a client and breaker. A missing response is not evidence
+that a link is absent. Callers decide when to consult the database.
+"""
+
 import logging
 import random
 import time
@@ -28,23 +34,31 @@ logger = logging.getLogger(__name__)
 
 
 class _NullRedis:
-    def get(self, *_a, **_kw):
+    """Signal unavailability through connection errors on basic cache calls."""
+
+    def get(self, *_a: object, **_kw: object) -> Never:
         raise ConnectionError("Redis client unavailable")
 
-    def set(self, *a, **k):
+    def set(self, *a: object, **k: object) -> Never:
         raise ConnectionError("Redis client unavailable")
 
-    def delete(self, *_a):
+    def delete(self, *_a: object) -> Never:
         raise ConnectionError("Redis client unavailable")
 
-    def ping(self):
+    def ping(self) -> Never:
         raise ConnectionError("Redis client unavailable")
 
-    def dbsize(self):
+    def dbsize(self) -> Never:
         raise ConnectionError("Redis client unavailable")
 
 
-def _create_client():
+# The optional Redis module builds clients dynamically with a partial stub.
+def _create_client() -> Any:
+    """Configure decoded responses without issuing a startup probe.
+
+    Returns:
+        The Redis client or a failure stub if import or setup failed.
+    """
     if redis is None:
         logger.warning("redis library not available; using NullRedis")
         return _NullRedis()
@@ -79,6 +93,14 @@ _READ_ERRORS = (
 
 
 def is_quota_error(exc: Exception) -> bool:
+    """Recognize provider request limits and memory exhaustion in Redis replies.
+
+    Args:
+        exc: Failure raised by a cache operation.
+
+    Returns:
+        True only for a Redis response error with a known quota marker.
+    """
     return (
         redis is not None
         and isinstance(exc, redis.exceptions.ResponseError)
@@ -95,7 +117,20 @@ def is_quota_error(exc: Exception) -> bool:
 
 
 def read_cache(operation: Callable[[], T]) -> T | None:
-    """All Redis operations share the breaker; programming errors propagate."""
+    """Run an operation under the shared Redis breaker.
+
+    Args:
+        operation: Synchronous callback to invoke once if admitted.
+
+    Returns:
+        The callback result, or None for a denied permit, connection loss,
+        timeout or quota error. These paths count as degraded operations.
+        Quota errors open the circuit immediately.
+
+    Raises:
+        Exception: Unexpected callback failures propagate after the breaker
+            records the failure so a probe cannot remain pending.
+    """
     generation = breaker.permit()
     if generation is None:
         record_cache_error()
@@ -124,10 +159,19 @@ def read_cache(operation: Callable[[], T]) -> T | None:
 
 
 def jittered_ttl(base: int) -> int:
+    """Jitter the TTL by up to ten percent, with a one-second minimum."""
     return random.randint(max(1, (base * 9 + 9) // 10), max(1, base * 11 // 10))
 
 
-def get_cache(key: str):
+def get_cache(key: str) -> str | None:
+    """Count a degraded lookup as a cache miss.
+
+    Args:
+        key: Redis key for the stored redirect result.
+
+    Returns:
+        Decoded text on a hit, otherwise None.
+    """
     value = read_cache(lambda: redis_client.get(key))
     if value is None:
         record_cache_miss()
@@ -153,7 +197,19 @@ def set_cache(
     lock_token: str | None = None,
     jitter: bool = True,
 ) -> None:
-    """Absolute deadline includes jitter, but never extends a link's expiry."""
+    """Attempt a cache fill without extending the link's lifetime.
+
+    Redis write failures are best effort. A lost lease silently prevents
+    publication even if the load itself succeeded.
+
+    Args:
+        key: Cache entry, also used to derive the lease key.
+        value: Encoded result for later lookups.
+        ttl: Base lifetime in seconds.
+        expires_at_ms: Optional upper bound in Unix milliseconds.
+        lock_token: If provided, require ownership in the same Redis script.
+        jitter: Randomize the lifetime to spread simultaneous expirations.
+    """
     lifetime = jittered_ttl(ttl) if jitter else ttl
     deadline = int(time.time() * 1000) + lifetime * 1000
     if expires_at_ms is not None:
@@ -180,6 +236,11 @@ def set_cache(
 
 
 def invalidate_cache(code: str) -> None:
+    """Best-effort removal of both the cached result and its fill lease.
+
+    Args:
+        code: Mutated alias whose previous loader must lose publication rights.
+    """
     # One atomic DEL also fences late negative-cache fills after alias creation.
     try:
         read_cache(lambda: redis_client.delete(code, "url-lock:" + code))
@@ -188,7 +249,11 @@ def invalidate_cache(code: str) -> None:
 
 
 def delete_cache(key: str) -> None:
-    """Best-effort eviction; DB lifecycle checks remain authoritative."""
+    """Evict a value without revoking an in-flight loader's lease.
+
+    Args:
+        key: Entry to remove if Redis is available. Missing keys are harmless.
+    """
     try:
         read_cache(lambda: redis_client.delete(key))
     except Exception:
@@ -205,10 +270,15 @@ return 0
 
 
 def acquire_lock(code: str) -> tuple[str | None, bool]:
-    (
-        "Return (owner token, Redis reachable); never use "
-        "a bare DEL to release."
-    )
+    """Compete for a short-lived Redis lease without waiting.
+
+    Args:
+        code: Global short code whose cache entry needs filling.
+
+    Returns:
+        Owner token and reachability. A missing token with a true second
+        value means contention. False indicates a degraded operation.
+    """
     token = uuid.uuid4().hex
     result = read_cache(
         lambda: bool(
@@ -219,6 +289,12 @@ def acquire_lock(code: str) -> tuple[str | None, bool]:
 
 
 def release_lock(code: str, token: str) -> None:
+    """Remove a matching lease atomically, leaving any successor intact.
+
+    Args:
+        code: Code supplied when acquiring the lease.
+        token: Ownership proof from the successful acquisition.
+    """
     read_cache(
         lambda: redis_client.eval(_RELEASE_LOCK, 1, "url-lock:" + code, token)
     )

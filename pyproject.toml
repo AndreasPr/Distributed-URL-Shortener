@@ -27,6 +27,14 @@ warn_unused_ignores = true
 module = ["kafka.*", "opentelemetry.exporter.jaeger.thrift.*", "opentelemetry.instrumentation.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = [
+    "app.core.*", "app.db.*", "app.models.*", "app.schemas.*",
+    "app.repositories.*", "app.utils.*", "app.cache.*", "app.kafka.*",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
 [tool.coverage.report]
 # Measured default unit + PostgreSQL/Redis suite: 93.6446%; rounded down.
 # Unit-only make test explicitly disables this combined-suite floor.

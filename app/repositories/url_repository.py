@@ -1,3 +1,9 @@
+"""Reserve global short codes and query link state within a workspace.
+
+The caller owns authorization, transaction boundaries and cache eviction.
+Only the public resolvers intentionally omit tenant filtering on reads.
+"""
+
 from datetime import datetime
 from datetime import timezone
 
@@ -28,8 +34,17 @@ class CodeGenerationExhausted(RuntimeError):
 
 
 class URLRepository:
+    """Use constraints for allocation and row locks for lifecycle reads.
 
-    def __init__(self, generator: CodeGenerator | None = None):
+    Pass a session local to the current transaction. Concurrent callers
+    sharing a repository also share its generator.
+
+    Attributes:
+        generator: Candidate source used when the caller supplies no alias.
+    """
+
+    def __init__(self, generator: CodeGenerator | None = None) -> None:
+        """Use a random code source unless the caller provides a generator."""
         self.generator = (
             generator if generator is not None else RandomCodeGenerator()
         )
@@ -46,7 +61,29 @@ class URLRepository:
         created_by_user_id: str | None = None,
         attribution: Attribution = Attribution(),
     ) -> str:
-        """Reserve a candidate atomically; the caller owns the transaction."""
+        """Reserve a globally unique code in the caller's transaction.
+
+        Generated candidates can collide and be retried. Repeating the whole
+        call can allocate another code. Even a deleted row keeps its alias.
+
+        Args:
+            db: Session responsible for committing the reservation.
+            long_url: Validated destination to store.
+            custom_alias: Exact case-sensitive candidate, or None to generate.
+            expires_at: Optional redirect deadline in database time.
+            created_by: Optional creator string for key-based ownership.
+            workspace_id: Authorized tenant receiving the link.
+            created_by_user_id: Human creator when known.
+            attribution: Origin fields recorded with the insertion.
+
+        Returns:
+            The code accepted by the unique constraint.
+
+        Raises:
+            AliasTakenError: The requested alias already exists.
+            CodeGenerationExhausted: No usable code within the attempt limit.
+                Reserved candidates also consume attempts.
+        """
         for _ in range(MAX_CODE_ATTEMPTS):
             code = (
                 custom_alias
@@ -80,6 +117,14 @@ class URLRepository:
     def replace_tags(
         self, db: Session, url_id: int, tags: list[str], *, workspace_id: str
     ) -> None:
+        """Delete matching tags and stage replacements without committing.
+
+        Args:
+            db: Session that must flush additions before reading them back.
+            url_id: Link already checked for membership in the tenant.
+            tags: Distinct normalized labels, or an empty list to clear them.
+            workspace_id: Tenant used for both deletion and insertion.
+        """
         db.query(LinkTag).filter(
             LinkTag.url_id == url_id, LinkTag.workspace_id == workspace_id
         ).delete(synchronize_session=False)
@@ -90,7 +135,19 @@ class URLRepository:
             ]
         )
 
-    def get_by_code(self, db: Session, code: str, *, workspace_id: str):
+    def get_by_code(
+        self, db: Session, code: str, *, workspace_id: str
+    ) -> URL | None:
+        """Refresh a tenant link under a shared row lock where supported.
+
+        Args:
+            db: Session holding the lock until transaction end.
+            code: Exact short code.
+            workspace_id: Authorized workspace.
+
+        Returns:
+            The matching row even if deleted or expired, or None outside scope.
+        """
         return (
             db.query(URL)
             .populate_existing()
@@ -99,11 +156,19 @@ class URLRepository:
             .first()
         )
 
-    def get_public_lifecycle(self, db: Session, code: str):
-        (
-            "Read only mutable lifecycle fields, holding the "
-            "same deletion lock."
-        )
+    def get_public_lifecycle(
+        self, db: Session, code: str
+    ) -> tuple[datetime | None, datetime | None, datetime | None, bool] | None:
+        """Check a cached redirect against current state under a shared lock.
+
+        Args:
+            db: Redirect session holding the lock through the decision.
+            code: Globally unique code, without a workspace restriction.
+
+        Returns:
+            Deletion, expiry and archival times plus a password-present bit,
+            or None if the link does not exist. No destination is fetched.
+        """
         row = (
             db.query(
                 URL.deleted_at,
@@ -134,7 +199,20 @@ class URLRepository:
         workspace_id: str,
         user_id: str | None = None,
         api_key_id: int | None = None,
-    ):
+    ) -> URL | None:
+        """Lock a non-deleted tenant link for a pending mutation.
+
+        Args:
+            db: Transaction that will apply or abandon the edit.
+            code: Link to lock exclusively where supported.
+            workspace_id: Authorized workspace.
+            user_id: Restrict to this human creator when present.
+            api_key_id: Restrict by key only when no user ID is supplied.
+
+        Returns:
+            The refreshed row or None on any mismatch. Omit both creator
+            filters only for callers already authorized to edit any tenant link.
+        """
         query = (
             db.query(URL)
             .populate_existing()
@@ -159,6 +237,19 @@ class URLRepository:
         user_id: str | None = None,
         api_key_id: int | None = None,
     ) -> bool:
+        """Mark a matching row deleted once without freeing its code.
+
+        Args:
+            db: Caller transaction. Loaded objects are not synchronized.
+            code: Exact code to retire.
+            workspace_id: Authorized tenant, required even for administrators.
+            user_id: Optional creator restriction taking priority over the key.
+            api_key_id: Optional key restriction. Without either filter the
+                caller must have workspace-wide deletion rights.
+
+        Returns:
+            True only for the first matching update. Retries return False.
+        """
         changed = (
             db.query(URL)
             .filter(
@@ -198,7 +289,25 @@ class URLRepository:
         offset: int = 0,
         code: str | None = None,
         created_via: str | None = None,
-    ):
+    ) -> list[dict[str, str | int | bool | list[str] | None]]:
+        """Page through undeleted links with workspace click counts and tags.
+
+        Args:
+            db: Read session for the aggregate and subsequent tag lookup.
+            limit: Maximum links in the page.
+            workspace_id: Authorized tenant for links, tags and clicks.
+            q: Literal case-insensitive substring of code, title or destination.
+            tag: Exact normalized label to require.
+            status: Active excludes archived rows, all includes both states,
+                and other values select archived rows. Expiry is independent.
+            offset: Number of matching links to skip.
+            code: Optional exact match for a detail view.
+            created_via: Origin filter. The unknown category selects SQL nulls.
+
+        Returns:
+            Newest links first with descending ID as the tie breaker. Each
+            entry includes sorted tags and password presence without the hash.
+        """
         query = (
             db.query(URL, func.count(Analytics.id).label("click_count"))
             .outerjoin(
@@ -268,7 +377,7 @@ class URLRepository:
             ):
                 tags[item.url_id].append(item.tag)
 
-        def iso(value):
+        def iso(value: datetime | None) -> str | None:
             return (
                 value.replace(tzinfo=timezone.utc).isoformat()
                 if value
@@ -294,11 +403,17 @@ class URLRepository:
             for row, count in rows
         ]
 
-    def get_public_by_code(self, db: Session, code: str):
-        (
-            "Public redirect / trusted worker resolver; never "
-            "use for tenant endpoints."
-        )
+    def get_public_by_code(self, db: Session, code: str) -> URL | None:
+        """Resolve a global code for public redirects or trusted worker use.
+
+        Args:
+            db: Session requesting a shared lock until transaction end.
+            code: Exact identifier without tenant filtering.
+
+        Returns:
+            A refreshed row or None. Callers must check lifecycle and access
+            restrictions before disclosing any destination.
+        """
         return (
             db.query(URL)
             .populate_existing()

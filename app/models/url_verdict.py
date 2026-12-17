@@ -1,3 +1,9 @@
+"""Map the current abuse assessment and pending classification work.
+
+Both records follow a workspace link and disappear on physical deletion.
+The worker owns classification and retries.
+"""
+
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint
@@ -15,6 +21,21 @@ from app.models.url import Base
 
 
 class URLVerdict(TenantRecord, Base):
+    """Keep one classification per code alongside any human decision.
+
+    Attributes:
+        short_code: Parent code and primary key.
+        verdict: Clean, suspicious or malicious classification.
+        score: Required score between zero and one inclusive.
+        reasons: JSON list of classification signals.
+        source: Heuristic, LLM or combined assessment.
+        model: Optional classifier identifier.
+        created_at: Time the record was inserted.
+        reviewed_by: Optional reviewer identifier.
+        reviewed_at: Optional time of human review.
+        review_decision: Allow or block when a decision exists.
+    """
+
     __tablename__ = "url_verdicts"
     __table_args__ = (
         CheckConstraint(
@@ -53,6 +74,15 @@ class URLVerdict(TenantRecord, Base):
 
 
 class AbuseOutbox(TenantRecord, Base):
+    """Represent pending abuse work for a single workspace link.
+
+    Attributes:
+        short_code: Primary key allowing only one row per parent code.
+        event_id: Unique identifier for the work item.
+        trace_context: Required propagation headers stored as JSON.
+        created_at: Time the work entered the outbox.
+    """
+
     __tablename__ = "abuse_outbox"
     short_code: Mapped[str] = mapped_column(
         String(32),
