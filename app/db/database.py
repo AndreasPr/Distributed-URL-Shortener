@@ -1,5 +1,13 @@
+"""Build the process connection pool and lend sessions to requests.
+
+Pool construction failure leaves the factory unavailable. Callers own
+commits and must not share a session between concurrent requests.
+"""
+
+from collections.abc import Generator
 import logging
 
+from sqlalchemy import Connection
 from sqlalchemy import create_engine
 from sqlalchemy import Engine
 from sqlalchemy import event
@@ -10,8 +18,6 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Create engine lazily and defensively to avoid import-time crashes in hostile
-# environments where DATABASE_URL may be missing or unreachable.
 engine: Engine | None
 SessionLocal: sessionmaker[Session] | None
 
@@ -36,7 +42,16 @@ try:
     )
 
     @event.listens_for(engine, "begin")
-    def transaction_limits(connection):
+    def transaction_limits(connection: Connection) -> None:
+        """Bound PostgreSQL statement and lock waits in combined mode.
+
+        Args:
+            connection: Newly begun transaction. Other roles set limits at
+                connection time instead.
+
+        Raises:
+            SQLAlchemyError: The database rejected a transaction setting.
+        """
         # SET LOCAL is transaction-scoped, compatible with transaction poolers.
         if settings.APP_ROLE != "all":
             return
@@ -50,7 +65,16 @@ except Exception as exc:  # pragma: no cover - defensive
     SessionLocal = None
 
 
-def get_db():
+def get_db() -> Generator[Session, None, None]:
+    """Close the request session on exit, including on handler failure.
+
+    Yields:
+        A fresh session without autoflush. Closing releases its connection
+        and rolls back any unfinished transaction.
+
+    Raises:
+        RuntimeError: Engine initialization left no session factory.
+    """
     if SessionLocal is None:
         raise RuntimeError("Database not configured")
     db = SessionLocal()

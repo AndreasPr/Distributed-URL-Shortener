@@ -1,3 +1,10 @@
+"""Resolve environment settings and reject unsafe startup combinations.
+
+Import evaluates the configuration once per process. These checks parse
+addresses and limits without connecting to a provider or loading database
+overrides.
+"""
+
 import ipaddress
 import math
 import os
@@ -7,6 +14,18 @@ from urllib.parse import urlsplit
 
 
 def local_origin(origin: str) -> bool:
+    """Recognize localhost names and loopback literals without DNS.
+
+    Args:
+        origin: Origin to parse, including its scheme.
+
+    Returns:
+        True for localhost and its subdomains, loopback addresses and IPv4
+        loopback embedded in IPv6. Other hostnames are not resolved.
+
+    Raises:
+        ValueError: The URL parser rejects the authority.
+    """
     host = (urlsplit(origin).hostname or "").rstrip(".")
     if host == "localhost" or host.endswith(".localhost"):
         return True
@@ -22,10 +41,14 @@ def local_origin(origin: str) -> bool:
 
 
 def validate_production_redis_url(value: str) -> None:
-    """Allow TLS or Render's documented single-label private connection host.
+    """Require TLS except for a Render private host on the standard port.
 
-    https://render.com/docs/blueprint-spec#connectionstring
-    Query options are forbidden so callers cannot disable TLS verification.
+    Args:
+        value: Redis connection URL. Query options and fragments are forbidden
+            so connection settings cannot override transport checks.
+
+    Raises:
+        ValueError: The scheme, host, port or URL options violate the policy.
     """
     try:
         parsed = urlsplit(value)
@@ -50,6 +73,108 @@ def validate_production_redis_url(value: str) -> None:
 
 
 class Settings:
+    """Read process defaults before constructing clients or serving traffic.
+
+    Invalid combinations can raise ValueError during import. Treat these
+    class attributes as a startup snapshot. Changing the environment later
+    does not reload them.
+
+    Attributes:
+        ENVIRONMENT: Deployment mode controlling production safety checks.
+        APP_ROLE: Selects API, worker or combined operation.
+        AUTH_MODE: Authentication provider selection.
+        SUPABASE_URL: Project origin for provider verification.
+        PLATFORM_ADMIN_EMAILS: Addresses eligible for platform access.
+        JWKS_CACHE_TTL: Lifetime of cached verification keys in seconds.
+        CORS_ORIGINS: Browser origins accepted for cross-origin calls.
+        CLIENT_IP_MODE: Whether to use peers alone or trust proxy forwarding.
+        TRUSTED_PROXIES: Networks allowed to supply client addresses.
+        MAX_REQUEST_BODY_BYTES: General request size ceiling.
+        DB_URL: PostgreSQL connection string, with DATABASE_URL taking priority.
+        REDIS_URL: Connection string shared by cache and stream clients.
+        EVENT_BUS: Transport selection for background processing.
+        EVENT_BATCH_SIZE: Maximum records requested per Kafka poll.
+        EVENT_QUEUE_SIZE: Capacity for pending events.
+        EVENT_CLAIM_IDLE_MS: Idle interval before stream reclamation.
+        FLAGS_CACHE_TTL_SECONDS: Refresh interval for runtime controls.
+        FLAGS_STATEMENT_TIMEOUT_MS: Query budget for a refresh.
+        FREE_DAILY_LINKS: Daily creation allowance per user on the free plan.
+        FREE_WORKSPACE_LINKS: Free workspace link limit.
+        BULK_IMPORT_MAX_ROWS: Configured upper bound on import size.
+        LLM_DAILY_BUDGET: Daily allowance for classification calls.
+        SIGNUPS_ENABLED: Whether new accounts may be provisioned.
+        LINK_CREATION_ENABLED: Deployment gate for creating links.
+        ANONYMOUS_SHORTEN_ENABLED: Opt-in ceiling on public shortening.
+        ANON_ATTEMPTS_PER_MINUTE: Global public submission allowance.
+        ANON_CREATES_PER_MINUTE: Short-window public creation cap.
+        ANON_DAILY_CAP: Daily ceiling for anonymous links.
+        PASSWORD_LINKS_ENABLED: Whether link passwords may be set.
+        PASSWORD_FAILURE_THRESHOLD: Failures before unlock delays begin.
+        PASSWORD_LOCK_SECONDS: Initial delay after failed verification.
+        PASSWORD_MAX_LOCK_SECONDS: Upper bound on the delay.
+        PASSWORD_GLOBAL_PER_MINUTE: Unlock attempts across codes per minute.
+        PASSWORD_VERIFY_CONCURRENCY: Parallel password verification limit.
+        BIO_PUBLISHING_ENABLED: Deployment gate for publishing profiles.
+        BULK_IMPORT_ENABLED: Whether batch creation may be offered.
+        BULK_BODY_BYTES: Request size limit for batch uploads.
+        BULK_RATE_CAPACITY: Burst allowance for batch requests.
+        BULK_RATE_REFILL: Batch tokens replenished per second.
+        TURNSTILE_SECRET_KEY: Server credential for challenge verification.
+        TURNSTILE_HOSTNAMES: Accepted challenge origins by hostname.
+        PUBLIC_WEB_URL: Frontend base for public interstitials.
+        PRODUCT_HOSTS: Product destinations excluded to avoid loops.
+        SUPABASE_ANON_KEY: Project key for provider account lookups.
+        SUPABASE_JWT_AUDIENCE: Required token audience.
+        SUPABASE_JWT_ALGORITHMS: Allowed token signing algorithms.
+        SUPABASE_LEGACY_JWT_SECRET: Optional legacy verification secret.
+        LOCAL_AUTH_I_UNDERSTAND: Opt-in for non-loopback development login.
+        JWKS_REFRESH_INTERVAL: Minimum seconds between key refreshes.
+        AUTH_IP_RATE_CAPACITY: Authentication burst allowance by address.
+        AUTH_IP_RATE_REFILL: Authentication tokens restored per second.
+        WRITE_RATE_CAPACITY: Burst allowance for mutations.
+        WRITE_RATE_REFILL: Write tokens restored per second.
+        REDIRECT_RATE_CAPACITY: Redirect burst allowance.
+        REDIRECT_RATE_REFILL: Redirect tokens restored per second.
+        KAFKA_BOOTSTRAP_SERVERS: Broker addresses used for discovery.
+        EVENT_TOPIC: Click delivery channel.
+        EVENT_DLQ_TOPIC: Separate channel for failed click deliveries.
+        EVENT_CONSUMER_GROUP: Analytics offset namespace.
+        EVENT_FLUSH_INTERVAL: Worker batch flush interval in seconds.
+        EVENT_PUBLISH_ATTEMPTS: Attempt budget for outbound delivery.
+        EVENT_RETRY_BACKOFF: Base retry delay in seconds.
+        EVENT_METRICS_PORT: Analytics worker metrics listener.
+        ABUSE_TOPIC: Link assessment channel.
+        ABUSE_GROUP: Classifier consumer group.
+        ABUSE_DLQ_TOPIC: Channel for failed assessment messages.
+        ABUSE_GRAY_LOW: Lower score threshold for additional review.
+        ABUSE_GRAY_HIGH: Upper score threshold for additional review.
+        ABUSE_VERDICT_TTL: Lifetime of a cached assessment in seconds.
+        ABUSE_LLM_INPUT_LIMIT: Size limit on classification input.
+        ABUSE_METRICS_PORT: Classifier metrics listener.
+        LLM_ENABLED: Deployment gate on model calls.
+        LLM_EXPLICIT: Whether the environment selected a provider.
+        LLM_PROVIDER: Classifier implementation to construct.
+        LLM_CONCURRENCY: Parallel inference allowance.
+        LLM_TIMEOUT_SECONDS: Time budget for a provider call.
+        LLM_MAX_RETRIES: Additional attempts after a retryable failure.
+        LLM_BACKOFF_SECONDS: Initial delay between provider attempts.
+        LLM_MAX_OUTPUT_TOKENS: Generation length budget.
+        GEMINI_API_KEY: Credential for hosted Gemini inference.
+        GEMINI_MIN_INTERVAL_SECONDS: Minimum spacing between Gemini calls.
+        GEMINI_MODEL: Gemini model identifier.
+        OLLAMA_BASE_URL: Address of the configured Ollama server.
+        OLLAMA_MODEL: Model requested from Ollama.
+        ANTHROPIC_API_KEY: Credential for Claude inference.
+        ANTHROPIC_MODEL: Claude model identifier.
+        OTEL_EXPORTER_OTLP_ENDPOINT: Base address for telemetry export.
+        METRICS_PORT: Configured metrics port.
+        USAGE_DATABASE_LIMIT_BYTES: Database size reference for reporting.
+        USAGE_REDIS_LIMIT_BYTES: Memory reference for Redis reporting.
+        USAGE_REDIS_DAILY_COMMAND_LIMIT: Daily Redis command allowance.
+        USAGE_TOTAL_LINK_LIMIT: Link count reference for usage reports.
+        READ_ONLY_MODE: Deployment restriction on mutations.
+    """
+
     try:
         FLAGS_CACHE_TTL_SECONDS = int(os.getenv("FLAGS_CACHE_TTL_SECONDS", "5"))
         FLAGS_STATEMENT_TIMEOUT_MS = int(

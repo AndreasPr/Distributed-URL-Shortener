@@ -74,6 +74,58 @@ def tree(source: bytes, options: argparse.Namespace) -> str:
     return ast.dump(module, indent=2)
 
 
+def annotation_imports(
+    before: bytes, after: bytes, path: str, options: argparse.Namespace
+) -> bool:
+    """Check added top-level from-imports against function annotations.
+
+    Reject replacements, movement of existing statements, runtime references
+    and unused bindings. Only direct, unaliased type names are supported.
+    """
+    old = ast.parse(before)
+    new = ast.parse(after)
+    additions: list[ast.ImportFrom] = []
+    for node in new.body[:]:
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        if any(ast.dump(n) == ast.dump(node) for n in old.body):
+            continue
+        if len(node.names) != 1 or node.names[0].asname or node.level:
+            return False
+        additions.append(node)
+        new.body.remove(node)
+    if not additions:
+        return False
+    annotations: set[str] = set()
+    for item in ast.walk(new):
+        value = None
+        if isinstance(item, ast.arg):
+            value = item.annotation
+        elif isinstance(item, FUNCTIONS):
+            value = item.returns
+        if value is not None:
+            annotations.update(
+                n.id for n in ast.walk(value) if isinstance(n, ast.Name)
+            )
+    runtime = copy.deepcopy(new)
+    for item in ast.walk(runtime):
+        if isinstance(item, ast.arg):
+            item.annotation = None
+        elif isinstance(item, FUNCTIONS):
+            item.returns = None
+    used = {n.id for n in ast.walk(runtime) if isinstance(n, ast.Name)}
+    seen: set[str] = set()
+    for node in additions:
+        name = node.names[0].name
+        print(f"{path}: {ast.unparse(node)}")
+        if name in seen or name in used or name not in annotations:
+            return False
+        seen.add(name)
+    Normalize(options).visit(old)
+    Normalize(options).visit(new)
+    return ast.dump(old) == ast.dump(new)
+
+
 def main() -> int:
     """Check tracked changes, deletions and nonignored new Python files."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -85,7 +137,16 @@ def main() -> int:
         action="store_true",
         help="Compare adjacent import groups without order or grouping",
     )
+    parser.add_argument(
+        "--allow-annotation-imports",
+        action="store_true",
+        help="Check direct added imports used only in function annotations",
+    )
     options = parser.parse_args()
+    if options.allow_annotation_imports and (
+        not options.ignore_annotations or options.normalize_imports
+    ):
+        parser.error("use --ignore-annotations without --normalize-imports")
     base = (
         git(
             "rev-parse",
@@ -119,6 +180,13 @@ def main() -> int:
                 reason = type(error).__name__
             else:
                 if left == right:
+                    continue
+                if options.allow_annotation_imports and annotation_imports(
+                    git("show", f"{base}:{path}"),
+                    current.read_bytes(),
+                    path,
+                    options,
+                ):
                     continue
                 reason = "AST changed"
         print(f"{path}: {reason}")
