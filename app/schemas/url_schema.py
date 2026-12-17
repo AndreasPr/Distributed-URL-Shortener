@@ -3,6 +3,7 @@ from datetime import timezone
 import ipaddress
 import re
 from typing import Literal
+from typing import Self
 from urllib.parse import urlsplit
 from urllib.parse import urlunsplit
 

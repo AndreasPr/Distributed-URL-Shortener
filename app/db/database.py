@@ -1,5 +1,7 @@
+from collections.abc import Iterator
 import logging
 
+from sqlalchemy import Connection
 from sqlalchemy import create_engine
 from sqlalchemy import Engine
 from sqlalchemy import event
