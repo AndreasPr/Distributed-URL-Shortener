@@ -74,6 +74,45 @@ def tree(source: bytes, options: argparse.Namespace) -> str:
     return ast.dump(module, indent=2)
 
 
+def response_keywords(old: ast.Module, new: ast.Module) -> list[str]:
+    """Strip only added response_model=None from matching router decorators.
+
+    The final comparison still checks the complete remaining AST. Existing
+    keywords cannot be removed or replaced under this exception.
+    """
+    changes = []
+    originals = {n.name: n for n in old.body if isinstance(n, FUNCTIONS)}
+    for node in new.body:
+        if not isinstance(node, FUNCTIONS) or node.name not in originals:
+            continue
+        previous = originals[node.name]
+        for a, b in zip(previous.decorator_list, node.decorator_list):
+            if not isinstance(a, ast.Call) or not isinstance(b, ast.Call):
+                continue
+            if not isinstance(b.func, ast.Attribute):
+                continue
+            if ast.unparse(b.func.value) not in {"router", "app"}:
+                continue
+            if b.func.attr not in {"get", "post", "delete", "patch", "put"}:
+                continue
+            if not b.args or not isinstance(b.args[0], ast.Constant):
+                continue
+            if not isinstance(b.args[0].value, str):
+                continue
+            if any(k.arg == "response_model" for k in a.keywords):
+                continue
+            for k in b.keywords:
+                if (
+                    k.arg == "response_model"
+                    and isinstance(k.value, ast.Constant)
+                    and k.value.value is None
+                ):
+                    b.keywords.remove(k)
+                    changes.append(f"{b.func.attr.upper()} {b.args[0].value}")
+                    break
+    return changes
+
+
 def annotation_imports(
     before: bytes, after: bytes, path: str, options: argparse.Namespace
 ) -> bool:
@@ -84,6 +123,11 @@ def annotation_imports(
     """
     old = ast.parse(before)
     new = ast.parse(after)
+    routes = []
+    if options.allow_response_model_none:
+        routes = response_keywords(old, new)
+        for route in routes:
+            print(f"{path}: {route} response_model=None")
     additions: list[ast.ImportFrom] = []
     for node in new.body[:]:
         if not isinstance(node, ast.ImportFrom):
@@ -94,7 +138,9 @@ def annotation_imports(
             return False
         additions.append(node)
         new.body.remove(node)
-    if not additions:
+    if additions and not options.allow_annotation_imports:
+        return False
+    if not additions and not routes:
         return False
     annotations: set[str] = set()
     for item in ast.walk(new):
@@ -142,6 +188,11 @@ def main() -> int:
         action="store_true",
         help="Check direct added imports used only in function annotations",
     )
+    parser.add_argument(
+        "--allow-response-model-none",
+        action="store_true",
+        help="Allow only added response_model=None on HTTP route decorators",
+    )
     options = parser.parse_args()
     if options.allow_annotation_imports and (
         not options.ignore_annotations or options.normalize_imports
@@ -181,7 +232,10 @@ def main() -> int:
             else:
                 if left == right:
                     continue
-                if options.allow_annotation_imports and annotation_imports(
+                if (
+                    options.allow_annotation_imports
+                    or options.allow_response_model_none
+                ) and annotation_imports(
                     git("show", f"{base}:{path}"),
                     current.read_bytes(),
                     path,
