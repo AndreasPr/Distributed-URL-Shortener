@@ -40,3 +40,8 @@ disallow_incomplete_defs = true
 # Unit-only make test explicitly disables this combined-suite floor.
 fail_under = 93.6
 precision = 2
+
+[[tool.mypy.overrides]]
+module = ["app.api.*", "app.middleware.*", "app.main", "app.hosted", "app.cli"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true

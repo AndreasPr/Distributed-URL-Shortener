@@ -1,4 +1,9 @@
-"""Render entry point; local Compose/kind commands remain unchanged."""
+"""Launch the hosted API with Uvicorn on the platform port.
+
+The launcher leaves proxy header interpretation to application middleware and
+allows one second for graceful shutdown. Importing this module does not start a
+listener.
+"""
 
 import os
 

@@ -1,5 +1,9 @@
-"""Atomic Redis token buckets shared across replicas and matched route\
- templates."""
+"""Assign HTTP requests to token buckets using matched route templates.
+
+Redis coordinates consumption across instances. Combined mode can fall back to
+local state. Authentication dependencies decide which principal pays for a
+write.
+"""
 
 from collections import OrderedDict
 from collections.abc import Callable
@@ -48,6 +52,16 @@ TOKEN_BUCKET_LUA = (
 
 @dataclass(frozen=True)
 class BucketResult:
+    """Capture one admission decision without retaining the request identity.
+
+    Attributes:
+        allowed: Whether this request consumed a token.
+        remaining: Whole tokens available after the decision.
+        retry_after: Seconds until another attempt, zero on admission.
+        reset: Estimated seconds to refill the bucket completely.
+        capacity: Maximum tokens in a full bucket.
+    """
+
     allowed: bool
     remaining: int
     retry_after: int
@@ -55,6 +69,7 @@ class BucketResult:
     capacity: int
 
     def headers(self) -> dict[str, str]:
+        """Expose quota headers and a positive retry delay only on denial."""
         headers = {
             "RateLimit-Limit": str(self.capacity),
             "RateLimit-Remaining": str(self.remaining),
@@ -66,14 +81,46 @@ class BucketResult:
 
 
 class LocalBuckets:
-    """Bounded per-instance fallback; not a distributed security boundary."""
+    """Serialize fallback token updates across threads in one process.
 
-    def __init__(self, clock=time.monotonic, max_entries: int = 10000):
+    Buckets are neither persistent nor shared across replicas. An evicted
+    identity starts with a full balance on its next visit.
+
+    Attributes:
+        clock: Time source in seconds.
+        max_entries: Maximum identities retained before eviction.
+        lock: Protects refill, consumption and eviction as one operation.
+        entries: Least recently used key first, storing fractional tokens and
+            the last update time.
+    """
+
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        max_entries: int = 10000,
+    ) -> None:
+        """Start with no tracked identities.
+
+        Args:
+            clock: Callable providing elapsed seconds, monotonic by default.
+            max_entries: Number of buckets to retain per instance.
+        """
         self.clock, self.max_entries = clock, max_entries
         self.lock = Lock()
         self.entries: OrderedDict[str, tuple[float, float]] = OrderedDict()
 
     def check(self, key: str, capacity: int, refill: float) -> BucketResult:
+        """Refill and debit a single local bucket under the instance lock.
+
+        Args:
+            key: Bucket identity shared by related requests.
+            capacity: Maximum burst in tokens.
+            refill: Positive tokens restored per second.
+
+        Returns:
+            Admission, whole tokens left and delays rounded up to seconds. A
+            denied request refreshes recency without consuming a token.
+        """
         with self.lock:
             now = self.clock()
             tokens, updated = self.entries.pop(key, (float(capacity), now))
@@ -99,6 +146,21 @@ local_buckets = LocalBuckets()
 def check_bucket(
     template: str, identity: str, capacity: int, refill: float
 ) -> BucketResult:
+    """Charge a Redis bucket atomically using the server clock.
+
+    Args:
+        template: Route pattern shared by requests for different resources.
+        identity: Caller identifier hashed before key construction.
+        capacity: Maximum burst size in tokens.
+        refill: Positive number of tokens earned each second.
+
+    Returns:
+        Admission state from Redis or, in combined mode on a degraded read, the
+        independent local bucket.
+
+    Raises:
+        ConnectionError: No Redis result was available outside combined mode.
+    """
     identity_hash = hashlib.sha256(identity.encode()).hexdigest()
     key = f"rate_limit:tb:{template}:{identity_hash}"
     result = cache.read_cache(
@@ -117,6 +179,17 @@ def check_bucket(
 
 
 def client_ip(request: Request) -> str:
+    """Resolve the address used for limiting without trusting an arbitrary
+    prefix.
+
+    Args:
+        request: Connection peer and optional forwarded address chain.
+
+    Returns:
+        The peer in peer-only mode. For a trusted proxy, walk right to left
+        until the first untrusted hop. An invalid traversed address or
+        oversized header falls back to the peer. A missing peer yields unknown.
+    """
     peer = request.client.host if request.client else "unknown"
     if settings.CLIENT_IP_MODE == "peer_only":
         return peer
@@ -126,6 +199,7 @@ def client_ip(request: Request) -> str:
     ]
 
     def is_trusted(address: str) -> bool:
+        """Treat non-address peer names as untrusted."""
         try:
             ip = ipaddress.ip_address(address)
             return any(ip in network for network in trusted)
@@ -151,6 +225,16 @@ def client_ip(request: Request) -> str:
 
 
 def limit_write(request: Request, identity: str) -> None:
+    """Select bulk limits for both preview and submission.
+
+    Args:
+        request: Routed write with its matched path template.
+        identity: Namespaced user or API key identifier.
+
+    Raises:
+        HTTPException: The selected bucket rejected the write or could not be
+            read.
+    """
     bulk = request.scope["route"].path in {"/urls/bulk", "/urls/bulk/validate"}
     limit_principal(
         request,
@@ -163,6 +247,18 @@ def limit_write(request: Request, identity: str) -> None:
 def limit_principal(
     request: Request, identity: str, capacity: int, refill: float
 ) -> None:
+    """Enforce one bucket for a principal, route and client address.
+
+    Args:
+        request: Supplies the route and stores headers for the final response.
+        identity: Authenticated rate identity before adding the address.
+        capacity: Burst allowance for the matched operation.
+        refill: Tokens restored per second.
+
+    Raises:
+        HTTPException: 429 for exhaustion or 503 with a one-second retry hint
+            when the limiter fails.
+    """
     template = request.scope["route"].path
     try:
         result = check_bucket(
@@ -182,7 +278,23 @@ def limit_principal(
         )
 
 
-async def rate_limit_middleware(request: Request, call_next):
+async def rate_limit_middleware(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    """Gate worker readiness and apply address limits before dispatch.
+
+    Only trusted-proxy mode charges address buckets. A limiter error stops
+    login and identity checks but permits redirects. Code-specific rate
+    rejections are recorded for activity reporting.
+
+    Args:
+        request: Incoming request matched against routes in declaration order.
+        call_next: Asynchronous downstream handler invoked on admission.
+
+    Returns:
+        An early 503 or 429 response, or the downstream response with principal
+        headers taking precedence over address limits.
+    """
     # Middleware runs before routing. Match in the same order as Starlette;
     # /health, /metrics and other fixed routes must not become /{code} buckets.
     template = None
