@@ -4,6 +4,7 @@ from datetime import timezone
 import json
 import logging
 import time
+from typing import cast
 from urllib.parse import urlsplit
 
 from opentelemetry import trace
@@ -23,6 +24,7 @@ from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.url import URL
 from app.observability.metrics import cache_fallback_total
 from app.observability.metrics import cache_lock_wait_total
 from app.observability.metrics import links_created_total
@@ -148,8 +150,12 @@ class URLService:
                 if encoded is not None:
                     from app.services.trust import audit
 
-                    row = self.repo.get_for_edit(
-                        db, code, workspace_id=workspace_id
+                    # The row was inserted a few lines above, so it exists.
+                    row = cast(
+                        URL,
+                        self.repo.get_for_edit(
+                            db, code, workspace_id=workspace_id
+                        ),
                     )
                     row.password_hash = encoded
                     row.password_set_at = datetime.now(timezone.utc).replace(
