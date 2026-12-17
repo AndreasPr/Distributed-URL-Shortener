@@ -12,6 +12,7 @@ from datetime import timezone
 import logging
 import os
 import re
+from typing import cast
 from typing import Literal
 from typing import TypedDict
 
@@ -271,7 +272,11 @@ def bulk_create(
         HTTPException: Policy or quota refusal, invalid rows, an alias race or
             an unavailable write path.
     """
-    return run_bulk(db, key, req.rows, commit=True, headers=request.headers)
+    # commit=True returns only created rows on success.
+    return cast(
+        dict[str, list[dict[str, str | int | None]]],
+        run_bulk(db, key, req.rows, commit=True, headers=request.headers),
+    )
 
 
 @router.get("/analytics/{short_code}", response_model=None)
