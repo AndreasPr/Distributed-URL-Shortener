@@ -1,7 +1,10 @@
-"""Typed boundary; errors deliberately contain no upstream response or prompt."""
+"""Typed boundary; errors deliberately contain no upstream response or\
+ prompt."""
 
 from dataclasses import dataclass
-from typing import Generic, Protocol, TypeVar
+from typing import Generic
+from typing import Protocol
+from typing import TypeVar
 
 from pydantic import BaseModel
 

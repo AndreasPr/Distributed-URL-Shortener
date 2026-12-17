@@ -3,7 +3,9 @@ import json
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("readme_check", "scripts/check_readme.py")
+spec = importlib.util.spec_from_file_location(
+    "readme_check", "scripts/check_readme.py"
+)
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
@@ -47,5 +49,7 @@ def test_invalid_reference_fails(root, text):
 
 
 def test_valid_local_anchor_and_target(root):
-    (root / "README.md").write_text("# Example\n[here](#example)\n`make check`\n")
+    (root / "README.md").write_text(
+        "# Example\n[here](#example)\n`make check`\n"
+    )
     assert checker.check() == 0

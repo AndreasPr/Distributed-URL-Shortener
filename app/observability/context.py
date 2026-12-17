@@ -1,11 +1,13 @@
 """W3C trace context only: never forward baggage, headers or credentials."""
 
-import json
 from contextlib import contextmanager
+import json
 
 from opentelemetry import trace
 from opentelemetry.context import Context
-from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from opentelemetry.trace.propagation.tracecontext import (
+    TraceContextTextMapPropagator,
+)
 
 propagator = TraceContextTextMapPropagator()
 
@@ -13,7 +15,9 @@ propagator = TraceContextTextMapPropagator()
 def inject_context() -> dict[str, str]:
     carrier: dict[str, str] = {}
     propagator.inject(carrier)
-    return {key: value for key, value in carrier.items() if key == "traceparent"}
+    return {
+        key: value for key, value in carrier.items() if key == "traceparent"
+    }
 
 
 def extract_context(carrier: dict[str, str]) -> Context:
@@ -32,7 +36,8 @@ def event_span(name: str, carrier: dict[str, str], kind: trace.SpanKind):
         else []
     )
     # Parent keeps producer and consumer in one trace; a link makes causality
-    # explicit too. Invalid/missing context starts a new trace, never the prior event.
+    # explicit too. Invalid/missing context starts a new trace, never the
+    # prior event.
     with trace.get_tracer(__name__).start_as_current_span(
         name,
         context=context,

@@ -1,10 +1,11 @@
 """Frozen pre-recall scorer, for paired historical comparisons only."""
 
+from dataclasses import dataclass
 import ipaddress
 import re
 import unicodedata
-from dataclasses import dataclass
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 import tldextract
 
@@ -74,13 +75,19 @@ def analyze(url: str) -> Features:
     add("many_digits", 0.15, digits >= 12)
     add("many_specials", 0.15, specials >= 15)
     tokens = set(re.split(r"[.\-_]", parts.subdomain))
-    add("brand_subdomain", 0.3, bool(tokens & BRANDS) and parts.domain not in BRANDS)
+    add(
+        "brand_subdomain",
+        0.3,
+        bool(tokens & BRANDS) and parts.domain not in BRANDS,
+    )
     add("shortener_chain", 0.3, domain in SHORTENERS)
     add(
         "credential_path",
         0.25,
         bool(
-            re.search(r"(?:^|[^a-z])(login|verify|secure|update)(?:$|[^a-z])", decoded)
+            re.search(
+                r"(?:^|[^a-z])(login|verify|secure|update)(?:$|[^a-z])", decoded
+            )
         ),
     )
     return Features(

@@ -1,6 +1,7 @@
+from datetime import datetime
+from datetime import timedelta
 import json
 import os
-from datetime import datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -12,7 +13,8 @@ from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.services.api_keys import hash_key
 from scripts import demo
-from scripts.demo_seed import fixtures, seed
+from scripts.demo_seed import fixtures
+from scripts.demo_seed import seed
 
 
 def test_seed_stable_aliases_clicks_verdicts_and_hashed_keys(db_session):
@@ -21,8 +23,13 @@ def test_seed_stable_aliases_clicks_verdicts_and_hashed_keys(db_session):
     assert result["urls"] == 30
     assert result["history_rows"] == db_session.query(Analytics).count() == 115
     assert db_session.query(URLVerdict).filter_by(verdict="clean").count() == 24
-    assert db_session.query(URLVerdict).filter_by(verdict="suspicious").count() == 4
-    assert db_session.query(URLVerdict).filter_by(verdict="malicious").count() == 2
+    assert (
+        db_session.query(URLVerdict).filter_by(verdict="suspicious").count()
+        == 4
+    )
+    assert (
+        db_session.query(URLVerdict).filter_by(verdict="malicious").count() == 2
+    )
     keys = list(db_session.scalars(select(APIKey).order_by(APIKey.id)))
     assert keys[0].scopes == ["admin"] and keys[1].scopes == ["read", "write"]
     assert keys[0].key_hash == hash_key(result["admin_key"])
@@ -60,7 +67,12 @@ def test_environment_drops_user_credentials_and_compose_overrides(monkeypatch):
     monkeypatch.setenv("COMPOSE_FILE", "other.yml")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     assert (
-        not {"GEMINI_API_KEY", "POSTGRES_PASSWORD", "COMPOSE_FILE", "LLM_PROVIDER"}
+        not {
+            "GEMINI_API_KEY",
+            "POSTGRES_PASSWORD",
+            "COMPOSE_FILE",
+            "LLM_PROVIDER",
+        }
         & demo.environment().keys()
     )
     assert "PATH" in demo.environment()

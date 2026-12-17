@@ -5,13 +5,19 @@ import pytest
 
 from app.abuse import features as f
 from app.abuse.classifier import Classifier
-from app.abuse.heuristics import WEIGHTS, analyze
+from app.abuse.heuristics import analyze
+from app.abuse.heuristics import WEIGHTS
 from eval.abuse.run import TrackedProvider
 
 
 @pytest.mark.parametrize(
     "host,expected",
-    [("8.8.8.8", True), ("2001:db8::1", True), ("[::1]", True), ("example.com", False)],
+    [
+        ("8.8.8.8", True),
+        ("2001:db8::1", True),
+        ("[::1]", True),
+        ("example.com", False),
+    ],
 )
 def test_ip(host, expected):
     assert f.ip_literal(host) is expected
@@ -51,7 +57,9 @@ def test_entropy_and_hex():
 
 def test_shorteners_are_text_only():
     assert f.shortener_chain("bit.ly", "/abc", "")
-    assert f.shortener_chain("example.com", "/", "next=https%3A%2F%2Ft.co%2Fabc")
+    assert f.shortener_chain(
+        "example.com", "/", "next=https%3A%2F%2Ft.co%2Fabc"
+    )
     assert f.shortener_chain("example.com", "/https://tinyurl.com/abc", "")
     assert not f.shortener_chain("example.com", "/bit.ly", "")
     assert not f.shortener_chain(
@@ -67,7 +75,9 @@ def test_base64_query_boundaries():
     assert not f.base64_query("state=" + "a" * 129)  # Invalid padding/length.
 
 
-@pytest.mark.parametrize("word", ["login", "verify", "secure", "update", "%6Cogin"])
+@pytest.mark.parametrize(
+    "word", ["login", "verify", "secure", "update", "%6Cogin"]
+)
 def test_path_words(word):
     assert f.credential_path("/" + word)
     assert not f.credential_path("/loginfoo")
@@ -83,7 +93,9 @@ def test_tlds_and_weight_explanations():
 
 def test_gray_zone_only_and_query_privacy(monkeypatch):
     factory = Mock(side_effect=AssertionError("no inference outside gray zone"))
-    classifier = Classifier(factory, use_cache=False, gray_low=0.15, gray_high=0.65)
+    classifier = Classifier(
+        factory, use_cache=False, gray_low=0.15, gray_high=0.65
+    )
     assert classifier.classify("https://example.com/").verdict == "clean"
     assert (
         classifier.classify("https://paypal.a.b.c.d.example.zip/login").verdict

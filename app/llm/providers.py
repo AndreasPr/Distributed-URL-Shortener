@@ -1,4 +1,5 @@
-"""Small HTTP adapters sharing validation, admission, retry and privacy policy."""
+"""Small HTTP adapters sharing validation, admission, retry and\
+ privacy policy."""
 
 import json
 import random
@@ -7,28 +8,25 @@ import time
 from typing import Any
 from urllib.parse import urlsplit
 
-import requests
 from opentelemetry.instrumentation.utils import suppress_instrumentation
 from pydantic import ValidationError
+import requests
 
 from app.core.config import settings
-from app.llm.base import (
-    BudgetExceeded,
-    Classification,
-    HTTPError,
-    InvalidOutput,
-    LLMError,
-    LLMTimeout,
-    Metadata,
-    NotConfigured,
-    T,
-)
-from app.llm.limits import GLOBAL_LIMITS, Limits
-from app.observability.metrics import (
-    llm_errors_total,
-    llm_latency_seconds,
-    llm_requests_total,
-)
+from app.llm.base import BudgetExceeded
+from app.llm.base import Classification
+from app.llm.base import HTTPError
+from app.llm.base import InvalidOutput
+from app.llm.base import LLMError
+from app.llm.base import LLMTimeout
+from app.llm.base import Metadata
+from app.llm.base import NotConfigured
+from app.llm.base import T
+from app.llm.limits import GLOBAL_LIMITS
+from app.llm.limits import Limits
+from app.observability.metrics import llm_errors_total
+from app.observability.metrics import llm_latency_seconds
+from app.observability.metrics import llm_requests_total
 from app.services.feature_flags import effective
 
 
@@ -45,10 +43,14 @@ class Provider:
         if not effective("llm"):
             raise NotConfigured("LLM calls are disabled")
         started = time.monotonic()
-        acquired = self.limits.slots.acquire(timeout=settings.LLM_TIMEOUT_SECONDS)
+        acquired = self.limits.slots.acquire(
+            timeout=settings.LLM_TIMEOUT_SECONDS
+        )
         if not acquired:
             llm_errors_total.labels(self.name, "capacity").inc()
-            llm_latency_seconds.labels(self.name).observe(time.monotonic() - started)
+            llm_latency_seconds.labels(self.name).observe(
+                time.monotonic() - started
+            )
             raise LLMTimeout("LLM concurrency wait timed out")
         try:
             input_tokens: int | None = None
@@ -57,7 +59,9 @@ class Provider:
                 prompt = system_prompt
                 if repair:
                     # Never echo invalid output or sensitive validation errors.
-                    prompt += "\nReturn only valid JSON matching the supplied schema."
+                    prompt += (
+                        "\nReturn only valid JSON matching the supplied schema."
+                    )
                 try:
                     raw, tokens_in, tokens_out = self._attempts(
                         prompt, user_content, schema.model_json_schema()
@@ -87,7 +91,9 @@ class Provider:
             raise InvalidOutput("LLM output failed schema validation")
         finally:
             self.limits.slots.release()
-            llm_latency_seconds.labels(self.name).observe(time.monotonic() - started)
+            llm_latency_seconds.labels(self.name).observe(
+                time.monotonic() - started
+            )
 
     def _attempts(
         self, system: str, user: str, schema: dict[str, Any]
@@ -128,7 +134,8 @@ class HTTPProvider(Provider):
     def _post(
         self, url: str, headers: dict[str, str], payload: dict[str, Any]
     ) -> dict[str, Any]:
-        # No automatic HTTP spans: upstream bodies/keys must not enter telemetry.
+        # No automatic HTTP spans: upstream bodies/keys must not enter
+        # telemetry.
         # No redirects: never forward authentication to another endpoint.
         started = time.monotonic()
         try:
@@ -145,13 +152,19 @@ class HTTPProvider(Provider):
                     allow_redirects=False,
                     stream=True,
                 ) as response:
-                    if response.status_code == 429 or 500 <= response.status_code < 600:
+                    if (
+                        response.status_code == 429
+                        or 500 <= response.status_code < 600
+                    ):
                         raise Retryable(response.status_code)
                     if response.status_code != 200:
                         raise HTTPError(response.status_code)
                     body = bytearray()
                     for chunk in response.iter_content(chunk_size=4096):
-                        if time.monotonic() - started > settings.LLM_TIMEOUT_SECONDS:
+                        if (
+                            time.monotonic() - started
+                            > settings.LLM_TIMEOUT_SECONDS
+                        ):
                             raise LLMTimeout("LLM response deadline exceeded")
                         body.extend(chunk)
                         if len(body) > 1_048_576:
@@ -177,7 +190,9 @@ class GeminiProvider(HTTPProvider):
 
     def __init__(self, *, limits: Limits | None = None):
         if not settings.GEMINI_API_KEY or not settings.GEMINI_MODEL:
-            raise NotConfigured("Gemini requires GEMINI_API_KEY and GEMINI_MODEL")
+            raise NotConfigured(
+                "Gemini requires GEMINI_API_KEY and GEMINI_MODEL"
+            )
         if not re.fullmatch(r"[A-Za-z0-9._-]+", settings.GEMINI_MODEL):
             raise NotConfigured("Invalid Gemini model identifier")
         super().__init__(settings.GEMINI_MODEL, limits=limits)
@@ -223,7 +238,13 @@ class OllamaProvider(HTTPProvider):
         if (
             base.scheme not in {"http", "https"}
             or base.hostname
-            not in {"localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama"}
+            not in {
+                "localhost",
+                "127.0.0.1",
+                "::1",
+                "host.docker.internal",
+                "ollama",
+            }
             or base.username
             or base.password
             or base.query
@@ -231,7 +252,10 @@ class OllamaProvider(HTTPProvider):
             or base.path not in {"", "/"}
         ):
             raise NotConfigured("Ollama requires a local server origin")
-        if not settings.OLLAMA_MODEL or "cloud" in settings.OLLAMA_MODEL.lower():
+        if (
+            not settings.OLLAMA_MODEL
+            or "cloud" in settings.OLLAMA_MODEL.lower()
+        ):
             raise NotConfigured("Ollama requires a local OLLAMA_MODEL")
         super().__init__(settings.OLLAMA_MODEL, limits=limits)
 
@@ -269,7 +293,9 @@ class ClaudeProvider(HTTPProvider):
 
     def __init__(self, *, limits: Limits | None = None):
         if not settings.ANTHROPIC_API_KEY or not settings.ANTHROPIC_MODEL:
-            raise NotConfigured("Claude requires ANTHROPIC_API_KEY and ANTHROPIC_MODEL")
+            raise NotConfigured(
+                "Claude requires ANTHROPIC_API_KEY and ANTHROPIC_MODEL"
+            )
         super().__init__(settings.ANTHROPIC_MODEL, limits=limits)
 
     def _generate(
@@ -286,11 +312,15 @@ class ClaudeProvider(HTTPProvider):
                 "system": system,
                 "max_tokens": settings.LLM_MAX_OUTPUT_TOKENS,
                 "messages": [{"role": "user", "content": user}],
-                "output_config": {"format": {"type": "json_schema", "schema": schema}},
+                "output_config": {
+                    "format": {"type": "json_schema", "schema": schema}
+                },
             },
         )
         try:
-            text = "".join(p["text"] for p in data["content"] if p["type"] == "text")
+            text = "".join(
+                p["text"] for p in data["content"] if p["type"] == "text"
+            )
             usage = data.get("usage", {})
             return (
                 text,
@@ -302,7 +332,10 @@ class ClaudeProvider(HTTPProvider):
 
 
 class FakeProvider(Provider):
-    """Return caller-supplied JSON unchanged; defaults-only schemas work with {}."""
+    (
+        "Return caller-supplied JSON unchanged; "
+        "defaults-only schemas work with {}."
+    )
 
     def __init__(self, response: str = "{}", *, limits: Limits | None = None):
         super().__init__("deterministic", limits=limits)

@@ -1,32 +1,32 @@
 """On-demand stdio tools with one audited, validated dispatch boundary."""
 
 import asyncio
+from datetime import datetime
+from datetime import timezone
 import json
 import logging
 import sys
 import time
-from datetime import datetime, timezone
 
 from mcp import types
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from mcp_server import api
 from mcp_server.config import settings
-from mcp_server.schemas import (
-    AnalyticsResult,
-    CodeInput,
-    Created,
-    CreateInput,
-    EmptyInput,
-    FlaggedResult,
-    ListInput,
-    ReviewInput,
-    SignalsInput,
-    SignalsResult,
-    SlackInput,
-    StatusResult,
-)
-from pydantic import BaseModel, ValidationError
+from mcp_server.schemas import AnalyticsResult
+from mcp_server.schemas import CodeInput
+from mcp_server.schemas import Created
+from mcp_server.schemas import CreateInput
+from mcp_server.schemas import EmptyInput
+from mcp_server.schemas import FlaggedResult
+from mcp_server.schemas import ListInput
+from mcp_server.schemas import ReviewInput
+from mcp_server.schemas import SignalsInput
+from mcp_server.schemas import SignalsResult
+from mcp_server.schemas import SlackInput
+from mcp_server.schemas import StatusResult
+from pydantic import BaseModel
+from pydantic import ValidationError
 
 server = Server("url-shortener")
 audit = logging.getLogger("mcp.audit")
@@ -110,7 +110,9 @@ async def list_tools():
             description=description,
             inputSchema=schema.model_json_schema(),
             annotations=types.ToolAnnotations(
-                readOnlyHint=not write, destructiveHint=write, openWorldHint=True
+                readOnlyHint=not write,
+                destructiveHint=write,
+                openWorldHint=True,
             ),
         )
         for name, (schema, description, write, _) in TOOLS.items()
@@ -130,9 +132,11 @@ def invoke(name, args):
         result = api.request("GET", "/admin/flagged", params=args)
         if not isinstance(result, list) or len(result) > args["limit"]:
             raise api.APIError("invalid_api_response")
-        # Full destination URLs are not needed for triage; avoid exposing queries.
+        # Full destination URLs are not needed for triage; avoid exposing
+        # queries.
         return [
-            FlaggedResult.model_validate(row).model_dump(mode="json") for row in result
+            FlaggedResult.model_validate(row).model_dump(mode="json")
+            for row in result
         ]
     if name == "review_url":
         return api.request(
@@ -160,9 +164,9 @@ def invoke(name, args):
                 try:
                     from mcp_server.sources.github import get_recent_commits
 
-                    assessment["related_commits"] = get_recent_commits(limit=10)[
-                        "commits"
-                    ]
+                    assessment["related_commits"] = get_recent_commits(
+                        limit=10
+                    )["commits"]
                     assessment["correlation"] = (
                         "heuristic_temporal_context_not_causation"
                     )
@@ -203,7 +207,8 @@ async def call_tool(name: str, arguments: dict):
         validated = schema.model_validate_json(json.dumps(arguments))
         args = validated.model_dump(mode="json", exclude_none=True)
         # Log only bounded numeric/enumeration fields. Even short codes can be
-        # secrets supplied by an attacker; URLs and all arbitrary strings omitted.
+        # secrets supplied by an attacker; URLs and all arbitrary strings
+        # omitted.
         safe_args = {
             k: v
             for k, v in args.items()
@@ -239,7 +244,8 @@ async def call_tool(name: str, arguments: dict):
     except api.APIError as exc:
         error = exc.code
     except Exception:
-        error = "source_failure"  # No str(exc), stack traces, bodies or credentials.
+        # No str(exc), stack traces, bodies or credentials.
+        error = "source_failure"
     finally:
         audit.info(
             json.dumps(
@@ -248,7 +254,9 @@ async def call_tool(name: str, arguments: dict):
                     "tool": name if name in TOOLS else "unknown",
                     "arguments": safe_args,
                     "outcome": outcome,
-                    "duration_ms": round((time.monotonic() - started) * 1000, 3),
+                    "duration_ms": round(
+                        (time.monotonic() - started) * 1000, 3
+                    ),
                 }
             )
         )
@@ -260,7 +268,11 @@ async def call_tool(name: str, arguments: dict):
     return types.CallToolResult(
         isError=bool(error),
         structuredContent=payload,
-        content=[types.TextContent(type="text", text=json.dumps(payload, default=str))],
+        content=[
+            types.TextContent(
+                type="text", text=json.dumps(payload, default=str)
+            )
+        ],
     )
 
 
@@ -271,7 +283,9 @@ async def serve():
 
 def main():
     # stdout belongs exclusively to MCP. Silence HTTP debug logs (URLs/secrets).
-    logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(message)s")
+    logging.basicConfig(
+        stream=sys.stderr, level=logging.WARNING, format="%(message)s"
+    )
     audit.setLevel(logging.INFO)
     logging.getLogger("httpx").setLevel(logging.CRITICAL)
     logging.getLogger("httpcore").setLevel(logging.CRITICAL)

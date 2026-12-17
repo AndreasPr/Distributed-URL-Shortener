@@ -1,14 +1,16 @@
-"""Atomic Redis token buckets shared across replicas and matched route templates."""
+"""Atomic Redis token buckets shared across replicas and matched route\
+ templates."""
 
+from collections import OrderedDict
+from dataclasses import dataclass
 import hashlib
 import ipaddress
 import math
-import time
-from collections import OrderedDict
-from dataclasses import dataclass
 from threading import Lock
+import time
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
+from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Match
@@ -17,27 +19,28 @@ from app.cache import redis_client as cache
 from app.core.config import settings
 from app.services.activity_signals import record_rejection
 
-TOKEN_BUCKET_LUA = """
-local now_parts = redis.call('TIME')
-local now = tonumber(now_parts[1]) + tonumber(now_parts[2]) / 1000000
-local capacity = tonumber(ARGV[1])
-local refill = tonumber(ARGV[2])
-local previous = redis.call('HMGET', KEYS[1], 'tokens', 'updated')
-local tokens = tonumber(previous[1]) or capacity
-local updated = tonumber(previous[2]) or now
-now = math.max(now, updated)
-tokens = math.min(capacity, tokens + (now - updated) * refill)
-local allowed = 0
-if tokens >= 1 then
-    allowed = 1
-    tokens = tokens - 1
-end
-redis.call('HSET', KEYS[1], 'tokens', tokens, 'updated', now)
-redis.call('PEXPIRE', KEYS[1], math.ceil(capacity / refill * 1000))
-local retry = 0
-if allowed == 0 then retry = math.ceil((1 - tokens) / refill) end
-return {allowed, math.floor(tokens), retry, math.ceil((capacity - tokens) / refill)}
-"""
+TOKEN_BUCKET_LUA = (
+    "\nlocal now_parts = redis.call('TIME')\nlocal now "
+    "= tonumber(now_parts[1]) + "
+    "tonumber(now_parts[2]) / 1000000\nlocal capacity "
+    "= tonumber(ARGV[1])\nlocal refill = "
+    "tonumber(ARGV[2])\nlocal previous = "
+    "redis.call('HMGET', KEYS[1], 'tokens', "
+    "'updated')\nlocal tokens = tonumber(previous[1]) "
+    "or capacity\nlocal updated = "
+    "tonumber(previous[2]) or now\nnow = math.max(now, "
+    "updated)\ntokens = math.min(capacity, tokens + "
+    "(now - updated) * refill)\nlocal allowed = 0\nif "
+    "tokens >= 1 then\n    allowed = 1\n    tokens = "
+    "tokens - 1\nend\nredis.call('HSET', KEYS[1], "
+    "'tokens', tokens, 'updated', "
+    "now)\nredis.call('PEXPIRE', KEYS[1], "
+    "math.ceil(capacity / refill * 1000))\nlocal retry "
+    "= 0\nif allowed == 0 then retry = math.ceil((1 - "
+    "tokens) / refill) end\nreturn {allowed, "
+    "math.floor(tokens), retry, math.ceil((capacity - "
+    "tokens) / refill)}\n"
+)
 
 
 @dataclass(frozen=True)
@@ -96,14 +99,18 @@ def check_bucket(
     identity_hash = hashlib.sha256(identity.encode()).hexdigest()
     key = f"rate_limit:tb:{template}:{identity_hash}"
     result = cache.read_cache(
-        lambda: cache.redis_client.eval(TOKEN_BUCKET_LUA, 1, key, capacity, refill)
+        lambda: cache.redis_client.eval(
+            TOKEN_BUCKET_LUA, 1, key, capacity, refill
+        )
     )
     if result is None and settings.APP_ROLE == "all":
         return local_buckets.check(key, capacity, refill)
     if result is None:
         raise ConnectionError("Rate limit store unavailable")
     allowed, remaining, retry, reset = result
-    return BucketResult(bool(allowed), int(remaining), int(retry), int(reset), capacity)
+    return BucketResult(
+        bool(allowed), int(remaining), int(retry), int(reset), capacity
+    )
 
 
 def client_ip(request: Request) -> str:
@@ -127,7 +134,8 @@ def client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if not forwarded or len(forwarded) > 4096:
         return peer
-    # Walk from the socket toward the client; never trust an attacker-added prefix.
+    # Walk from the socket toward the client; never trust an
+    # attacker-added prefix.
     current = peer
     for value in reversed(forwarded.split(",")):
         if not is_trusted(current):
@@ -166,7 +174,9 @@ def limit_principal(
         ) from exc
     request.state.rate_limit_headers = result.headers()
     if not result.allowed:
-        raise HTTPException(429, "Rate limit exceeded", headers=result.headers())
+        raise HTTPException(
+            429, "Rate limit exceeded", headers=result.headers()
+        )
 
 
 async def rate_limit_middleware(request: Request, call_next):
@@ -221,7 +231,9 @@ async def rate_limit_middleware(request: Request, call_next):
         headers = result.headers()
         if not result.allowed:
             return JSONResponse(
-                {"detail": "Rate limit exceeded"}, status_code=429, headers=headers
+                {"detail": "Rate limit exceeded"},
+                status_code=429,
+                headers=headers,
             )
     if (
         settings.CLIENT_IP_MODE == "trusted_proxies"
@@ -245,12 +257,16 @@ async def rate_limit_middleware(request: Request, call_next):
                 code = request.url.path.lstrip("/")
                 await run_in_threadpool(record_rejection, code)
                 return JSONResponse(
-                    {"detail": "Rate limit exceeded"}, status_code=429, headers=headers
+                    {"detail": "Rate limit exceeded"},
+                    status_code=429,
+                    headers=headers,
                 )
     response = await call_next(request)
     if response.status_code == 429:
         write_code = request.path_params.get("code")
         if write_code:
             await run_in_threadpool(record_rejection, write_code)
-    response.headers.update(getattr(request.state, "rate_limit_headers", headers))
+    response.headers.update(
+        getattr(request.state, "rate_limit_headers", headers)
+    )
     return response

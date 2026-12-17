@@ -1,24 +1,29 @@
 """Plan policy: only Free is active. No billing or implicit plan escalation."""
 
-from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timedelta, timezone
+from dataclasses import asdict
+from dataclasses import dataclass
+from dataclasses import replace
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.principal import Principal
 from app.core.config import settings
 from app.models.api_key import APIKey
-from app.models.identity import (
-    ANONYMOUS_WORKSPACE_ID,
-    Workspace,
-    WorkspaceInvite,
-    WorkspaceMember,
-)
-from app.models.trust import AuditLog, DailyCreation
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceInvite
+from app.models.identity import WorkspaceMember
+from app.models.trust import AuditLog
+from app.models.trust import DailyCreation
 from app.models.url import URL
 from app.services.feature_flags import effective
 
@@ -50,7 +55,8 @@ def plans() -> dict[str, Plan]:
         settings.FREE_BIO_PAGES,
         settings.FREE_BIO_LINKS,
     )
-    # Planned values deliberately mirror Free placeholders; they are NOT pricing.
+    # Planned values deliberately mirror Free placeholders; they are NOT
+    # pricing.
     return {
         "free": free,
         **{
@@ -73,7 +79,9 @@ def catalog() -> dict:
             {
                 "name": name,
                 "enforced": name == "link_in_bio_pages",
-                "status": "active" if name == "link_in_bio_pages" else "planned",
+                "status": (
+                    "active" if name == "link_in_bio_pages" else "planned"
+                ),
             }
             for name in (
                 "analytics_retention_days",
@@ -115,7 +123,9 @@ def enforce_daily(plan: Plan, used: int, count: int, now) -> None:
                     int(
                         (
                             (
-                                now.replace(hour=0, minute=0, second=0, microsecond=0)
+                                now.replace(
+                                    hour=0, minute=0, second=0, microsecond=0
+                                )
                                 + timedelta(days=1)
                             )
                             - now
@@ -133,7 +143,10 @@ def enforce_workspace_links(plan: Plan, used: int, count: int) -> None:
             402,
             {
                 "code": "workspace_link_limit",
-                "message": "Workspace link cap reached; remove links to free capacity",
+                "message": (
+                    "Workspace link cap reached; remove links to free "
+                    "capacity"
+                ),
                 "limit": plan.total,
             },
         )
@@ -155,7 +168,8 @@ def link_count(db: Session, workspace_id: str) -> int:
 
 
 def member_count(db: Session, workspace_id: str) -> int:
-    # Pending invitations reserve slots; otherwise invites bypass the addition cap.
+    # Pending invitations reserve slots; otherwise invites bypass the
+    # addition cap.
     return stock_count(db, WorkspaceMember, workspace_id) + stock_count(
         db, WorkspaceInvite, workspace_id
     )
@@ -186,7 +200,10 @@ def enforce_bulk_enabled(plan: Plan | None = None) -> None:
     if not (plan or resolve_plan()).bulk_enabled:
         raise HTTPException(
             503,
-            {"code": "bulk_import_disabled", "message": "Bulk import is disabled."},
+            {
+                "code": "bulk_import_disabled",
+                "message": "Bulk import is disabled.",
+            },
             headers={"Retry-After": "300"},
         )
 
@@ -279,13 +296,18 @@ class WorkspaceUsage(BaseModel):
 def workspace_usage(
     db: Session, principal: Principal, workspace: Workspace
 ) -> WorkspaceUsage:
-    from app.models.trust import BioLink, BioPage
+    from app.models.trust import BioLink
+    from app.models.trust import BioPage
     from app.services.api_keys import utcnow
 
-    page = db.scalar(select(BioPage).where(BioPage.workspace_id == workspace.id))
+    page = db.scalar(
+        select(BioPage).where(BioPage.workspace_id == workspace.id)
+    )
     count = (
         db.scalar(
-            select(func.count()).select_from(BioLink).where(BioLink.page_id == page.id)
+            select(func.count())
+            .select_from(BioLink)
+            .where(BioLink.page_id == page.id)
         )
         if page
         else 0
@@ -295,13 +317,15 @@ def workspace_usage(
     if principal.api_key_id is not None:
         owner = db.scalar(
             select(APIKey.created_by_user_id).where(
-                APIKey.id == principal.api_key_id, APIKey.workspace_id == workspace.id
+                APIKey.id == principal.api_key_id,
+                APIKey.workspace_id == workspace.id,
             )
         )
     now = utcnow()
     day = db.get(DailyCreation, (owner, now.date())) if owner else None
     reset = (
-        now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        now.replace(hour=0, minute=0, second=0, microsecond=0)
+        + timedelta(days=1)
     ).replace(tzinfo=timezone.utc)
 
     def meter(name, used, limit, unit, period="stock", resets_at=None):

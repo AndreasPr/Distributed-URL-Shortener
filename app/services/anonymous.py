@@ -4,10 +4,14 @@ import time
 
 from fastapi import HTTPException
 from prometheus_client import Counter
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import field_validator
 from sqlalchemy.orm import Session
 
-from app.abuse.heuristics import Features, analyze
+from app.abuse.heuristics import analyze
+from app.abuse.heuristics import Features
 from app.cache import redis_client as cache
 from app.core.config import settings
 from app.schemas.url_schema import URLCreate
@@ -51,18 +55,20 @@ class Input(BaseModel):
 
 
 # Check all windows before incrementing either creation counter.
-RESERVE = """
-for i,key in ipairs(KEYS) do
-  if tonumber(redis.call('GET',key) or '0') >= tonumber(ARGV[2*i-1]) then return i end
-end
-for i,key in ipairs(KEYS) do
-  if redis.call('INCR',key)==1 then redis.call('EXPIRE',key,ARGV[2*i]) end
-end
-return 0
-"""
+RESERVE = (
+    "\nfor i,key in ipairs(KEYS) do\n  if "
+    "tonumber(redis.call('GET',key) or '0') >= "
+    "tonumber(ARGV[2*i-1]) then return i end\nend\nfor "
+    "i,key in ipairs(KEYS) do\n  if "
+    "redis.call('INCR',key)==1 then "
+    "redis.call('EXPIRE',key,ARGV[2*i]) "
+    "end\nend\nreturn 0\n"
+)
 
 
-def refuse(reason: str, status: int, detail: str, retry: int = 0) -> HTTPException:
+def refuse(
+    reason: str, status: int, detail: str, retry: int = 0
+) -> HTTPException:
     counter.labels(reason).inc()
     return HTTPException(
         status, detail, headers={"Retry-After": str(retry)} if retry else None
@@ -86,7 +92,9 @@ def reserve(*, attempt: bool) -> None:
         if not 0 <= blocked <= len(keys):
             raise ValueError
     except Exception:
-        raise refuse("store_unavailable", 503, "Temporarily unavailable", 30) from None
+        raise refuse(
+            "store_unavailable", 503, "Temporarily unavailable", 30
+        ) from None
     if blocked:
         reason = (
             "attempt_limited"
@@ -103,7 +111,9 @@ def screen(db: Session, payload: Input) -> tuple[str, Features]:
         verify_captcha(payload.turnstile_token, "anonymous_shorten")
     except HTTPException as exc:
         if exc.status_code == 400:
-            raise refuse("captcha_failed", 400, "Security check failed") from None
+            raise refuse(
+                "captcha_failed", 400, "Security check failed"
+            ) from None
         raise refuse(
             "captcha_unavailable", 503, "Security check unavailable", 30
         ) from None

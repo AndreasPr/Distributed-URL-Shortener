@@ -3,16 +3,22 @@
 import argparse
 import hashlib
 import json
-import random
 from pathlib import Path
+import random
 from typing import TypedDict
 
 from app.abuse.classifier import Classifier
-from app.abuse.heuristics import WEIGHTS, analyze, extract
+from app.abuse.heuristics import analyze
+from app.abuse.heuristics import extract
+from app.abuse.heuristics import WEIGHTS
 from eval.abuse.legacy import analyze as legacy_analyze
-from eval.abuse.loader import Example, fingerprint, load, split
+from eval.abuse.loader import Example
+from eval.abuse.loader import fingerprint
+from eval.abuse.loader import load
+from eval.abuse.loader import split
 from eval.abuse.metrics import summarize
-from eval.abuse.run import TrackedProvider, measure
+from eval.abuse.run import measure
+from eval.abuse.run import TrackedProvider
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ROOT / "eval/splits"
@@ -47,7 +53,9 @@ def partition(rows: list[Example], seed: int = 42) -> dict[str, list[Example]]:
 def write_once(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x") as handle:
-        handle.write(json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n")
+        handle.write(
+            json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        )
 
 
 def source_hash() -> str:
@@ -58,7 +66,9 @@ def source_hash() -> str:
         "app/abuse/schemas.py",
         "app/abuse/suspicious_tlds.txt",
     ]
-    return hashlib.sha256(b"".join((ROOT / f).read_bytes() for f in files)).hexdigest()
+    return hashlib.sha256(
+        b"".join((ROOT / f).read_bytes() for f in files)
+    ).hexdigest()
 
 
 def prepare(rows: list[Example], directory: Path, seed: int) -> None:
@@ -67,9 +77,16 @@ def prepare(rows: list[Example], directory: Path, seed: int) -> None:
         "version": 1,
         "seed": seed,
         "dataset_sha256": fingerprint(rows),
-        "grouping": "registered domain including private PSL; historical test closure",
-        "historical_test_ids": sorted(row_id(r) for r in split(rows, 42, 0.7)["test"]),
-        "splits": {k: sorted(row_id(r) for r in v) for k, v in partitions.items()},
+        "grouping": (
+            "registered domain including private PSL; "
+            "historical test closure"
+        ),
+        "historical_test_ids": sorted(
+            row_id(r) for r in split(rows, 42, 0.7)["test"]
+        ),
+        "splits": {
+            k: sorted(row_id(r) for r in v) for k, v in partitions.items()
+        },
         "counts": {
             k: {
                 label: sum(r.label == label for r in v)
@@ -78,13 +95,16 @@ def prepare(rows: list[Example], directory: Path, seed: int) -> None:
             for k, v in partitions.items()
         },
         "warning": (
-            "Reused, previously reported snapshot; " "not a fresh independent test."
+            "Reused, previously reported snapshot; "
+            "not a fresh independent test."
         ),
     }
     write_once(directory / "manifest.json", manifest)
 
 
-def read_partition(rows: list[Example], directory: Path, name: str) -> list[Example]:
+def read_partition(
+    rows: list[Example], directory: Path, name: str
+) -> list[Example]:
     manifest = json.loads((directory / "manifest.json").read_text())
     if manifest["dataset_sha256"] != fingerprint(rows):
         raise ValueError("Dataset fingerprint changed")
@@ -93,16 +113,21 @@ def read_partition(rows: list[Example], directory: Path, name: str) -> list[Exam
     if len(ids) != len(set(ids)) or set(ids) != set(lookup):
         raise ValueError("Split membership is incomplete or overlapping")
     groups = [
-        {group(lookup[x]) for x in values} for values in manifest["splits"].values()
+        {group(lookup[x]) for x in values}
+        for values in manifest["splits"].values()
     ]
     if any(a & b for i, a in enumerate(groups) for b in groups[i + 1 :]):
         raise ValueError("Registered domains overlap")
-    if not set(manifest["historical_test_ids"]) <= set(manifest["splits"]["test"]):
+    if not set(manifest["historical_test_ids"]) <= set(
+        manifest["splits"]["test"]
+    ):
         raise ValueError("Historical test data moved into tuning partitions")
     return [lookup[x] for x in manifest["splits"][name]]
 
 
-def scored(rows: list[Example], scores: list[float], low: float, high: float) -> dict:
+def scored(
+    rows: list[Example], scores: list[float], low: float, high: float
+) -> dict:
     verdicts = [
         "clean" if s < low else "malicious" if s >= high else "suspicious"
         for s in scores
@@ -139,7 +164,11 @@ def tune(dev: list[Example]) -> dict:
         )
     chosen = max(
         feasible,
-        key=lambda c: (c["metrics"]["f1"], c["metrics"]["recall"], c["gray_low"]),
+        key=lambda c: (
+            c["metrics"]["f1"],
+            c["metrics"]["recall"],
+            c["gray_low"],
+        ),
     )
     # Auto-block threshold selected separately: no benign blocks on dev.
     high = next(
@@ -159,7 +188,8 @@ def tune(dev: list[Example]) -> dict:
 
 
 def freeze(rows: list[Example], directory: Path) -> None:
-    # Only this partition is scored here; train is reserved for future weight fitting.
+    # Only this partition is scored here; train is reserved for future
+    # weight fitting.
     policy = tune(read_partition(rows, directory, "dev"))
     policy["source_sha256"] = source_hash()
     policy["manifest_sha256"] = hashlib.sha256(
@@ -174,7 +204,9 @@ def evaluate_test(rows: list[Example], directory: Path) -> dict:
         raise ValueError("Scorer changed after policy freeze")
     if (
         policy["manifest_sha256"]
-        != hashlib.sha256((directory / "manifest.json").read_bytes()).hexdigest()
+        != hashlib.sha256(
+            (directory / "manifest.json").read_bytes()
+        ).hexdigest()
     ):
         raise ValueError("Splits changed after policy freeze")
     test = read_partition(rows, directory, "test")
@@ -186,14 +218,21 @@ def evaluate_test(rows: list[Example], directory: Path) -> dict:
         gray_low=policy["gray_low"],
         gray_high=policy["gray_high"],
     )
-    baseline = scored(test, [legacy_analyze(r.url).score for r in test], 0.15, 0.65)
+    baseline = scored(
+        test, [legacy_analyze(r.url).score for r in test], 0.15, 0.65
+    )
     old_ids = set(
-        json.loads((directory / "manifest.json").read_text())["historical_test_ids"]
+        json.loads((directory / "manifest.json").read_text())[
+            "historical_test_ids"
+        ]
     )
     historical = [r for r in test if row_id(r) in old_ids]
     historical_pair = {
         "baseline": scored(
-            historical, [legacy_analyze(r.url).score for r in historical], 0.15, 0.65
+            historical,
+            [legacy_analyze(r.url).score for r in historical],
+            0.15,
+            0.65,
         ),
         "current": scored(
             historical,

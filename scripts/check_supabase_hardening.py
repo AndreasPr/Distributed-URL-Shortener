@@ -1,4 +1,5 @@
-"""Read-only catalog audit; never changes grants, policies, or application rows."""
+"""Read-only catalog audit; never changes grants, policies, or\
+ application rows."""
 
 import os
 import sys
@@ -26,14 +27,20 @@ def inspect(connection):
             "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon')"
         ).scalar()
         if not exists:
-            return ["anon role missing: this is not a validated Supabase target"]
+            return [
+                "anon role missing: this is not a validated Supabase target"
+            ]
         rows = connection.exec_driver_sql(TABLES).fetchall()
-        problems = [] if rows else ["No public tables found: wrong/empty database"]
+        problems = (
+            [] if rows else ["No public tables found: wrong/empty database"]
+        )
         for name, rls, access in rows:
             if not rls:
                 problems.append(f"{name}: RLS disabled")
             if access:
-                problems.append(f"{name}: anon has effective table/column privileges")
+                problems.append(
+                    f"{name}: anon has effective table/column privileges"
+                )
         return problems
     finally:
         transaction.rollback()
@@ -53,10 +60,17 @@ def main():
         for problem in problems:
             print("FAIL: " + problem)
         if not problems:
-            print("PASS: public tables have RLS; anon has no table/column privileges")
+            print(
+                (
+                    "PASS: public tables have RLS; anon has no "
+                    "table/column privileges"
+                )
+            )
         return int(bool(problems))
     except Exception:
-        print("FAIL: catalog audit unavailable; check connection/access privately")
+        print(
+            "FAIL: catalog audit unavailable; check connection/access privately"
+        )
         return 1
     finally:
         if engine is not None:

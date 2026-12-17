@@ -1,4 +1,5 @@
-"""Bounded HTTP-only boundary to the shortener; no redirects or ambient proxies."""
+"""Bounded HTTP-only boundary to the shortener; no redirects or\
+ ambient proxies."""
 
 import json
 from urllib.parse import urlsplit

@@ -1,10 +1,13 @@
-"""Bounded hosted smoke test. Credentials come only from environment, never output."""
+"""Bounded hosted smoke test. Credentials come only from environment,\
+ never output."""
 
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import os
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -71,7 +74,9 @@ def wait_live(
     )
 
 
-def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic):
+def smoke(
+    session, api, short_base, key, sleep=time.sleep, clock=time.monotonic
+):
     wait_live(session, api, 90, clock=clock, sleep=sleep)
     # /livez intentionally answers before migrations and consumers are ready.
     ready_until = clock() + 60
@@ -81,7 +86,10 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
             break
         if clock() >= ready_until:
             raise Failure(
-                f"health: HTTP {health.status_code}; inspect Render dependency health"
+                (
+                    f"health: HTTP {health.status_code}; inspect Render "
+                    f"dependency health"
+                )
             )
         sleep(2)
     code = "smoke-" + uuid4().hex[:16]
@@ -103,7 +111,10 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
         )
         if result.status_code != 200:
             raise Failure(
-                f"creation: HTTP {result.status_code}; check key owner/scopes/quota"
+                (
+                    f"creation: HTTP {result.status_code}; check key "
+                    f"owner/scopes/quota"
+                )
             )
         if result.json().get("short_code") != code:
             raise Failure("creation: unexpected response contract")
@@ -115,11 +126,16 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
                 or redirect.headers.get("Location") != destination
             ):
                 raise Failure(
-                    f"redirect hop {index + 1}: wrong 307/Location; try API directly"
+                    (
+                        f"redirect hop {index + 1}: wrong 307/Location; try "
+                        f"API directly"
+                    )
                 )
         deadline = clock() + 60
         while clock() < deadline:
-            analytics = request(session, "GET", api + "/analytics/" + code, key=key)
+            analytics = request(
+                session, "GET", api + "/analytics/" + code, key=key
+            )
             if analytics.status_code != 200:
                 raise Failure(
                     f"analytics: HTTP {analytics.status_code}; check read scope"
@@ -132,7 +148,10 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
             sleep(2)
         else:
             raise Failure(
-                "analytics: clicks not visible within 60 seconds; inspect worker/broker"
+                (
+                    "analytics: clicks not visible within 60 seconds; "
+                    "inspect worker/broker"
+                )
             )
     except Exception as exc:
         problem = (
@@ -145,14 +164,20 @@ def smoke(session, api, short_base, key, sleep=time.sleep, clock=time.monotonic)
             removed = request(session, "DELETE", api + "/urls/" + code, key=key)
             if removed.status_code not in (204, 404):
                 raise Failure(
-                    f"cleanup: HTTP {removed.status_code}; inspect synthetic links"
+                    (
+                        f"cleanup: HTTP {removed.status_code}; inspect "
+                        f"synthetic links"
+                    )
                 )
         except Failure as exc:
             problem = problem or exc
     if problem:
         raise problem
     print(
-        "PASS: livez, health, exact 307/Location, analytics and synthetic-link cleanup"
+        (
+            "PASS: livez, health, exact 307/Location, "
+            "analytics and synthetic-link cleanup"
+        )
     )
 
 
@@ -160,7 +185,9 @@ def main():
     try:
         api = base(os.environ.get("API_ORIGIN", ""))
         if urlsplit(api).path:
-            raise Failure("configuration: API_ORIGIN must be an origin without a path")
+            raise Failure(
+                "configuration: API_ORIGIN must be an origin without a path"
+            )
         short = base(os.environ.get("SMOKE_SHORT_BASE_URL") or api)
         key = os.environ.get("SMOKE_API_KEY", "")
         if not key:
@@ -173,7 +200,8 @@ def main():
                     raise Failure(
                         "configuration: expected revision must be a commit SHA"
                     )
-                # Build/deploy wait is separate from the 90-second cold-start check.
+                # Build/deploy wait is separate from the 90-second
+                # cold-start check.
                 wait_live(session, api, 900, revision)
             smoke(session, api, short, key)
         return 0
@@ -181,7 +209,12 @@ def main():
         print("FAIL: " + str(exc))
         return 1
     except Exception:
-        print("FAIL: unexpected configuration/verification error; details withheld")
+        print(
+            (
+                "FAIL: unexpected configuration/verification "
+                "error; details withheld"
+            )
+        )
         return 1
 
 

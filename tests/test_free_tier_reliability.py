@@ -1,38 +1,44 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
 
+from fastapi import FastAPI
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 import pytest
 import yaml
-from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
-from sqlalchemy import select
 
+from app.abuse.classifier import Classifier
 from app.api.auth import get_principal
 from app.api.principal import Principal
-from app.api.routes import router, get_health_db
+from app.api.routes import get_health_db
+from app.api.routes import router
 from app.api.trust import router as trust_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.models.identity import User, WorkspaceMember, DEFAULT_WORKSPACE_ID
-import app.models.trust
+from app.llm.base import NotConfigured
+from app.llm.providers import FakeProvider
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
+import app.models.trust  # noqa: F401 - register tables
 from app.models.url import URL
 from app.services.api_keys import create_key
 from app.services.reliability import ReliabilityControls
-from app.services.user_auth import user_principal
 from app.services.usage import usage_snapshot
-from app.llm.providers import FakeProvider
-from app.llm.base import NotConfigured
-from app.abuse.classifier import Classifier
+from app.services.user_auth import user_principal
 from scripts.backup import database_env
-from scripts.hosted_monitor import breaches, update_issues
+from scripts.hosted_monitor import breaches
+from scripts.hosted_monitor import update_issues
 
 
 @pytest.fixture
 def client(db_session, monkeypatch):
-    app = FastAPI()
+    app = FastAPI()  # noqa: F811 - local test app
     app.include_router(trust_router)
     app.include_router(router)
     app.add_middleware(ReliabilityControls)
@@ -47,7 +53,12 @@ def client(db_session, monkeypatch):
 
 @pytest.mark.parametrize(
     "flag",
-    ["SIGNUPS_ENABLED", "LINK_CREATION_ENABLED", "LLM_ENABLED", "READ_ONLY_MODE"],
+    [
+        "SIGNUPS_ENABLED",
+        "LINK_CREATION_ENABLED",
+        "LLM_ENABLED",
+        "READ_ONLY_MODE",
+    ],
 )
 def test_switches_keep_redirects_and_warning_continue_working(
     client, db_session, monkeypatch, flag
@@ -66,7 +77,9 @@ def test_switches_keep_redirects_and_warning_continue_working(
     assert status.status_code == 200
     assert status.headers["cache-control"] == "no-store"
     if flag in {"READ_ONLY_MODE", "LINK_CREATION_ENABLED"}:
-        denied = client.post("/shorten", json={"long_url": "https://example.com"})
+        denied = client.post(
+            "/shorten", json={"long_url": "https://example.com"}
+        )
         assert denied.status_code == 503
         assert denied.json()["detail"]["code"] in {
             "read_only_mode",
@@ -113,9 +126,13 @@ def test_disabled_llm_never_constructs_provider(monkeypatch):
         FakeProvider().classify_json("", "", Mock())
 
 
-def test_health_cost_one_ping_and_queries_database(client, db_session, monkeypatch):
+def test_health_cost_one_ping_and_queries_database(
+    client, db_session, monkeypatch
+):
     ping = Mock(return_value=True)
-    monkeypatch.setattr("app.api.routes.redis_client", SimpleNamespace(ping=ping))
+    monkeypatch.setattr(
+        "app.api.routes.redis_client", SimpleNamespace(ping=ping)
+    )
     from sqlalchemy import event
 
     statements = []
@@ -136,7 +153,9 @@ def test_health_cost_one_ping_and_queries_database(client, db_session, monkeypat
 def test_usage_authorization_for_platform_admin_and_owned_keys(
     client, db_session, monkeypatch
 ):
-    owner = User(id=str(uuid4()), email="admin@example.test", email_verified=True)
+    owner = User(
+        id=str(uuid4()), email="admin@example.test", email_verified=True
+    )
     db_session.add(owner)
     db_session.add(
         WorkspaceMember(
@@ -144,12 +163,17 @@ def test_usage_authorization_for_platform_admin_and_owned_keys(
         )
     )
     db_session.commit()
-    key, raw = create_key(db_session, "quota", ["admin"], created_by_user_id=owner.id)
+    key, raw = create_key(
+        db_session, "quota", ["admin"], created_by_user_id=owner.id
+    )
     monkeypatch.setattr(settings, "PLATFORM_ADMIN_EMAILS", [owner.email])
     monkeypatch.setattr(
         "app.services.usage.redis_client",
         SimpleNamespace(
-            info=lambda: {"used_memory": 19_000_000, "instantaneous_ops_per_sec": 4}
+            info=lambda: {
+                "used_memory": 19_000_000,
+                "instantaneous_ops_per_sec": 4,
+            }
         ),
     )
     assert client.get("/admin/usage").status_code == 401
@@ -158,11 +182,17 @@ def test_usage_authorization_for_platform_admin_and_owned_keys(
     assert response.json()["redis_commands_per_second_estimate"] == 4
     assert raw not in response.text and owner.email not in response.text
     monkeypatch.setattr(settings, "PLATFORM_ADMIN_EMAILS", [])
-    assert client.get("/admin/usage", headers={"X-API-Key": raw}).status_code == 403
+    assert (
+        client.get("/admin/usage", headers={"X-API-Key": raw}).status_code
+        == 403
+    )
     monkeypatch.setattr(settings, "PLATFORM_ADMIN_EMAILS", [owner.email])
     owner.email_verified = False
     db_session.commit()
-    assert client.get("/admin/usage", headers={"X-API-Key": raw}).status_code == 403
+    assert (
+        client.get("/admin/usage", headers={"X-API-Key": raw}).status_code
+        == 403
+    )
     principal = Principal(
         workspace_id=DEFAULT_WORKSPACE_ID,
         role="owner",
@@ -183,7 +213,9 @@ def test_unknown_usage_never_becomes_zero(db_session, monkeypatch):
     )
     result = usage_snapshot(db_session)
     redis = next(
-        item for item in result["limits"] if item["name"] == "redis_memory_bytes"
+        item
+        for item in result["limits"]
+        if item["name"] == "redis_memory_bytes"
     )
     assert redis["used"] is None and redis["status"] == "unavailable"
     with pytest.raises(ValueError):
@@ -192,7 +224,9 @@ def test_unknown_usage_never_becomes_zero(db_session, monkeypatch):
 
 def test_issue_thresholds_deduplicate_and_escalate():
     snapshot = {
-        "limits": [{"name": "database_bytes", "used": 69, "limit": 100, "status": "ok"}]
+        "limits": [
+            {"name": "database_bytes", "used": 69, "limit": 100, "status": "ok"}
+        ]
     }
     assert breaches(snapshot) == []
     snapshot["limits"][0]["used"] = 70
@@ -225,7 +259,10 @@ def test_issue_thresholds_deduplicate_and_escalate():
     "dsn",
     [
         "postgresql://user@db.example:5432/db?sslmode=require",
-        "postgresql://user@aws-0-us-east-1.pooler.supabase.com:6543/db?sslmode=require",
+        (
+            "postgresql://user@aws-0-us-east-1.pooler.supabase"
+            ".com:6543/db?sslmode=require"
+        ),
         "postgresql://user@aws-0-us-east-1.pooler.supabase.com:5432/db",
     ],
 )
@@ -235,9 +272,13 @@ def test_backup_rejects_wrong_pooler_or_no_tls(dsn):
 
 
 def test_backup_workflow_only_uploads_ciphertext():
-    workflow = yaml.safe_load(Path(".github/workflows/nightly-backup.yml").read_text())
+    workflow = yaml.safe_load(
+        Path(".github/workflows/nightly-backup.yml").read_text()
+    )
     job = workflow["jobs"]["backup"]
-    upload = next(s for s in job["steps"] if "upload-artifact@" in s.get("uses", ""))
+    upload = next(
+        s for s in job["steps"] if "upload-artifact@" in s.get("uses", "")
+    )
     assert upload["with"]["path"].endswith(".dump.age")
     assert upload["with"]["retention-days"] == 14
     assert "if" not in upload  # Success-only, never always().

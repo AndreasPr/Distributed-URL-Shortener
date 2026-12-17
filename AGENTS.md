@@ -17,7 +17,8 @@ Use CPython 3.11.14 from `.python-version` (also used by Docker and CI). Follow 
 
 - `make up`, `make down`, `make logs`: local Compose stack. Copy `.env.example` only when `.env` is absent and replace placeholders locally; preserve existing volume credentials.
 - `make check`: Black check, isort check, full Flake8, blocking mypy, backend tests with coverage, and Prometheus rule validation/unit tests (native promtool or Docker required).
-- `make fmt`: apply Black and isort to app/, eval/, and tests/integration/.
+- Python follows the Google Python Style Guide with the exceptions in ADR 0068.
+- Run `make fmt` before committing Python changes.
 - `make eval EVAL_PROVIDER=fake`: offline synthetic abuse evaluation; writes docs/eval-results.md.
 - `make test`: fast unit tests only (SQLite/mocks); `make lint`, `make typecheck`: individual backend checks.
 - `make test-integration`: unit + Testcontainers PostgreSQL/Redis tests and the combined coverage floor; Docker required. `make test-integration-slow` also runs optional Kafka. See [docs/testing.md](docs/testing.md).

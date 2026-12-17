@@ -1,7 +1,8 @@
 """URL verdicts and durable creation-event outbox."""
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "0005"
 down_revision = "0004"
@@ -24,7 +25,10 @@ def upgrade():
         sa.Column("source", sa.String(16), nullable=False),
         sa.Column("model", sa.String(), nullable=True),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), server_default=sa.func.now(), nullable=False
+            "created_at",
+            sa.TIMESTAMP(),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("reviewed_by", sa.String(), nullable=True),
         sa.Column("reviewed_at", sa.TIMESTAMP(), nullable=True),
@@ -32,9 +36,12 @@ def upgrade():
         sa.CheckConstraint(
             "verdict IN ('clean', 'suspicious', 'malicious')", name="ck_verdict"
         ),
-        sa.CheckConstraint("score >= 0 AND score <= 1", name="ck_verdict_score"),
         sa.CheckConstraint(
-            "source IN ('heuristic', 'llm', 'combined')", name="ck_verdict_source"
+            "score >= 0 AND score <= 1", name="ck_verdict_score"
+        ),
+        sa.CheckConstraint(
+            "source IN ('heuristic', 'llm', 'combined')",
+            name="ck_verdict_source",
         ),
         sa.CheckConstraint(
             "review_decision IS NULL OR review_decision IN ('allow', 'block')",
@@ -52,7 +59,10 @@ def upgrade():
         sa.Column("event_id", sa.String(36), nullable=False, unique=True),
         sa.Column("trace_context", sa.JSON(), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), server_default=sa.func.now(), nullable=False
+            "created_at",
+            sa.TIMESTAMP(),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
     )
 

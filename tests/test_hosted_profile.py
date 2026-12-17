@@ -1,4 +1,5 @@
-"""Offline hosted profile contracts: no real accounts, brokers or credentials."""
+"""Offline hosted profile contracts: no real accounts, brokers or\
+ credentials."""
 
 import json
 import os
@@ -9,17 +10,18 @@ import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 from redis.exceptions import ResponseError
+from test_app_assembly import client  # noqa: F401; reuse assembled app fixture
 
-import app.main as main
 from app.cache import redis_client as cache
 from app.cache.circuit_breaker import CircuitBreaker
 from app.core.config import settings
-from app.middleware.rate_limiter import LocalBuckets, check_bucket
+import app.main as main
+from app.middleware.rate_limiter import check_bucket
+from app.middleware.rate_limiter import LocalBuckets
 from app.workers.supervisor import Supervisor
-from test_app_assembly import client  # noqa: F401; reuse assembled app fixture
 
 
 def wait_until(predicate):
@@ -152,21 +154,26 @@ def test_hosted_bucket_fallback_only(monkeypatch):
         check_bucket("/shorten", "hosted-test", 2, 1)
 
 
-def hosted_ready(monkeypatch, client):
+def hosted_ready(monkeypatch, client):  # noqa: F811 - pytest fixture
     monkeypatch.setattr(settings, "APP_ROLE", "all")
     ready = threading.Event()
     ready.set()
     supervisor = SimpleNamespace(
         ready=ready,
-        snapshot=lambda: {"analytics": {"alive": False, "healthy": False, "lag": None}},
+        snapshot=lambda: {
+            "analytics": {"alive": False, "healthy": False, "lag": None}
+        },
     )
     monkeypatch.setattr(main.app.state, "supervisor", supervisor, raising=False)
 
 
-def test_quota_never_turns_redirect_into_5xx(client, monkeypatch):
-    code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
-        "short_code"
-    ]
+def test_quota_never_turns_redirect_into_5xx(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
+    code = client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    ).json()["short_code"]
     hosted_ready(monkeypatch, client)
     monkeypatch.setattr(cache, "breaker", CircuitBreaker())
     for name in ("get", "eval", "set", "ping"):
@@ -181,17 +188,28 @@ def test_quota_never_turns_redirect_into_5xx(client, monkeypatch):
     assert health.json()["workers"]["analytics"]["alive"] is False
 
 
-def test_full_redirect_cache_hit_uses_two_redis_commands(client, monkeypatch):
-    code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
-        "short_code"
-    ]
+def test_full_redirect_cache_hit_uses_two_redis_commands(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
+    code = client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    ).json()["short_code"]
     hosted_ready(monkeypatch, client)
     cache.redis_client.get.return_value = json.dumps(
-        {"version": 1, "kind": "url", "url": "https://example.com/", "expires_at": None}
+        {
+            "version": 1,
+            "kind": "url",
+            "url": "https://example.com/",
+            "expires_at": None,
+        }
     )
     cache.redis_client.reset_mock()
     assert client.get("/" + code, follow_redirects=False).status_code == 307
-    assert [call[0] for call in cache.redis_client.mock_calls] == ["eval", "get"]
+    assert [call[0] for call in cache.redis_client.mock_calls] == [
+        "eval",
+        "get",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -204,7 +222,10 @@ def test_full_redirect_cache_hit_uses_two_redis_commands(client, monkeypatch):
         ({"DATABASE_URL": "postgresql://user:pass@db.invalid/db"}, "default"),
         (
             {
-                "DATABASE_URL": "postgresql://user:replace_with_url_safe_local_db_password@db.invalid/db"
+                "DATABASE_URL": (
+                    "postgresql://user:replace_with_url_safe_local_db_"
+                    "password@db.invalid/db"
+                )
             },
             "default",
         ),
@@ -277,9 +298,11 @@ def test_migrations_use_same_transaction_and_advisory_lock(monkeypatch):
 @pytest.mark.docker
 def test_concurrent_migrations_on_postgres(postgres, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
+
     from sqlalchemy import text
-    from app.db import startup
     from test_migrations import assert_matches_models
+
+    from app.db import startup
 
     monkeypatch.setattr(settings, "DB_URL", str(postgres.url))
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -295,8 +318,8 @@ def test_concurrent_migrations_on_postgres(postgres, monkeypatch):
 
 
 def test_stream_quota_uses_shared_breaker(monkeypatch):
-    from app.events.redis_streams import RedisStreamsEventBus
     from app.events.models import ClickEvent
+    from app.events.redis_streams import RedisStreamsEventBus
 
     monkeypatch.setattr(settings, "APP_ROLE", "all")
     monkeypatch.setattr(cache, "breaker", CircuitBreaker())
@@ -310,7 +333,10 @@ def test_stream_quota_uses_shared_breaker(monkeypatch):
     assert cache.breaker.state == 1
 
 
-def test_worker_role_never_serves_redirects(client, monkeypatch):
+def test_worker_role_never_serves_redirects(
+    client,  # noqa: F811 - pytest fixture
+    monkeypatch,
+):
     monkeypatch.setattr(settings, "APP_ROLE", "worker")
     assert client.get("/livez").status_code == 200
     assert client.get("/abc").status_code == 503
@@ -358,7 +384,12 @@ def test_hosted_pool_configuration():
         [
             sys.executable,
             "-c",
-            "from app.db.database import engine; print(engine.pool.size(), engine.pool._max_overflow, engine.pool._recycle, engine.pool._pre_ping)",
+            (
+                "from app.db.database import engine; "
+                "print(engine.pool.size(), "
+                "engine.pool._max_overflow, engine.pool._recycle, "
+                "engine.pool._pre_ping)"
+            ),
         ],
         env=production_env(),
         capture_output=True,
@@ -370,6 +401,7 @@ def test_hosted_pool_configuration():
 
 def test_render_blueprint_has_free_web_and_private_keyvalue():
     from pathlib import Path
+
     import yaml
 
     blueprint = yaml.safe_load(Path("render.yaml").read_text())
@@ -462,8 +494,11 @@ def test_failed_consumer_construction_closes_owned_resources(monkeypatch):
         hosted_supervisor().factories["analytics"]()
 
 
-def test_hosted_launcher_bounds_drain_and_never_implicitly_trusts_proxy(monkeypatch):
+def test_hosted_launcher_bounds_drain_and_never_implicitly_trusts_proxy(
+    monkeypatch,
+):
     import runpy
+
     import uvicorn
 
     run = Mock()

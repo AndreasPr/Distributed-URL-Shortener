@@ -27,7 +27,8 @@ def test_creation_refreshes_identity_after_other_session_suspends(stack):
     from fastapi import HTTPException
 
     from app.api.principal import Principal
-    from app.models.identity import DEFAULT_WORKSPACE_ID, User
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.models.identity import User
     from app.services.api_keys import utcnow
     from app.services.trust import creation_user
     from app.services.user_auth import DEMO_USERS

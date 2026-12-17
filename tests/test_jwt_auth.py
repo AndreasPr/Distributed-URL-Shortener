@@ -1,33 +1,39 @@
 import base64
+from datetime import datetime
 import hashlib
 import hmac
 import json
 import time
-from datetime import datetime
 from unittest.mock import Mock
 from uuid import uuid4
 
-import jwt
-import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+import jwt
+import pytest
+from sqlalchemy import func
+from sqlalchemy import select
 
 from app.api.dev_auth import router as dev_router
 from app.api.workspaces import router as workspace_router
 from app.core.config import settings
 from app.db.database import get_db
-from app.models.identity import DEFAULT_WORKSPACE_ID, User, WorkspaceMember
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
 from app.services import jwt_auth
-from app.services.user_auth import DEMO_USERS, user_principal
+from app.services.user_auth import DEMO_USERS
+from app.services.user_auth import user_principal
 
 
 @pytest.fixture
 def identity(monkeypatch):
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    public = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private.public_key()))
+    public = json.loads(
+        jwt.algorithms.RSAAlgorithm.to_jwk(private.public_key())
+    )
     public.update(kid="first", alg="RS256")
     response = Mock()
     response.__enter__ = Mock(return_value=response)
@@ -95,14 +101,19 @@ def test_algorithm_attacks_and_tampering(identity):
     none = jwt.encode(claims, key="", algorithm="none")
     parts = sign().split(".")
     parts[1] = (
-        base64.urlsafe_b64encode(json.dumps(claims | {"email": "changed"}).encode())
+        base64.urlsafe_b64encode(
+            json.dumps(claims | {"email": "changed"}).encode()
+        )
         .rstrip(b"=")
         .decode()
     )
     pem = private.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    header = base64.urlsafe_b64encode(b'{"alg":"HS256","kid":"first"}').rstrip(b"=")
+    header = base64.urlsafe_b64encode(b'{"alg":"HS256","kid":"first"}').rstrip(
+        b"="
+    )
     payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=")
     message = header + b"." + payload
     confusion = (
@@ -126,7 +137,9 @@ def test_jwks_rotation_ttl_rate_limit(identity, monkeypatch):
     assert get.call_count == 1
     assert get.call_args.args[0].endswith("/auth/v1/.well-known/jwks.json")
     rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    new_public = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(rotated.public_key()))
+    new_public = json.loads(
+        jwt.algorithms.RSAAlgorithm.to_jwk(rotated.public_key())
+    )
     new_public.update(kid="second", alg="RS256")
     token = jwt.encode(
         identity[2], rotated, algorithm="RS256", headers={"kid": "second"}
@@ -153,7 +166,9 @@ def test_provision_once_and_database_role(identity, db_session, client):
         assert client.get("/me", headers=headers).status_code == 200
     assert db_session.scalar(select(func.count()).select_from(User)) == 1
     member = db_session.scalar(
-        select(WorkspaceMember).where(WorkspaceMember.user_id == identity[2]["sub"])
+        select(WorkspaceMember).where(
+            WorkspaceMember.user_id == identity[2]["sub"]
+        )
     )
     assert member.role == "owner"
     member.role = "viewer"
@@ -175,7 +190,10 @@ def test_api_key_default_and_dev_gate(client, monkeypatch, db_session):
     assert client.get("/me", headers={"X-API-Key": key}).status_code == 200
     assert client.get("/auth/dev-users").status_code == 404
     assert client.post("/auth/dev-login", json={}).status_code == 404
-    assert client.get("/me", headers={"Authorization": "Bearer x"}).status_code == 401
+    assert (
+        client.get("/me", headers={"Authorization": "Bearer x"}).status_code
+        == 401
+    )
 
 
 def test_local_demo_users(client, monkeypatch, db_session):
@@ -237,7 +255,11 @@ def test_no_token_in_logs(identity, client, caplog):
 def test_empty_key_with_bearer_rejected(identity, client):
     assert (
         client.get(
-            "/me", headers={"Authorization": "Bearer " + identity[3](), "X-API-Key": ""}
+            "/me",
+            headers={
+                "Authorization": "Bearer " + identity[3](),
+                "X-API-Key": "",
+            },
         ).status_code
         == 400
     )
@@ -248,13 +270,18 @@ def test_missing_expiry_and_unknown_key(identity):
     del claims["exp"]
     with pytest.raises(jwt_auth.InvalidToken):
         jwt_auth.verify_token(
-            jwt.encode(claims, identity[0], algorithm="RS256", headers={"kid": "first"})
+            jwt.encode(
+                claims, identity[0], algorithm="RS256", headers={"kid": "first"}
+            )
         )
     jwt_auth.jwks_cache.cache_clear()
     with pytest.raises(jwt_auth.InvalidToken) as failure:
         jwt_auth.verify_token(
             jwt.encode(
-                identity[2], identity[0], algorithm="RS256", headers={"kid": "unknown"}
+                identity[2],
+                identity[0],
+                algorithm="RS256",
+                headers={"kid": "unknown"},
             )
         )
     assert failure.value.reason == "unknown_kid"
@@ -268,7 +295,9 @@ def test_es256_signature(identity):
     public.update(kid="ec", alg="ES256")
     identity[1].clear()
     identity[1].update(public)
-    token = jwt.encode(identity[2], private, algorithm="ES256", headers={"kid": "ec"})
+    token = jwt.encode(
+        identity[2], private, algorithm="ES256", headers={"kid": "ec"}
+    )
     assert jwt_auth.verify_token(token)["sub"] == identity[2]["sub"]
 
 
@@ -276,13 +305,16 @@ def test_es256_signature(identity):
     "document", [b"not-json", b"x" * 65537, b'{"keys": {}}', b"{}"]
 )
 def test_invalid_jwks_documents(identity, document):
-    identity[4].return_value.iter_content.side_effect = lambda **kw: iter([document])
+    identity[4].return_value.iter_content.side_effect = lambda **kw: iter(
+        [document]
+    )
     with pytest.raises(jwt_auth.InvalidToken):
         jwt_auth.verify_token(identity[3]())
 
 
 @pytest.mark.parametrize(
-    "change", [{"alg": "ES256"}, {"kty": "EC"}, {"use": "enc"}, {"key_ops": ["sign"]}]
+    "change",
+    [{"alg": "ES256"}, {"kty": "EC"}, {"use": "enc"}, {"key_ops": ["sign"]}],
 )
 def test_jwk_purpose_and_type_checked(identity, change):
     identity[1].update(change)
@@ -290,12 +322,16 @@ def test_jwk_purpose_and_type_checked(identity, change):
         jwt_auth.verify_token(identity[3]())
 
 
-def test_disabled_deleted_and_workspace_membership(identity, client, db_session):
+def test_disabled_deleted_and_workspace_membership(
+    identity, client, db_session
+):
     headers = {"Authorization": "Bearer " + identity[3]()}
     response = client.get("/me", headers=headers)
     workspace = response.json()["workspace_id"]
     assert (
-        client.get("/me", headers=headers | {"X-Workspace-ID": workspace}).status_code
+        client.get(
+            "/me", headers=headers | {"X-Workspace-ID": workspace}
+        ).status_code
         == 200
     )
     assert (
@@ -305,7 +341,9 @@ def test_disabled_deleted_and_workspace_membership(identity, client, db_session)
         == 401
     )
     assert (
-        client.get("/me", headers=headers | {"X-Workspace-ID": "invalid"}).status_code
+        client.get(
+            "/me", headers=headers | {"X-Workspace-ID": "invalid"}
+        ).status_code
         == 401
     )
     user = db_session.get(User, identity[2]["sub"])
@@ -335,7 +373,8 @@ def test_auth_metrics_and_store_failure(identity, client, monkeypatch):
     from sqlalchemy.exc import OperationalError
 
     from app.api import auth
-    from app.observability.metrics import auth_failure_total, auth_success_total
+    from app.observability.metrics import auth_failure_total
+    from app.observability.metrics import auth_success_total
 
     success = auth_success_total._value.get()
     headers = {"Authorization": "Bearer " + identity[3]()}
@@ -357,15 +396,22 @@ def test_dev_disabled_user(client, monkeypatch, db_session):
     client.get("/auth/dev-users")
     db_session.get(User, DEMO_USERS["owner"]).suspended_at = datetime.now()
     db_session.commit()
-    assert client.post("/auth/dev-login", json={"user": "owner"}).status_code == 401
+    assert (
+        client.post("/auth/dev-login", json={"user": "owner"}).status_code
+        == 401
+    )
 
 
 @pytest.mark.parametrize(
-    "token", ["x" * 16385, "", "Bearer"], ids=["oversized", "empty", "malformed"]
+    "token",
+    ["x" * 16385, "", "Bearer"],
+    ids=["oversized", "empty", "malformed"],
 )
 def test_bounded_bad_tokens(identity, client, token):
     assert (
-        client.get("/me", headers={"Authorization": "Bearer " + token}).status_code
+        client.get(
+            "/me", headers={"Authorization": "Bearer " + token}
+        ).status_code
         == 401
     )
 
@@ -376,11 +422,15 @@ def test_missing_kid(identity):
         jwt_auth.verify_token(token)
 
 
-def test_verified_membership_controls_owner_mutations(identity, client, db_session):
+def test_verified_membership_controls_owner_mutations(
+    identity, client, db_session
+):
     headers = {"Authorization": "Bearer " + identity[3]()}
     assert client.get("/me", headers=headers).status_code == 200
     member = db_session.scalar(
-        select(WorkspaceMember).where(WorkspaceMember.user_id == identity[2]["sub"])
+        select(WorkspaceMember).where(
+            WorkspaceMember.user_id == identity[2]["sub"]
+        )
     )
     member.role = "viewer"
     db_session.commit()
@@ -393,7 +443,9 @@ def test_verified_membership_controls_owner_mutations(identity, client, db_sessi
 
 
 def test_openapi_has_bearer_and_key_auth(client):
-    schemas = client.get("/openapi.json").json()["components"]["securitySchemes"]
+    schemas = client.get("/openapi.json").json()["components"][
+        "securitySchemes"
+    ]
     assert schemas["HTTPBearer"]["scheme"] == "bearer"
     assert schemas["APIKeyHeader"]["name"] == "X-API-Key"
 

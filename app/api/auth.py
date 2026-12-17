@@ -1,18 +1,27 @@
-import logging
 from collections.abc import Callable
+import logging
 from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException, Request, Security
-from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends
+from fastapi import Header
+from fastapi import HTTPException
+from fastapi import Request
+from fastapi import Security
+from fastapi.security import APIKeyHeader
+from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.principal import Principal, Role
+from app.api.principal import Principal
+from app.api.principal import Role
 from app.db.database import get_db
 from app.middleware.rate_limiter import limit_write
-from app.observability.metrics import auth_failure_total, auth_success_total
+from app.observability.metrics import auth_failure_total
+from app.observability.metrics import auth_success_total
 from app.services.api_keys import authenticate
-from app.services.jwt_auth import InvalidToken, verify_token
+from app.services.jwt_auth import InvalidToken
+from app.services.jwt_auth import verify_token
 from app.services.user_auth import user_principal
 
 logger = logging.getLogger(__name__)
@@ -30,7 +39,9 @@ def get_principal(
     authorization = request.headers.get("authorization")
     if "x-api-key" in request.headers and authorization is not None:
         auth_failure_total.labels(reason="ambiguous_credentials").inc()
-        raise HTTPException(400, "Use either Bearer or X-API-Key authentication")
+        raise HTTPException(
+            400, "Use either Bearer or X-API-Key authentication"
+        )
     if authorization is not None:
         try:
             scheme, separator, token = authorization.partition(" ")
@@ -49,14 +60,18 @@ def get_principal(
         except InvalidToken as exc:
             auth_failure_total.labels(reason=exc.reason).inc()
             raise HTTPException(
-                401, "Invalid credentials", headers={"WWW-Authenticate": "Bearer"}
+                401,
+                "Invalid credentials",
+                headers={"WWW-Authenticate": "Bearer"},
             ) from None
         except SQLAlchemyError:
             db.rollback()
             auth_failure_total.labels(reason="store_unavailable").inc()
             raise HTTPException(503, "Authentication unavailable") from None
     invalid = HTTPException(
-        401, "Missing or invalid API key", headers={"WWW-Authenticate": "APIKey"}
+        401,
+        "Missing or invalid API key",
+        headers={"WWW-Authenticate": "APIKey"},
     )
     if not raw or len(raw) > 256:
         auth_failure_total.labels(reason="api_key").inc()
@@ -86,7 +101,9 @@ def get_principal(
         raise HTTPException(503, "Authentication unavailable") from exc
 
 
-def require_verified_user(principal: Principal = Depends(get_principal)) -> Principal:
+def require_verified_user(
+    principal: Principal = Depends(get_principal),
+) -> Principal:
     if principal.auth_method == "user" and not principal.email_verified:
         raise HTTPException(
             403,

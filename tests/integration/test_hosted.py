@@ -26,19 +26,27 @@ def test_hosted_consumers_process_and_shutdown(stack, pg_engine, monkeypatch):
     supervisor.start()
     try:
         wait_for(lambda: supervisor.ready.is_set())
-        wait_for(lambda: all(w["healthy"] for w in supervisor.snapshot().values()))
+        wait_for(
+            lambda: all(w["healthy"] for w in supervisor.snapshot().values())
+        )
         response = stack.client.post(
             "/shorten", json={"long_url": "https://example.com/"}
         )
         assert response.status_code == 200
         code = response.json()["short_code"]
-        assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
+        assert (
+            stack.client.get("/" + code, follow_redirects=False).status_code
+            == 307
+        )
 
         def processed():
             with stack.db() as session:
                 return (
-                    session.query(Analytics).filter_by(short_code=code).count() == 1
-                    and session.query(URLVerdict).filter_by(short_code=code).count()
+                    session.query(Analytics).filter_by(short_code=code).count()
+                    == 1
+                    and session.query(URLVerdict)
+                    .filter_by(short_code=code)
+                    .count()
                     == 1
                 )
 
@@ -48,11 +56,14 @@ def test_hosted_consumers_process_and_shutdown(stack, pg_engine, monkeypatch):
         start = time.monotonic()
         supervisor.close()
         assert time.monotonic() - start < 8
-        assert not any(thread.is_alive() for thread in supervisor.threads.values())
+        assert not any(
+            thread.is_alive() for thread in supervisor.threads.values()
+        )
 
 
 def test_statement_timeouts_are_transaction_local(pg_engine, monkeypatch):
-    from sqlalchemy import event, text
+    from sqlalchemy import event
+    from sqlalchemy import text
 
     from app.db.database import transaction_limits
 

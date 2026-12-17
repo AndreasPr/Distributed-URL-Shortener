@@ -1,7 +1,9 @@
 from contextlib import contextmanager
 
 from fastapi import HTTPException
-from prometheus_client import Counter, Gauge, Histogram
+from prometheus_client import Counter
+from prometheus_client import Gauge
+from prometheus_client import Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import settings
@@ -92,11 +94,15 @@ negative_cache_hits_total = Counter(
 )
 
 
-events_consumed_total = Counter("events_consumed_total", "Delivered analytics messages")
+events_consumed_total = Counter(
+    "events_consumed_total", "Delivered analytics messages"
+)
 events_failed_total = Counter(
     "events_failed_total", "Failed analytics processing attempts"
 )
-dlq_events_total = Counter("dlq_events_total", "Confirmed dead-letter publications")
+dlq_events_total = Counter(
+    "dlq_events_total", "Confirmed dead-letter publications"
+)
 events_dropped_total = Counter(
     "events_dropped_total",
     "Click events abandoned locally; broker acceptance may be unknown",
@@ -122,7 +128,9 @@ analytics_broker_metrics_last_success_timestamp_seconds = Gauge(
 
 
 llm_requests_total = Counter(
-    "llm_requests_total", "LLM attempts including retry and repair", ["provider"]
+    "llm_requests_total",
+    "LLM attempts including retry and repair",
+    ["provider"],
 )
 llm_errors_total = Counter(
     "llm_errors_total",
@@ -144,7 +152,8 @@ abuse_checks_total = Counter(
     "abuse_checks_total", "Committed new URL verdicts", ["verdict", "source"]
 )
 llm_calls_saved_total = Counter(
-    "llm_calls_saved_total", "Abuse decisions bypassing LLM via heuristics or cache"
+    "llm_calls_saved_total",
+    "Abuse decisions bypassing LLM via heuristics or cache",
 )
 abuse_queue_size = Gauge(
     "abuse_queue_size",
@@ -153,15 +162,20 @@ abuse_queue_size = Gauge(
 )
 
 auth_success_total = Counter("auth_success_total", "Successful authentications")
-auth_failure_total = Counter("auth_failure_total", "Failed authentications", ["reason"])
+auth_failure_total = Counter(
+    "auth_failure_total", "Failed authentications", ["reason"]
+)
 
 auth_email_verification_total = Counter(
-    "auth_email_verification_total", "Trusted email verification results", ["result"]
+    "auth_email_verification_total",
+    "Trusted email verification results",
+    ["result"],
 )
 
 
 redis_degraded_total = Counter(
-    "redis_degraded_total", "Redis operations bypassed or failed during degradation"
+    "redis_degraded_total",
+    "Redis operations bypassed or failed during degradation",
 )
 hosted_worker_alive = Gauge(
     "hosted_worker_alive", "Consumer thread liveness", ["worker"]
@@ -180,5 +194,7 @@ hosted_shutdown_timeouts_total = Counter(
 )
 
 
-signups_total = Counter("signups_total", "Committed first-login user provisioning")
+signups_total = Counter(
+    "signups_total", "Committed first-login user provisioning"
+)
 links_created_total = Counter("links_created_total", "Committed link creations")

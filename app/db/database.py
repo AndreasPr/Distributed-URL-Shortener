@@ -1,7 +1,10 @@
 import logging
 
-from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import create_engine
+from sqlalchemy import Engine
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 
@@ -25,7 +28,9 @@ try:
             **(
                 {}
                 if settings.APP_ROLE == "all"
-                else {"options": "-c statement_timeout=5000 -c lock_timeout=2000"}
+                else {
+                    "options": "-c statement_timeout=5000 -c lock_timeout=2000"
+                }
             ),
         },
     )

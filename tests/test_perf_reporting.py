@@ -1,7 +1,9 @@
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("run_perf", Path("scripts/run_perf.py"))
+spec = importlib.util.spec_from_file_location(
+    "run_perf", Path("scripts/run_perf.py")
+)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 

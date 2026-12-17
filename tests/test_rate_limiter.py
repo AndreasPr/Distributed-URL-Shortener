@@ -6,7 +6,8 @@ import pytest
 from starlette.requests import Request
 
 from app.core.config import settings
-from app.middleware.rate_limiter import check_bucket, client_ip
+from app.middleware.rate_limiter import check_bucket
+from app.middleware.rate_limiter import client_ip
 
 
 def test_bucket_burst_refill_and_identity_isolation(isolated_cache):
@@ -36,7 +37,10 @@ def test_bucket_concurrent_burst(isolated_cache):
     isolated_cache.clock = lambda: 100.0
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = list(
-            pool.map(lambda _: check_bucket("/{code}", "ip:127.0.0.1", 5, 1), range(30))
+            pool.map(
+                lambda _: check_bucket("/{code}", "ip:127.0.0.1", 5, 1),
+                range(30),
+            )
         )
     assert sum(result.allowed for result in results) == 5
 

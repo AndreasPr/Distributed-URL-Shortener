@@ -1,5 +1,7 @@
 """Workspace bio presentation and references to existing safe short links."""
+
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "0014"
@@ -12,7 +14,13 @@ def upgrade():
     op.create_table(
         "bio_pages",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
-        sa.Column("workspace_id", sa.Uuid(as_uuid=False), sa.ForeignKey("workspaces.id"), nullable=False, unique=True),
+        sa.Column(
+            "workspace_id",
+            sa.Uuid(as_uuid=False),
+            sa.ForeignKey("workspaces.id"),
+            nullable=False,
+            unique=True,
+        ),
         sa.Column("created_by_user_id", sa.Uuid(as_uuid=False), nullable=True),
         sa.Column("handle", sa.String(30), nullable=False, unique=True),
         sa.Column("display_name", sa.String(60), nullable=False),
@@ -20,12 +28,27 @@ def upgrade():
         sa.Column("theme", sa.String(30), nullable=False),
         sa.Column("published", sa.Boolean(), nullable=False),
         sa.Column("disabled_at", sa.TIMESTAMP()),
-        sa.Column("created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
     )
     op.create_table(
         "bio_links",
-        sa.Column("page_id", sa.Uuid(as_uuid=False), sa.ForeignKey("bio_pages.id", ondelete="CASCADE"), primary_key=True),
-        sa.Column("url_id", sa.Integer(), sa.ForeignKey("urls.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "page_id",
+            sa.Uuid(as_uuid=False),
+            sa.ForeignKey("bio_pages.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column(
+            "url_id",
+            sa.Integer(),
+            sa.ForeignKey("urls.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
         sa.Column("title", sa.String(60), nullable=False),
         sa.Column("position", sa.Integer(), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
@@ -35,7 +58,13 @@ def upgrade():
             op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
             op.execute(f"REVOKE ALL ON TABLE {table} FROM PUBLIC")
             for role in ("anon", "authenticated"):
-                op.execute(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE {table} FROM {role}; END IF; END $$")
+                op.execute(
+                    (
+                        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                        f"WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE "
+                        f"{table} FROM {role}; END IF; END $$"
+                    )
+                )
 
 
 def downgrade():

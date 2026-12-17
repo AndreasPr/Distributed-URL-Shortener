@@ -3,31 +3,37 @@
 import base64
 import logging
 import signal
-import time
 from threading import Event as StopEvent
+import time
 
 from opentelemetry import trace
 from prometheus_client import start_http_server
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.database import SessionLocal
 from app.events import create_event_bus
-from app.events.base import Delivery, EventBus
-from app.events.models import ClickEvent, DeadLetter
-from app.observability.context import event_span, inject_context, wire_context
+from app.events.base import Delivery
+from app.events.base import EventBus
+from app.events.models import ClickEvent
+from app.events.models import DeadLetter
+from app.observability.context import event_span
+from app.observability.context import inject_context
+from app.observability.context import wire_context
 from app.observability.logging import configure_logging_with_tracing
 from app.observability.metrics import (
     analytics_broker_metrics_last_success_timestamp_seconds,
-    consumer_lag,
-    dlq_events_total,
-    dlq_queue_size,
-    events_consumed_total,
-    events_failed_total,
-    record_analytics_events_processed,
 )
-from app.observability.tracing import init_tracing, shutdown_tracing
+from app.observability.metrics import consumer_lag
+from app.observability.metrics import dlq_events_total
+from app.observability.metrics import dlq_queue_size
+from app.observability.metrics import events_consumed_total
+from app.observability.metrics import events_failed_total
+from app.observability.metrics import record_analytics_events_processed
+from app.observability.tracing import init_tracing
+from app.observability.tracing import shutdown_tracing
 from app.repositories.analytics_repository import AnalyticsRepository
 
 logger = logging.getLogger(__name__)
@@ -75,9 +81,12 @@ class AnalyticsWorker:
                             processed += 1
                             break
                         except Exception as exc:
-                            trace.get_current_span().set_status(trace.StatusCode.ERROR)
+                            trace.get_current_span().set_status(
+                                trace.StatusCode.ERROR
+                            )
                             logger.warning(
-                                "Click processing failed (%s)", type(exc).__name__
+                                "Click processing failed (%s)",
+                                type(exc).__name__,
                             )
                             events_failed_total.inc()
                             if isinstance(exc, DBAPIError) and not isinstance(
@@ -96,7 +105,8 @@ class AnalyticsWorker:
                                     payload_base64=base64.b64encode(
                                         message.payload
                                     ).decode(),
-                                    # Never include SQL parameters or raw payload.
+                                    # Never include SQL parameters or raw
+                                    # payload.
                                     error=type(exc).__name__,
                                 )
                             )
@@ -109,10 +119,13 @@ class AnalyticsWorker:
             self.db.rollback()
             raise
         # Kafka commits advance over earlier messages: acknowledge the entire
-        # ordered batch only after EVERY row commits or its DLQ publish succeeds.
+        # ordered batch only after EVERY row commits or its DLQ publish
+        # succeeds.
         for dead_letter in dead_letters:
             with event_span(
-                "events.dead_letter", dead_letter.trace_context, trace.SpanKind.PRODUCER
+                "events.dead_letter",
+                dead_letter.trace_context,
+                trace.SpanKind.PRODUCER,
             ):
                 dead_letter.trace_context = inject_context()
                 self.bus.publish(settings.EVENT_DLQ_TOPIC, dead_letter)
@@ -133,10 +146,13 @@ class AnalyticsWorker:
         failures = 0
         last_lag = float("-inf")
         try:
-            self.bus.subscribe(settings.EVENT_TOPIC, settings.EVENT_CONSUMER_GROUP)
+            self.bus.subscribe(
+                settings.EVENT_TOPIC, settings.EVENT_CONSUMER_GROUP
+            )
             while not self.stop.is_set():
                 try:
-                    # Check before broker I/O too: an outage must not strand a batch.
+                    # Check before broker I/O too: an outage must not strand
+                    # a batch.
                     self._flush_due()
                     if len(self.buffer) < self.batch_size:
                         remaining = self.flush_interval
@@ -147,7 +163,8 @@ class AnalyticsWorker:
                                 - (time.monotonic() - self.last_flush),
                             )
                         messages = self.bus.poll(
-                            min(0.2, remaining), self.batch_size - len(self.buffer)
+                            min(0.2, remaining),
+                            self.batch_size - len(self.buffer),
                         )
                         if messages and not self.buffer:
                             self.last_flush = time.monotonic()
@@ -159,14 +176,17 @@ class AnalyticsWorker:
                         lags = self.bus.lag()
                         self.lag_value = lags.get(
                             "uncommitted",
-                            lags.get("unread", float("nan")) + lags.get("pending", 0),
+                            lags.get("unread", float("nan"))
+                            + lags.get("pending", 0),
                         )
                         for kind, lag in lags.items():
-                            consumer_lag.labels(settings.EVENT_BUS, kind).set(lag)
+                            consumer_lag.labels(settings.EVENT_BUS, kind).set(
+                                lag
+                            )
                         dlq_queue_size.labels(settings.EVENT_BUS).set(
                             self.bus.queue_size(settings.EVENT_DLQ_TOPIC)
                         )
-                        analytics_broker_metrics_last_success_timestamp_seconds.set(
+                        analytics_broker_metrics_last_success_timestamp_seconds.set(  # noqa: E501 - unbreakable name
                             time.time()
                         )
                         last_lag = time.monotonic()
@@ -174,10 +194,15 @@ class AnalyticsWorker:
                 except Exception as exc:
                     failures += 1
                     logger.warning(
-                        "Analytics unavailable (%s); retaining unacknowledged batch",
+                        (
+                            "Analytics unavailable (%s); retaining "
+                            "unacknowledged batch"
+                        ),
                         type(exc).__name__,
                     )
-                    self.stop.wait(min(5, self.backoff * 2 ** min(failures - 1, 5)))
+                    self.stop.wait(
+                        min(5, self.backoff * 2 ** min(failures - 1, 5))
+                    )
         finally:
             try:
                 self.flush()

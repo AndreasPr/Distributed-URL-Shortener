@@ -1,6 +1,7 @@
 from typing import Any
 
-from kafka.structs import OffsetAndMetadata, TopicPartition
+from kafka.structs import OffsetAndMetadata
+from kafka.structs import TopicPartition
 
 from app.events.base import Delivery
 from app.events.models import Event
@@ -16,8 +17,11 @@ class KafkaEventBus:
     def publish(self, topic: str, event: Event) -> None:
         if self.producer is None:
             self.producer = create_producer()
-        # This synchronous confirmation runs only in publisher/worker/CLI threads.
-        self.producer.send(topic, event.model_dump_json().encode()).get(timeout=5)
+        # This synchronous confirmation runs only in publisher/worker/CLI
+        # threads.
+        self.producer.send(topic, event.model_dump_json().encode()).get(
+            timeout=5
+        )
 
     def subscribe(self, topic: str, group: str) -> None:
         self.consumer = create_consumer(topic, group)
@@ -41,7 +45,10 @@ class KafkaEventBus:
         for message in messages:
             partition = TopicPartition(message.topic, message.partition)
             next_offset = int(message.receipt) + 1
-            if partition not in offsets or next_offset > offsets[partition].offset:
+            if (
+                partition not in offsets
+                or next_offset > offsets[partition].offset
+            ):
                 offsets[partition] = OffsetAndMetadata(next_offset, "", -1)
         if offsets:
             self.consumer.commit(offsets=offsets, timeout_ms=5000)
@@ -55,7 +62,9 @@ class KafkaEventBus:
             committed = self.consumer.committed(partition, timeout_ms=5000)
             if committed is None:
                 # A new group starts at earliest retained data, not offset zero.
-                committed = self.consumer.beginning_offsets([partition])[partition]
+                committed = self.consumer.beginning_offsets([partition])[
+                    partition
+                ]
             lag += max(0, end - committed)
         return {"uncommitted": float(lag)}
 
@@ -65,7 +74,9 @@ class KafkaEventBus:
         partitions = self.consumer.partitions_for_topic(topic) or set()
         if not partitions:
             return 0.0
-        selected = [TopicPartition(topic, partition) for partition in partitions]
+        selected = [
+            TopicPartition(topic, partition) for partition in partitions
+        ]
         starts = self.consumer.beginning_offsets(selected)
         ends = self.consumer.end_offsets(selected)
         return float(sum(max(0, ends[p] - starts[p]) for p in selected))

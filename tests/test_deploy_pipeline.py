@@ -41,7 +41,10 @@ def test_smoke_verifies_both_hops_and_cleans_up(monkeypatch):
 
 @pytest.mark.parametrize(
     "bad",
-    [response(200), response(307, headers={"Location": "https://wrong.example/"})],
+    [
+        response(200),
+        response(307, headers={"Location": "https://wrong.example/"}),
+    ],
 )
 def test_wrong_redirect_fails_and_still_deletes(monkeypatch, bad):
     monkeypatch.setattr(smoke_prod, "uuid4", lambda: Mock(hex="a" * 32))
@@ -66,7 +69,9 @@ def test_wrong_redirect_fails_and_still_deletes(monkeypatch, bad):
 def test_cold_start_bounded_and_revision_checked():
     now = [0.0]
     session = Mock()
-    session.request.return_value = response(headers={"X-Deployment-Revision": "old"})
+    session.request.return_value = response(
+        headers={"X-Deployment-Revision": "old"}
+    )
 
     def sleep(seconds):
         now[0] += seconds
@@ -88,14 +93,19 @@ def test_hardening_readonly_and_effective_privileges():
     exists = Mock()
     exists.scalar.return_value = True
     tables = Mock()
-    tables.fetchall.return_value = [("safe", True, False), ("unsafe", False, True)]
+    tables.fetchall.return_value = [
+        ("safe", True, False),
+        ("unsafe", False, True),
+    ]
     connection.exec_driver_sql.side_effect = [Mock(), exists, tables]
     problems = hardening.inspect(connection)
     assert problems == [
         "unsafe: RLS disabled",
         "unsafe: anon has effective table/column privileges",
     ]
-    connection.execution_options.assert_called_once_with(postgresql_readonly=True)
+    connection.execution_options.assert_called_once_with(
+        postgresql_readonly=True
+    )
     connection.begin.return_value.rollback.assert_called_once()
     assert "has_any_column_privilege" in hardening.TABLES
 
@@ -175,7 +185,9 @@ def test_network_exception_never_echoes_secret():
     import requests
 
     session = Mock()
-    session.request.side_effect = requests.ConnectionError("private-token-in-url")
+    session.request.side_effect = requests.ConnectionError(
+        "private-token-in-url"
+    )
     with pytest.raises(smoke_prod.Failure) as error:
         smoke_prod.request(
             session, "GET", "https://example.invalid", key="private-token"

@@ -4,7 +4,9 @@ import io
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine
+from sqlalchemy import inspect
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from alembic import command
@@ -41,7 +43,9 @@ def test_migrations_on_empty_sqlite():
             command.upgrade(config(connection), "head")
             assert_matches_models(connection)
             assert (
-                connection.scalar(text("SELECT version_num FROM alembic_version"))
+                connection.scalar(
+                    text("SELECT version_num FROM alembic_version")
+                )
                 == "0016"
             )
     finally:
@@ -51,7 +55,9 @@ def test_migrations_on_empty_sqlite():
 def test_offline_sql_uses_postgresql_settings(monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "DB_URL", "postgresql://unused@localhost/unused")
+    monkeypatch.setattr(
+        settings, "DB_URL", "postgresql://unused@localhost/unused"
+    )
     output = io.StringIO()
     cfg = config()
     cfg.output_buffer = output
@@ -82,27 +88,40 @@ def test_postgresql_upgrade_schema_constraints_and_downgrade(postgres):
         }
         connection.execute(
             text(
-                "INSERT INTO urls (short_code, long_url) VALUES ('abc', 'https://example.com')"
+                (
+                    "INSERT INTO urls (short_code, long_url) VALUES "
+                    "('abc', 'https://example.com')"
+                )
             )
         )
-        connection.execute(text("INSERT INTO analytics (short_code) VALUES ('abc')"))
+        connection.execute(
+            text("INSERT INTO analytics (short_code) VALUES ('abc')")
+        )
         command.upgrade(cfg, "head")
         command.upgrade(cfg, "head")  # Repeated deployment is a no-op.
         assert_matches_models(connection)
         assert connection.scalar(text("SELECT count(*) FROM analytics")) == 1
         assert connection.scalar(text("SELECT expires_at FROM urls")) is None
-        indexes = {i["name"]: i for i in inspect(connection).get_indexes("analytics")}
-        assert indexes["idx_analytics_short_code_clicked_at"]["column_names"] == [
+        indexes = {
+            i["name"]: i for i in inspect(connection).get_indexes("analytics")
+        }
+        assert indexes["idx_analytics_short_code_clicked_at"][
+            "column_names"
+        ] == [
             "short_code",
             "clicked_at",
         ]
-        assert indexes["idx_analytics_short_code_clicked_at"]["column_sorting"] == {
+        assert indexes["idx_analytics_short_code_clicked_at"][
+            "column_sorting"
+        ] == {
             "clicked_at": ("desc",),
         }
         assert indexes["uq_analytics_event_id"]["unique"]
         assert (
             "event_id IS NOT NULL"
-            in indexes["uq_analytics_event_id"]["dialect_options"]["postgresql_where"]
+            in indexes["uq_analytics_event_id"]["dialect_options"][
+                "postgresql_where"
+            ]
         )
         connection.execute(
             text(
@@ -111,10 +130,16 @@ def test_postgresql_upgrade_schema_constraints_and_downgrade(postgres):
             )
         )
         for statement in [
-            "INSERT INTO analytics (short_code, event_id) VALUES ('abc', 'event-1')",
+            (
+                "INSERT INTO analytics (short_code, event_id) "
+                "VALUES ('abc', 'event-1')"
+            ),
             "INSERT INTO analytics (short_code) VALUES ('missing')",
             "INSERT INTO analytics (short_code) VALUES (NULL)",
-            "INSERT INTO urls (short_code, long_url) VALUES ('abc', 'https://example.org')",
+            (
+                "INSERT INTO urls (short_code, long_url) VALUES "
+                "('abc', 'https://example.org')"
+            ),
         ]:
             with pytest.raises(IntegrityError):
                 with connection.begin_nested():
@@ -139,7 +164,10 @@ def test_legacy_schema_can_be_stamped_and_upgraded(postgres):
         connection.exec_driver_sql((ROOT / "scripts/migrate.sql").read_text())
         connection.execute(
             text(
-                "INSERT INTO urls (short_code, long_url) VALUES ('old', 'https://example.com')"
+                (
+                    "INSERT INTO urls (short_code, long_url) VALUES "
+                    "('old', 'https://example.com')"
+                )
             )
         )
         cfg = config(connection)
@@ -174,11 +202,25 @@ def test_link_management_migration_preserves_existing_rows():
     with engine.begin() as connection:
         cfg = config(connection)
         command.upgrade(cfg, "0009")
-        connection.execute(text("INSERT INTO urls (short_code, long_url) VALUES ('kept', 'https://example.com')"))
+        connection.execute(
+            text(
+                (
+                    "INSERT INTO urls (short_code, long_url) VALUES "
+                    "('kept', 'https://example.com')"
+                )
+            )
+        )
         command.upgrade(cfg, "0010")
-        assert connection.execute(text("SELECT title, archived_at FROM urls WHERE short_code='kept'")).one() == (None, None)
+        assert connection.execute(
+            text("SELECT title, archived_at FROM urls WHERE short_code='kept'")
+        ).one() == (None, None)
         command.downgrade(cfg, "0009")
-        assert connection.scalar(text("SELECT long_url FROM urls WHERE short_code='kept'")) == "https://example.com"
+        assert (
+            connection.scalar(
+                text("SELECT long_url FROM urls WHERE short_code='kept'")
+            )
+            == "https://example.com"
+        )
         assert "link_tags" not in inspect(connection).get_table_names()
         command.upgrade(cfg, "head")
         assert_matches_models(connection)

@@ -1,14 +1,16 @@
 """Use application settings; never store credentials in alembic.ini."""
 
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine
+from sqlalchemy import pool
 
 from alembic import context
 from app.core.config import settings
-import app.models.trust  # register trust-control tables
 from app.models.analytics import Analytics
 from app.models.api_key import APIKey
+import app.models.trust  # noqa: F401 - register trust-control tables
 from app.models.url import Base
-from app.models.url_verdict import URLVerdict, AbuseOutbox
+from app.models.url_verdict import AbuseOutbox
+from app.models.url_verdict import URLVerdict
 
 # Import both models to populate the shared metadata.
 target_metadata = Base.metadata

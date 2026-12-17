@@ -6,13 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-import pytest
-import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+import pytest
+import yaml
 
-from app.middleware.hardening import BodyLimitMiddleware, install_error_handlers
+from app.middleware.hardening import BodyLimitMiddleware
+from app.middleware.hardening import install_error_handlers
 
 
 class Payload(BaseModel):
@@ -90,15 +91,33 @@ def test_chunked_body_cannot_bypass_limit():
     ],
 )
 def test_production_rejects_unsafe_cors(origins):
-    env = dict(os.environ, ENVIRONMENT="production", AUTH_MODE="supabase", SUPABASE_URL="https://project.supabase.co", CORS_ORIGINS=origins)
+    env = dict(
+        os.environ,
+        ENVIRONMENT="production",
+        AUTH_MODE="supabase",
+        SUPABASE_URL="https://project.supabase.co",
+        CORS_ORIGINS=origins,
+    )
     result = subprocess.run(
-        [sys.executable, "-c", "import app.core.config"], env=env, capture_output=True
+        [sys.executable, "-c", "import app.core.config"],
+        env=env,
+        capture_output=True,
     )
     assert result.returncode != 0
 
 
 def test_production_accepts_exact_origin():
-    env = dict(os.environ, ENVIRONMENT="production", AUTH_MODE="supabase", SUPABASE_URL="https://project.supabase.co", CORS_ORIGINS="https://example.com", TRUSTED_PROXIES="10.42.0.0/24", LLM_DAILY_BUDGET="0", DATABASE_URL="postgresql://user@db.invalid/db", REDIS_URL="rediss://redis.invalid:6379/0")
+    env = dict(
+        os.environ,
+        ENVIRONMENT="production",
+        AUTH_MODE="supabase",
+        SUPABASE_URL="https://project.supabase.co",
+        CORS_ORIGINS="https://example.com",
+        TRUSTED_PROXIES="10.42.0.0/24",
+        LLM_DAILY_BUDGET="0",
+        DATABASE_URL="postgresql://user@db.invalid/db",
+        REDIS_URL="rediss://redis.invalid:6379/0",
+    )
     assert (
         subprocess.run(
             [sys.executable, "-c", "import app.core.config"],
@@ -116,13 +135,20 @@ def test_all_kubernetes_containers_have_security_and_resources():
         if "secret" in path.name:
             continue
         for doc in yaml.safe_load_all(path.read_text()):
-            if not doc or doc["kind"] not in {"Deployment", "StatefulSet", "Job"}:
+            if not doc or doc["kind"] not in {
+                "Deployment",
+                "StatefulSet",
+                "Job",
+            }:
                 continue
             workloads.append(doc["metadata"]["name"])
             spec = doc["spec"]["template"]["spec"]
             assert spec["securityContext"]["runAsNonRoot"]
             assert spec["securityContext"]["runAsUser"] > 0
-            assert spec["securityContext"]["seccompProfile"]["type"] == "RuntimeDefault"
+            assert (
+                spec["securityContext"]["seccompProfile"]["type"]
+                == "RuntimeDefault"
+            )
             assert spec["automountServiceAccountToken"] is False
             for c in spec.get("initContainers", []) + spec["containers"]:
                 security = c["securityContext"]
@@ -141,7 +167,9 @@ def test_network_policy_default_deny_and_exact_dependency_ports():
     root = Path(__file__).resolve().parents[1]
     policies = {
         p["metadata"]["name"]: p["spec"]
-        for p in yaml.safe_load_all((root / "k8s/base/7-network-policies.yaml").read_text())
+        for p in yaml.safe_load_all(
+            (root / "k8s/base/7-network-policies.yaml").read_text()
+        )
     }
     assert policies["default-deny"] == {
         "podSelector": {},
@@ -152,16 +180,26 @@ def test_network_policy_default_deny_and_exact_dependency_ports():
     for name in ["api", "worker"]:
         rules = policies[name + "-dependencies"]["egress"]
         assert {
-            (r["to"][0]["podSelector"]["matchLabels"]["app"], r["ports"][0]["port"])
+            (
+                r["to"][0]["podSelector"]["matchLabels"]["app"],
+                r["ports"][0]["port"],
+            )
             for r in rules
-        } == {("postgres", 5432), ("redis", 6379), ("kafka", 9092), ("jaeger", 4318)}
+        } == {
+            ("postgres", 5432),
+            ("redis", 6379),
+            ("kafka", 9092),
+            ("jaeger", 4318),
+        }
 
 
 def test_slow_request_body_returns_408(monkeypatch):
     import app.middleware.hardening as hardening
 
     original_timeout = asyncio.timeout
-    monkeypatch.setattr(hardening.asyncio, "timeout", lambda _: original_timeout(0.001))
+    monkeypatch.setattr(
+        hardening.asyncio, "timeout", lambda _: original_timeout(0.001)
+    )
 
     async def exercise():
         sent = []
@@ -176,7 +214,9 @@ def test_slow_request_body_returns_408(monkeypatch):
         async def downstream(*args):
             pytest.fail("slow body reached handler")
 
-        await BodyLimitMiddleware(downstream, 64)({"type": "http"}, receive, send)
+        await BodyLimitMiddleware(downstream, 64)(
+            {"type": "http"}, receive, send
+        )
         assert sent[0]["status"] == 408
 
     asyncio.run(exercise())
@@ -184,7 +224,9 @@ def test_slow_request_body_returns_408(monkeypatch):
 
 def test_kafka_constructor_uses_supported_bounded_timeouts(monkeypatch):
     from unittest.mock import Mock
+
     from kafka import KafkaConsumer
+
     import app.kafka.consumer as module
 
     constructor = Mock()
@@ -192,7 +234,9 @@ def test_kafka_constructor_uses_supported_bounded_timeouts(monkeypatch):
     module.create_consumer("topic", "group")
     options = constructor.call_args.kwargs
     assert set(options) <= KafkaConsumer.DEFAULT_CONFIG.keys()
-    assert options["session_timeout_ms"] < options["request_timeout_ms"] <= 10000
+    assert (
+        options["session_timeout_ms"] < options["request_timeout_ms"] <= 10000
+    )
 
 
 def test_cors_setting_is_configmap_data_not_object_metadata():

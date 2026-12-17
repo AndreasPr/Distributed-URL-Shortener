@@ -1,16 +1,19 @@
+from collections.abc import Callable
 import hashlib
 import json
-from collections.abc import Callable
 from typing import Literal
 
 from pydantic import ValidationError
 
 from app.abuse.heuristics import analyze
-from app.abuse.schemas import Assessment, ModelVerdict
+from app.abuse.schemas import Assessment
+from app.abuse.schemas import ModelVerdict
 from app.cache import redis_client as cache
 from app.core.config import settings
 from app.llm import get_provider
-from app.llm.base import InvalidOutput, LLMError, LLMProvider
+from app.llm.base import InvalidOutput
+from app.llm.base import LLMError
+from app.llm.base import LLMProvider
 from app.observability.metrics import llm_calls_saved_total
 from app.services.feature_flags import effective
 
@@ -34,10 +37,16 @@ class Classifier:
     ):
         self.factory = factory
         self.variant, self.use_cache = variant, use_cache
-        self.gray_low = settings.ABUSE_GRAY_LOW if gray_low is None else gray_low
-        self.gray_high = settings.ABUSE_GRAY_HIGH if gray_high is None else gray_high
+        self.gray_low = (
+            settings.ABUSE_GRAY_LOW if gray_low is None else gray_low
+        )
+        self.gray_high = (
+            settings.ABUSE_GRAY_HIGH if gray_high is None else gray_high
+        )
         self.input_limit = (
-            settings.ABUSE_LLM_INPUT_LIMIT if input_limit is None else input_limit
+            settings.ABUSE_LLM_INPUT_LIMIT
+            if input_limit is None
+            else input_limit
         )
         if variant not in {"heuristics", "llm", "combined"}:
             raise ValueError("Invalid classifier variant")
@@ -63,7 +72,9 @@ class Classifier:
                 verdict=(
                     "clean"
                     if score < self.gray_low
-                    else "malicious" if score >= self.gray_high else "suspicious"
+                    else (
+                        "malicious" if score >= self.gray_high else "suspicious"
+                    )
                 ),
                 score=score,
                 reasons=features.reasons,
@@ -71,7 +82,8 @@ class Classifier:
             )
         # No query, fragment, scheme or credentials cross the model boundary.
         data = (features.host + features.path)[: self.input_limit]
-        # JSON quote + escape delimiter characters: URL text cannot close the block.
+        # JSON quote + escape delimiter characters: URL text cannot close
+        # the block.
         quoted = (
             json.dumps(data, ensure_ascii=True)
             .replace("<", "\\u003c")
@@ -120,7 +132,9 @@ class Classifier:
             except (ValueError, ValidationError):
                 pass
         try:
-            response = self.factory().classify_json(SYSTEM_PROMPT, prompt, ModelVerdict)
+            response = self.factory().classify_json(
+                SYSTEM_PROMPT, prompt, ModelVerdict
+            )
             # Validate at the trust boundary even for custom/fake providers.
             verdict = ModelVerdict.model_validate(
                 response.value.model_dump(), strict=True
@@ -129,17 +143,22 @@ class Classifier:
             return Assessment(
                 verdict="suspicious",
                 score=score,
-                reasons=list(dict.fromkeys(features.reasons + ["llm_invalid_output"])),
+                reasons=list(
+                    dict.fromkeys(features.reasons + ["llm_invalid_output"])
+                ),
                 source="llm" if self.variant == "llm" else "combined",
             )
         except LLMError:
             return Assessment(
                 verdict="suspicious",
                 score=score,
-                reasons=list(dict.fromkeys(features.reasons + ["llm_unavailable"])),
+                reasons=list(
+                    dict.fromkeys(features.reasons + ["llm_unavailable"])
+                ),
                 source="llm" if self.variant == "llm" else "combined",
             )
-        # A model cannot remove heuristic concerns. Gray-zone clean stays reviewable.
+        # A model cannot remove heuristic concerns. Gray-zone clean stays
+        # reviewable.
         result = Assessment(
             verdict=(
                 "malicious"
@@ -147,7 +166,8 @@ class Classifier:
                 else "suspicious"
             ),
             score=max(
-                score, verdict.confidence if verdict.verdict == "malicious" else score
+                score,
+                verdict.confidence if verdict.verdict == "malicious" else score,
             ),
             reasons=list(dict.fromkeys(features.reasons + verdict.reasons)),
             source="combined",
@@ -157,7 +177,8 @@ class Classifier:
             result = Assessment(
                 verdict=(
                     "suspicious"
-                    if verdict.verdict == "malicious" and verdict.confidence < 0.8
+                    if verdict.verdict == "malicious"
+                    and verdict.confidence < 0.8
                     else verdict.verdict
                 ),
                 score=(

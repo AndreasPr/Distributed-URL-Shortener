@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("chaos_run", "scripts/chaos/run.py")
+spec = importlib.util.spec_from_file_location(
+    "chaos_run", "scripts/chaos/run.py"
+)
 chaos = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(chaos)
 
@@ -36,8 +38,14 @@ def test_explicit_latency_success_and_sample_thresholds():
     ],
 )
 def test_event_accounting(delivered, dropped, stable, worker, broker):
-    assert chaos.event_policy("worker_down", 100, delivered, dropped, stable) == worker
-    assert chaos.event_policy("broker_down", 100, delivered, dropped, stable) == broker
+    assert (
+        chaos.event_policy("worker_down", 100, delivered, dropped, stable)
+        == worker
+    )
+    assert (
+        chaos.event_policy("broker_down", 100, delivered, dropped, stable)
+        == broker
+    )
 
 
 def test_partial_pause_failure_still_restores(monkeypatch):

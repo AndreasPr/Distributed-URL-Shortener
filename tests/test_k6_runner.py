@@ -1,6 +1,6 @@
 import os
-import subprocess
 from pathlib import Path
+import subprocess
 
 
 def test_runner_requires_key_and_uses_current_health(tmp_path):

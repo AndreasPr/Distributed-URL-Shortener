@@ -8,11 +8,9 @@ from starlette.datastructures import Headers
 
 from app.api.principal import Principal
 from app.models.identity import DEFAULT_WORKSPACE_ID
-from app.services.link_attribution import (
-    Attribution,
-    creation_attribution,
-    sanitize_agent_label,
-)
+from app.services.link_attribution import Attribution
+from app.services.link_attribution import creation_attribution
+from app.services.link_attribution import sanitize_agent_label
 
 
 def principal(method):
@@ -99,7 +97,9 @@ def test_creation_entry_points_use_single_helper():
                 and isinstance(node.func, ast.Name)
                 and node.func.id == "URL"
             ):
-                pytest.fail(f"Direct model creation bypasses attribution: {path}")
+                pytest.fail(
+                    f"Direct model creation bypasses attribution: {path}"
+                )
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
@@ -109,7 +109,8 @@ def test_creation_entry_points_use_single_helper():
                 and node.args[0].id == "URL"
             ):
                 assert (
-                    str(path.relative_to(root)) == "app/repositories/url_repository.py"
+                    str(path.relative_to(root))
+                    == "app/repositories/url_repository.py"
                 )
             if (
                 isinstance(node, ast.Call)
@@ -117,7 +118,9 @@ def test_creation_entry_points_use_single_helper():
                 and node.func.attr in {"create_with_code", "shorten"}
             ):
                 callers.add(str(path.relative_to(root)))
-                assert "attribution" in {kw.arg for kw in node.keywords}, str(path)
+                assert "attribution" in {kw.arg for kw in node.keywords}, str(
+                    path
+                )
     assert callers == {
         "app/api/routes.py",
         "app/services/url_service.py",
@@ -206,7 +209,9 @@ def test_all_http_creation_paths(
         )
         assert preview.status_code == 200
         assert db_session.query(URL).count() == 0
-        response = client.post("/urls/bulk", json={"rows": [body]}, headers=headers)
+        response = client.post(
+            "/urls/bulk", json={"rows": [body]}, headers=headers
+        )
     else:
         response = client.put(
             f"/workspaces/{selected[0].workspace_id}/bio",
@@ -220,10 +225,13 @@ def test_all_http_creation_paths(
     assert response.status_code == 200, response.text
     row = db_session.query(URL).one()
     assert row.created_via == expected
-    assert row.agent_label == ("Sentinel agent" if expected == "agent" else None)
+    assert row.agent_label == (
+        "Sentinel agent" if expected == "agent" else None
+    )
     detail = client.get("/urls/" + row.short_code).json()
     assert (
-        detail["created_via"] == expected and detail["agent_label"] == row.agent_label
+        detail["created_via"] == expected
+        and detail["agent_label"] == row.agent_label
     )
     if path == "single":
         assert response.json()["created_via"] == expected
@@ -243,7 +251,9 @@ def test_all_http_creation_paths(
     )
     for patch in ({"title": "Edited"}, {"archived": True}, {"archived": False}):
         assert (
-            client.patch("/urls/" + row.short_code, json=patch).json()["created_via"]
+            client.patch("/urls/" + row.short_code, json=patch).json()[
+                "created_via"
+            ]
             == expected
         )
 
@@ -255,7 +265,8 @@ def test_filtered_counts_tenancy_and_export(client_and_principal, db_session):
     from sqlalchemy import event
 
     from app.models.identity import Workspace
-    from app.models.url import URL, LinkTag
+    from app.models.url import LinkTag
+    from app.models.url import URL
     from app.services.data_rights import export_user
 
     client, selected, owner = client_and_principal
@@ -277,7 +288,9 @@ def test_filtered_counts_tenancy_and_export(client_and_principal, db_session):
                 )
                 db_session.add(row)
                 db_session.flush()
-                db_session.add(LinkTag(url_id=row.id, workspace_id=space, tag="news"))
+                db_session.add(
+                    LinkTag(url_id=row.id, workspace_id=space, tag="news")
+                )
     from datetime import datetime
 
     db_session.add(
@@ -315,7 +328,9 @@ def test_filtered_counts_tenancy_and_export(client_and_principal, db_session):
 
     event.listen(db_session.bind, "before_cursor_execute", record)
     try:
-        counts = client.get(f"/workspaces/{workspace}/usage").json()["attribution"]
+        counts = client.get(f"/workspaces/{workspace}/usage").json()[
+            "attribution"
+        ]
     finally:
         event.remove(db_session.bind, "before_cursor_execute", record)
     assert counts == {"human": 2, "api": 2, "agent": 2, "unknown": 2}
@@ -324,7 +339,9 @@ def test_filtered_counts_tenancy_and_export(client_and_principal, db_session):
     assert len(exported) == 8 and all(
         row["workspace_id"] == workspace for row in exported
     )
-    assert all("created_via" in row and "agent_label" in row for row in exported)
+    assert all(
+        "created_via" in row and "agent_label" in row for row in exported
+    )
     for auth_method in ("api_key", "user"):
         selected[0] = replace(
             selected[0],
@@ -336,7 +353,8 @@ def test_filtered_counts_tenancy_and_export(client_and_principal, db_session):
         )
         assert client.get("/urls?created_via=agent").status_code == 200
         assert (
-            client.get(f"/workspaces/{workspace}/usage").json()["attribution"] == counts
+            client.get(f"/workspaces/{workspace}/usage").json()["attribution"]
+            == counts
         )
 
 
@@ -350,7 +368,10 @@ def test_label_not_in_audit_errors_or_public_bio(
     sentinel = "PRIVATE-SENTINEL-AGENT"
     response = client.put(
         f"/workspaces/{selected[0].workspace_id}/bio",
-        headers={"X-Relaymark-Client": "mcp", "X-Relaymark-Agent-Label": sentinel},
+        headers={
+            "X-Relaymark-Client": "mcp",
+            "X-Relaymark-Agent-Label": sentinel,
+        },
         json={
             "handle": "safe-origin",
             "display_name": "Origin",
@@ -360,10 +381,15 @@ def test_label_not_in_audit_errors_or_public_bio(
     )
     assert response.status_code == 200
     assert sentinel not in str(public_view(db_session, "safe-origin"))
-    assert sentinel not in str([vars(row) for row in db_session.query(AuditLog)])
+    assert sentinel not in str(
+        [vars(row) for row in db_session.query(AuditLog)]
+    )
     invalid = client.post(
         "/shorten",
-        headers={"X-Relaymark-Client": "mcp", "X-Relaymark-Agent-Label": sentinel},
+        headers={
+            "X-Relaymark-Client": "mcp",
+            "X-Relaymark-Agent-Label": sentinel,
+        },
         json={"long_url": "bad"},
     )
     assert invalid.status_code == 422 and sentinel not in invalid.text
@@ -373,7 +399,9 @@ def test_label_not_in_audit_errors_or_public_bio(
     assert sentinel not in caplog.text
 
 
-@pytest.mark.parametrize("label", ["<script>", "x" * 10000, "bad\tlabel", " " * 5])
+@pytest.mark.parametrize(
+    "label", ["<script>", "x" * 10000, "bad\tlabel", " " * 5]
+)
 def test_bad_label_does_not_fail_http_creation(client_and_principal, label):
     client, _, _ = client_and_principal
     response = client.post(

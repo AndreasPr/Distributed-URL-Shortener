@@ -1,34 +1,42 @@
-"""Bio presentation; all new destinations pass through existing link safety rules."""
+"""Bio presentation; all new destinations pass through existing link\
+ safety rules."""
 
+from datetime import timedelta
 import re
 import unicodedata
-from datetime import timedelta
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import delete, select
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import field_validator
+from pydantic import model_validator
+from sqlalchemy import delete
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.abuse.persistence import enqueue_created
 from app.cache import redis_client as cache
-from app.models.identity import User, Workspace
-from app.models.trust import BioLink, BioPage
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.trust import BioLink
+from app.models.trust import BioPage
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.observability.metrics import links_created_total
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.url_repository import URLRepository
-from app.schemas.url_schema import RESERVED_CODES, URLCreate
+from app.schemas.url_schema import RESERVED_CODES
+from app.schemas.url_schema import URLCreate
 from app.services.api_keys import utcnow
 from app.services.feature_flags import effective
-from app.services.trust import (
-    audit,
-    consume_creations,
-    creation_user,
-    destination_denied,
-    probation,
-)
-from app.services.url_service import delete_cache, loads
+from app.services.trust import audit
+from app.services.trust import consume_creations
+from app.services.trust import creation_user
+from app.services.trust import destination_denied
+from app.services.trust import probation
+from app.services.url_service import delete_cache
+from app.services.url_service import loads
 
 THEMES = (
     "minimal-slate",
@@ -168,7 +176,10 @@ def live_status(row, verdict):
         return "expired"
     if verdict and (
         verdict.review_decision == "block"
-        or (verdict.verdict == "malicious" and verdict.review_decision != "allow")
+        or (
+            verdict.verdict == "malicious"
+            and verdict.review_decision != "allow"
+        )
     ):
         return "blocked"
     return "active"
@@ -183,7 +194,9 @@ def page_links(db, page):
             (URLVerdict.short_code == URL.short_code)
             & (URLVerdict.workspace_id == page.workspace_id),
         )
-        .where(BioLink.page_id == page.id, URL.workspace_id == page.workspace_id)
+        .where(
+            BioLink.page_id == page.id, URL.workspace_id == page.workspace_id
+        )
         .order_by(BioLink.position, BioLink.url_id)
     ).all()
 
@@ -206,7 +219,9 @@ def count_view(page_id):
 def daily_views(page_id):
     days = [utcnow().date() - timedelta(days=i) for i in range(29, -1, -1)]
     try:
-        values = cache.redis_client.mget([view_key(page_id, day) for day in days])
+        values = cache.redis_client.mget(
+            [view_key(page_id, day) for day in days]
+        )
         return [
             {"date": day.isoformat(), "views": int(value or 0)}
             for day, value in zip(days, values)
@@ -299,7 +314,13 @@ def save_page(db, principal, payload, *, headers=None):
                 for _, row, _ in old_links:
                     row.archived_at = utcnow()
                     changed_codes.append(row.short_code)
-                audit(db, workspace.id, "bio.deleted", str(principal.id), page.handle)
+                audit(
+                    db,
+                    workspace.id,
+                    "bio.deleted",
+                    str(principal.id),
+                    page.handle,
+                )
                 db.execute(delete(BioLink).where(BioLink.page_id == page.id))
                 db.delete(page)
             result = {"page": None}
@@ -314,13 +335,19 @@ def save_page(db, principal, payload, *, headers=None):
                     },
                     headers={"Retry-After": "300"},
                 )
-            enforce_bio_limits(workspace.plan, len(payload.links), page is not None)
-            refs = [link.short_code for link in payload.links if link.short_code]
+            enforce_bio_limits(
+                workspace.plan, len(payload.links), page is not None
+            )
+            refs = [
+                link.short_code for link in payload.links if link.short_code
+            ]
             if len(refs) != len(set(refs)) or any(
                 code not in old_codes for code in refs
             ):
                 raise HTTPException(422, "Invalid link reference")
-            new_links = [link for link in payload.links if link.long_url is not None]
+            new_links = [
+                link for link in payload.links if link.long_url is not None
+            ]
             for link in new_links:
                 if destination_denied(
                     db, str(URLCreate(long_url=link.long_url).long_url)
@@ -345,7 +372,9 @@ def save_page(db, principal, payload, *, headers=None):
                 page.created_by_user_id = user.id
             action = "bio.updated" if page else "bio.created"
             if page is None:
-                page = BioPage(workspace_id=workspace.id, created_by_user_id=user.id)
+                page = BioPage(
+                    workspace_id=workspace.id, created_by_user_id=user.id
+                )
                 db.add(page)
             page.handle, page.display_name, page.bio = (
                 payload.handle,
@@ -362,7 +391,9 @@ def save_page(db, principal, payload, *, headers=None):
             for position, link in enumerate(payload.links):
                 row = old_codes.get(link.short_code)
                 if row is None:
-                    destination = str(URLCreate(long_url=link.long_url).long_url)
+                    destination = str(
+                        URLCreate(long_url=link.long_url).long_url
+                    )
                     code = URLRepository().create_with_code(
                         db,
                         destination,
@@ -373,11 +404,15 @@ def save_page(db, principal, payload, *, headers=None):
                     )
                     row = db.scalar(
                         select(URL).where(
-                            URL.short_code == code, URL.workspace_id == workspace.id
+                            URL.short_code == code,
+                            URL.workspace_id == workspace.id,
                         )
                     )
                     enqueue_created(
-                        db, code, workspace_id=workspace.id, created_by_user_id=user.id
+                        db,
+                        code,
+                        workspace_id=workspace.id,
+                        created_by_user_id=user.id,
                     )
                     probation(db, code, destination, user, workspace.id)
                     changed_codes.append(code)
@@ -418,7 +453,9 @@ def save_page(db, principal, payload, *, headers=None):
 
 def set_disabled(db, handle, disabled):
     page = db.scalar(
-        select(BioPage).where(BioPage.handle == handle_value(handle)).with_for_update()
+        select(BioPage)
+        .where(BioPage.handle == handle_value(handle))
+        .with_for_update()
     )
     if page is None:
         raise ValueError("Page not found")

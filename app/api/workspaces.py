@@ -3,20 +3,35 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select, update
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Request
+from fastapi import Response
+from pydantic import BaseModel
+from pydantic import Field
+from pydantic import field_validator
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.auth import get_principal, require_permission
-from app.api.principal import Principal, Role
+from app.api.auth import get_principal
+from app.api.auth import require_permission
+from app.api.principal import Principal
+from app.api.principal import Role
 from app.db.database import get_db
 from app.models.api_key import APIKey
-from app.models.identity import User, Workspace, WorkspaceInvite, WorkspaceMember
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceInvite
+from app.models.identity import WorkspaceMember
 from app.services.api_keys import utcnow
 from app.services.data_rights import disable_user_links
-from app.services.entitlements import WorkspaceUsage, resolve_plan, workspace_usage
+from app.services.entitlements import resolve_plan
+from app.services.entitlements import workspace_usage
+from app.services.entitlements import WorkspaceUsage
 from app.services.trust import audit
 
 router = APIRouter()
@@ -134,7 +149,11 @@ def create_workspace(
     if principal.auth_method != "user" or principal.user_id is None:
         raise HTTPException(403, "User authentication required")
     user = db.get(User, principal.user_id)
-    if user is None or user.suspended_at is not None or user.deleted_at is not None:
+    if (
+        user is None
+        or user.suspended_at is not None
+        or user.deleted_at is not None
+    ):
         raise HTTPException(401, "User unavailable")
     row = Workspace(name=payload.name, slug=payload.slug)
     try:
@@ -177,7 +196,9 @@ def members(
                 "role": row.role,
                 "created_at": row.created_at,
                 "email": (
-                    user.email if user and principal.allows("keys:manage") else None
+                    user.email
+                    if user and principal.allows("keys:manage")
+                    else None
                 ),
                 "display_name": (
                     user.display_name
@@ -204,7 +225,10 @@ def invite(
     workspace = workspace_for(db, principal, workspace_id, lock=True)
     from app.services.entitlements import enforce_members
 
-    if db.get(WorkspaceInvite, (principal.workspace_id, payload.email)) is not None:
+    if (
+        db.get(WorkspaceInvite, (principal.workspace_id, payload.email))
+        is not None
+    ):
         raise HTTPException(409, "Invite already pending")
     enforce_members(db, workspace)
     row = WorkspaceInvite(
@@ -230,7 +254,8 @@ def change_member(
     role: Role | None,
 ) -> None:
     # Lock the WORKSPACE first, serializing changes to different owner rows too.
-    # PostgreSQL READ COMMITTED sees the preceding writer's committed owner count.
+    # PostgreSQL READ COMMITTED sees the preceding writer's committed
+    # owner count.
     workspace_for(db, principal, workspace_id, lock=True)
     row = db.scalar(
         select(WorkspaceMember).where(
@@ -337,7 +362,8 @@ def delete_account(
 ):
     if principal.user_id is None:
         raise HTTPException(403, "User authentication required")
-    # Creation and suspension also lock user before workspace: avoid lock inversion.
+    # Creation and suspension also lock user before workspace: avoid lock
+    # inversion.
     db.scalar(
         select(User)
         .where(User.id == principal.user_id)
@@ -346,10 +372,13 @@ def delete_account(
     )
     memberships = list(
         db.scalars(
-            select(WorkspaceMember).where(WorkspaceMember.user_id == principal.user_id)
+            select(WorkspaceMember).where(
+                WorkspaceMember.user_id == principal.user_id
+            )
         )
     )
-    # Same workspace lock as member removal, deterministic order across workspaces.
+    # Same workspace lock as member removal, deterministic order across
+    # workspaces.
     for membership in sorted(memberships, key=lambda row: row.workspace_id):
         db.scalar(
             select(Workspace)
@@ -374,14 +403,17 @@ def delete_account(
             if owners == 1 and member_count != 1:
                 db.rollback()
                 raise HTTPException(
-                    409, "Transfer workspace ownership before deleting your account"
+                    409,
+                    "Transfer workspace ownership before deleting your account",
                 )
     user = db.get(User, principal.user_id)
     if user is None or user.deleted_at is not None:
         raise HTTPException(401, "Invalid credentials")
     user.deleted_at = utcnow()
     disable_user_links(db, user.id, user.id)
-    audit(db, principal.workspace_id, "account.deleted", user.id, user.id, user.id)
+    audit(
+        db, principal.workspace_id, "account.deleted", user.id, user.id, user.id
+    )
     db.execute(
         update(APIKey)
         .where(APIKey.created_by_user_id == principal.user_id)
@@ -437,7 +469,8 @@ async def put_bio(
 ):
     from pydantic import ValidationError
 
-    from app.services.bio_pages import BioInput, save_page
+    from app.services.bio_pages import BioInput
+    from app.services.bio_pages import save_page
 
     response.headers["Cache-Control"] = "no-store"
     try:

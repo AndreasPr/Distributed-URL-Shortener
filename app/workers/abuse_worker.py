@@ -1,11 +1,12 @@
-"""Relay committed creation events, classify offline, commit before acknowledging."""
+"""Relay committed creation events, classify offline, commit before\
+ acknowledging."""
 
 import base64
+from datetime import timezone
 import logging
 import signal
-import time
-from datetime import timezone
 from threading import Event as StopEvent
+import time
 from uuid import UUID
 
 from opentelemetry import trace
@@ -18,14 +19,20 @@ from app.abuse.persistence import store
 from app.core.config import settings
 from app.db.database import SessionLocal
 from app.events import create_event_bus
-from app.events.base import Delivery, EventBus
-from app.events.models import DeadLetter, URLCreatedEvent
+from app.events.base import Delivery
+from app.events.base import EventBus
+from app.events.models import DeadLetter
+from app.events.models import URLCreatedEvent
 from app.models.url import URL
-from app.models.url_verdict import AbuseOutbox, URLVerdict
-from app.observability.context import event_span, inject_context, wire_context
+from app.models.url_verdict import AbuseOutbox
+from app.models.url_verdict import URLVerdict
+from app.observability.context import event_span
+from app.observability.context import inject_context
+from app.observability.context import wire_context
 from app.observability.logging import configure_logging_with_tracing
 from app.observability.metrics import abuse_queue_size
-from app.observability.tracing import init_tracing, shutdown_tracing
+from app.observability.tracing import init_tracing
+from app.observability.tracing import shutdown_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +75,9 @@ class AbuseWorker:
                         URLCreatedEvent(
                             short_code=row.short_code,
                             event_id=UUID(row.event_id),
-                            occurred_at=row.created_at.replace(tzinfo=timezone.utc),
+                            occurred_at=row.created_at.replace(
+                                tzinfo=timezone.utc
+                            ),
                             trace_context=inject_context(),
                         ),
                     )
@@ -80,17 +89,22 @@ class AbuseWorker:
 
     def process(self, message: Delivery) -> None:
         with event_span(
-            "abuse.process", wire_context(message.payload), trace.SpanKind.CONSUMER
+            "abuse.process",
+            wire_context(message.payload),
+            trace.SpanKind.CONSUMER,
         ):
             try:
                 event = URLCreatedEvent.from_wire(message.payload)
             except (ValidationError, ValueError):
-                # Invalid wire data has no recoverable DB work. Preserve for inspection.
+                # Invalid wire data has no recoverable DB work. Preserve for
+                # inspection.
                 self.bus.publish(
                     settings.ABUSE_DLQ_TOPIC,
                     DeadLetter(
                         source_topic=message.topic,
-                        payload_base64=base64.b64encode(message.payload).decode(),
+                        payload_base64=base64.b64encode(
+                            message.payload
+                        ).decode(),
                         error="invalid_creation_event",
                         attempts=1,
                         trace_context=inject_context(),
@@ -99,13 +113,21 @@ class AbuseWorker:
                 self.bus.ack([message])
                 return
             try:
-                url = self.db.query(URL).filter_by(short_code=event.short_code).first()
+                url = (
+                    self.db.query(URL)
+                    .filter_by(short_code=event.short_code)
+                    .first()
+                )
                 existing = (
                     self.db.query(URLVerdict)
                     .filter_by(short_code=event.short_code)
                     .first()
                 )
-                if url is not None and url.deleted_at is None and existing is None:
+                if (
+                    url is not None
+                    and url.deleted_at is None
+                    and existing is None
+                ):
                     long_url = url.long_url
                     self.db.rollback()  # No open transaction during inference.
                     result = self.classifier.classify(long_url)
@@ -120,11 +142,14 @@ class AbuseWorker:
                 raise
 
     def metrics(self) -> None:
-        abuse_queue_size.labels("outbox").set(self.db.query(AbuseOutbox).count())
+        abuse_queue_size.labels("outbox").set(
+            self.db.query(AbuseOutbox).count()
+        )
         self.db.rollback()
         lag = self.bus.lag()
         backlog = lag.get(
-            "uncommitted", lag.get("unread", float("nan")) + lag.get("pending", 0)
+            "uncommitted",
+            lag.get("unread", float("nan")) + lag.get("pending", 0),
         )
         self.lag_value = backlog
         abuse_queue_size.labels("broker").set(backlog)

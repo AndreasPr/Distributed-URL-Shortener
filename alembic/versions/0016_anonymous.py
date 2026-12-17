@@ -21,7 +21,11 @@ def origin_check(values):
 def upgrade():
     origin_check("'human','api','agent','anonymous'")
     op.execute(
-        f"INSERT INTO workspaces(id,name,slug,plan) VALUES ('{workspace()}','Anonymous system','_anonymous_system','free')"
+        (
+            f"INSERT INTO workspaces(id,name,slug,plan) VALUES "
+            f"('{workspace()}','Anonymous "
+            f"system','_anonymous_system','free')"
+        )
     )
 
 

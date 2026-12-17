@@ -1,18 +1,20 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from unittest.mock import Mock
 
-import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+import pytest
 from redis.exceptions import ConnectionError
 
 import app.api.routes as routes
 import app.cache.redis_client as cache
-import app.main as main
-import app.services.url_service as service_module
 from app.db.database import get_db
+import app.main as main
 from app.models.url import URL
 from app.schemas.url_schema import URLCreate
+import app.services.url_service as service_module
 
 
 @pytest.mark.parametrize(
@@ -114,13 +116,16 @@ def test_invalid_alias(alias):
 @pytest.mark.parametrize("alias", ["abc", "A_9-x", "a" * 32])
 def test_valid_alias(alias):
     assert (
-        URLCreate(long_url="https://example.com", custom_alias=alias).custom_alias
+        URLCreate(
+            long_url="https://example.com", custom_alias=alias
+        ).custom_alias
         == alias
     )
 
 
 @pytest.mark.parametrize(
-    "expiry", ["2020-01-01T00:00:00Z", "2099-01-01T00:00:00", "nonsense", 9999999999]
+    "expiry",
+    ["2020-01-01T00:00:00Z", "2099-01-01T00:00:00", "nonsense", 9999999999],
 )
 def test_invalid_expiry(expiry):
     with pytest.raises(ValidationError):
@@ -137,6 +142,7 @@ def test_expiry_normalized_to_utc():
 @pytest.fixture
 def client(db_session, monkeypatch, auth_key):
     from cache_fakes import FakeRedis
+
     fake = Mock()
     fake.eval.side_effect = FakeRedis().eval
     fake.get.return_value = None
@@ -161,7 +167,11 @@ def create(client, **kwargs):
 
 def test_alias_create_conflict_delete_and_list(client, db_session):
     alias = "x" * 32
-    assert create(client, custom_alias=alias).json() == {"short_code": alias, "created_via": "api", "agent_label": None}
+    assert create(client, custom_alias=alias).json() == {
+        "short_code": alias,
+        "created_via": "api",
+        "agent_label": None,
+    }
     assert create(client, custom_alias=alias).status_code == 409
     assert client.get("/" + alias, follow_redirects=False).status_code == 307
     assert len(client.get("/urls").json()) == 1
@@ -183,16 +193,18 @@ def test_expired_cache_hit_returns_410(client, db_session):
     code = create(client, expires_at=expiry.isoformat()).json()["short_code"]
     assert client.get("/" + code, follow_redirects=False).status_code == 307
     publication = next(
-        call for call in cache.redis_client.eval.call_args_list if call.args[1] == 2
+        call
+        for call in cache.redis_client.eval.call_args_list
+        if call.args[1] == 2
     )
     deadline = publication.args[-1]
     assert deadline <= int(expiry.timestamp() * 1000)
     assert deadline > int(datetime.now(timezone.utc).timestamp() * 1000)
     cache.redis_client.get.return_value = "https://example.com/path"
     row = db_session.query(URL).one()
-    row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
-        seconds=1
-    )
+    row.expires_at = datetime.now(timezone.utc).replace(
+        tzinfo=None
+    ) - timedelta(seconds=1)
     db_session.commit()
     assert client.get("/" + code, follow_redirects=False).status_code == 410
     assert client.delete("/urls/" + code).status_code == 204
@@ -223,7 +235,9 @@ def test_openapi_documents_fields_and_statuses(client):
     spec = client.get("/openapi.json").json()
     fields = spec["components"]["schemas"]["URLCreate"]["properties"]
     assert {"long_url", "custom_alias", "expires_at"} <= fields.keys()
-    assert {"409", "422"} <= spec["paths"]["/shorten"]["post"]["responses"].keys()
+    assert {"409", "422"} <= spec["paths"]["/shorten"]["post"][
+        "responses"
+    ].keys()
     assert "410" in spec["paths"]["/{code}"]["get"]["responses"]
     assert "200" not in spec["paths"]["/{code}"]["get"]["responses"]
     assert "204" in spec["paths"]["/urls/{code}"]["delete"]["responses"]
@@ -253,7 +267,9 @@ def test_numeric_string_expiry_rejected():
 def test_no_redirect_if_expiry_passes_during_click_publication(
     client, db_session, monkeypatch
 ):
-    code = create(client, expires_at="2099-01-01T00:00:00Z").json()["short_code"]
+    code = create(client, expires_at="2099-01-01T00:00:00Z").json()[
+        "short_code"
+    ]
 
     class AfterExpiry(datetime):
         @classmethod
@@ -263,7 +279,9 @@ def test_no_redirect_if_expiry_passes_during_click_publication(
     def expire_during_publish(_):
         monkeypatch.setattr(service_module, "datetime", AfterExpiry)
 
-    monkeypatch.setattr(service_module, "publish_click_event", expire_during_publish)
+    monkeypatch.setattr(
+        service_module, "publish_click_event", expire_during_publish
+    )
     assert client.get("/" + code, follow_redirects=False).status_code == 410
 
 
@@ -292,7 +310,8 @@ def test_far_expiry_cache_is_capped_at_jittered_ttl(monkeypatch):
 def test_postgresql_alias_races_and_delete_lock(postgres, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from pathlib import Path
-    from threading import Barrier, Event
+    from threading import Barrier
+    from threading import Event
 
     from sqlalchemy import select
     from sqlalchemy.orm import Session
@@ -300,7 +319,8 @@ def test_postgresql_alias_races_and_delete_lock(postgres, monkeypatch):
     from alembic import command
     from alembic.config import Config
     from app.models.analytics import Analytics
-    from app.repositories.url_repository import AliasTakenError, URLRepository
+    from app.repositories.url_repository import AliasTakenError
+    from app.repositories.url_repository import URLRepository
     from app.services.url_service import URLService
 
     cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
@@ -314,7 +334,9 @@ def test_postgresql_alias_races_and_delete_lock(postgres, monkeypatch):
         with Session(postgres) as session:
             barrier.wait(timeout=10)
             try:
-                return URLService().shorten(session, "https://example.com/", alias)
+                return URLService().shorten(
+                    session, "https://example.com/", alias
+                )
             except AliasTakenError:
                 return "conflict"
 
@@ -371,10 +393,14 @@ def test_expiry_equal_to_now_is_rejected(monkeypatch):
 
     monkeypatch.setattr(schema, "datetime", FrozenDateTime)
     with pytest.raises(ValidationError, match="future"):
-        URLCreate(long_url="https://example.com", expires_at="2030-01-01T00:00:00Z")
+        URLCreate(
+            long_url="https://example.com", expires_at="2030-01-01T00:00:00Z"
+        )
 
 
-def test_subsecond_remaining_lifetime_does_not_populate_cache(db_session, monkeypatch):
+def test_subsecond_remaining_lifetime_does_not_populate_cache(
+    db_session, monkeypatch
+):
     class FrozenDateTime(datetime):
         @classmethod
         def now(cls, tz=None):
@@ -398,6 +424,7 @@ def test_subsecond_remaining_lifetime_does_not_populate_cache(db_session, monkey
     )
     db_session.commit()
     assert (
-        service_module.URLService().resolve(db_session, "abc") == "https://example.com/"
+        service_module.URLService().resolve(db_session, "abc")
+        == "https://example.com/"
     )
     service_module.set_cache.assert_not_called()

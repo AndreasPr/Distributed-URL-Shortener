@@ -2,18 +2,19 @@
 
 from unittest.mock import Mock
 
-import pytest
 from fastapi.testclient import TestClient
-from redis.exceptions import ConnectionError, TimeoutError
+import pytest
+from redis.exceptions import ConnectionError
+from redis.exceptions import TimeoutError
 from starlette.middleware.cors import CORSMiddleware
 
-import app.main as main
 import app.api.routes as routes
 import app.cache.redis_client as cache
-import app.services.url_service as url_service
 from app.core.config import settings
 from app.db.database import get_db
+import app.main as main
 from app.middleware.rate_limiter import rate_limit_middleware
+import app.services.url_service as url_service
 
 
 @pytest.fixture
@@ -34,7 +35,9 @@ def client(monkeypatch, db_session, auth_key):
     main.app.dependency_overrides[get_db] = lambda: db_session
     main.app.dependency_overrides[routes.get_health_db] = lambda: db_session
     try:
-        with TestClient(main.app, headers={"X-API-Key": auth_key[1]}) as test_client:
+        with TestClient(
+            main.app, headers={"X-API-Key": auth_key[1]}
+        ) as test_client:
             yield test_client
     finally:
         main.app.dependency_overrides = previous
@@ -56,7 +59,12 @@ def test_middleware_and_metrics(client):
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-Workspace-ID"],
+        allow_headers=[
+            "Content-Type",
+            "X-API-Key",
+            "Authorization",
+            "X-Workspace-ID",
+        ],
         expose_headers=[
             "RateLimit-Limit",
             "RateLimit-Remaining",
@@ -91,7 +99,8 @@ def test_rate_limiter_is_registered():
 
 def test_main_routes(client):
     response = client.post(
-        "/shorten", json={"long_url": "https://example.com/private?token=secret"}
+        "/shorten",
+        json={"long_url": "https://example.com/private?token=secret"},
     )
     assert response.status_code == 200
     assert set(response.json()) == {"short_code", "created_via", "agent_label"}
@@ -100,7 +109,10 @@ def test_main_routes(client):
     code = response.json()["short_code"]
     response = client.get("/" + code, follow_redirects=False)
     assert response.status_code == 307
-    assert response.headers["location"] == "https://example.com/private?token=secret"
+    assert (
+        response.headers["location"]
+        == "https://example.com/private?token=secret"
+    )
     url_service.publish_click_event.assert_called_once_with(code)
     response = client.get("/urls")
     assert response.status_code == 200
@@ -129,9 +141,13 @@ def test_main_routes(client):
         ("/analytics/code", routes.analytics_service, "get_analytics"),
     ],
 )
-def test_service_failures_are_503(client, monkeypatch, caplog, path, service, method):
+def test_service_failures_are_503(
+    client, monkeypatch, caplog, path, service, method
+):
     monkeypatch.setattr(
-        service, method, Mock(side_effect=RuntimeError("sensitive connection details"))
+        service,
+        method,
+        Mock(side_effect=RuntimeError("sensitive connection details")),
     )
     response = client.get(path)
     assert response.status_code == 503
@@ -143,7 +159,9 @@ def test_service_failures_are_503(client, monkeypatch, caplog, path, service, me
 
 
 @pytest.mark.parametrize("dependency", ["db", "redis", "both"])
-def test_health_dependency_failures(client, db_session, monkeypatch, dependency):
+def test_health_dependency_failures(
+    client, db_session, monkeypatch, dependency
+):
     if dependency in ("db", "both"):
         monkeypatch.setattr(
             db_session, "execute", Mock(side_effect=RuntimeError("offline"))
@@ -155,7 +173,9 @@ def test_health_dependency_failures(client, db_session, monkeypatch, dependency)
     assert response.json() == {
         "status": "degraded",
         "db": "unreachable" if dependency in ("db", "both") else "reachable",
-        "redis": "unreachable" if dependency in ("redis", "both") else "reachable",
+        "redis": (
+            "unreachable" if dependency in ("redis", "both") else "reachable"
+        ),
     }
 
 
@@ -179,9 +199,9 @@ def test_livez_does_not_touch_dependencies(client):
 
 @pytest.mark.parametrize("error", [ConnectionError, TimeoutError])
 def test_redirect_falls_back_on_redis_read_failure(client, error):
-    code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
-        "short_code"
-    ]
+    code = client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    ).json()["short_code"]
     cache.redis_client.get.side_effect = error("offline")
     response = client.get("/" + code, follow_redirects=False)
     assert response.status_code == 307
@@ -198,7 +218,8 @@ def test_redis_health_read_failures(client, method):
 def test_health_session_acquisition_failure(client, monkeypatch):
     def broken_db():
         raise RuntimeError("cannot create session")
-        yield  # This dependency must have the same generator interface as get_db.
+        # This dependency must have the same generator interface as get_db.
+        yield
 
     monkeypatch.setattr(routes, "get_db", broken_db)
     del main.app.dependency_overrides[routes.get_health_db]
@@ -227,13 +248,16 @@ def test_stopped_redis_never_makes_redirect_5xx_and_health_reports_breaker(
     client, monkeypatch
 ):
     from app.cache.circuit_breaker import CircuitBreaker
-    from app.observability.metrics import cache_errors_total, circuit_breaker_state
+    from app.observability.metrics import cache_errors_total
+    from app.observability.metrics import circuit_breaker_state
 
     clock = [0.0]
-    monkeypatch.setattr(cache, "breaker", CircuitBreaker(clock=lambda: clock[0]))
-    code = client.post("/shorten", json={"long_url": "https://example.com/"}).json()[
-        "short_code"
-    ]
+    monkeypatch.setattr(
+        cache, "breaker", CircuitBreaker(clock=lambda: clock[0])
+    )
+    code = client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    ).json()["short_code"]
     fake = cache.redis_client
     for name in ("get", "set", "delete", "eval", "ping", "dbsize"):
         getattr(fake, name).reset_mock()
@@ -293,11 +317,15 @@ def test_actual_stopped_redis_keeps_redirects_available(client, monkeypatch):
     redis = None
     try:
         port = (
-            subprocess.check_output(["docker", "port", name, "6379/tcp"], text=True)
+            subprocess.check_output(
+                ["docker", "port", name, "6379/tcp"], text=True
+            )
             .strip()
             .rsplit(":", 1)[1]
         )
-        monkeypatch.setattr(cache.settings, "REDIS_URL", f"redis://127.0.0.1:{port}/0")
+        monkeypatch.setattr(
+            cache.settings, "REDIS_URL", f"redis://127.0.0.1:{port}/0"
+        )
         redis = cache._create_client()
         for _ in range(100):
             try:
@@ -324,8 +352,14 @@ def test_actual_stopped_redis_keeps_redirects_available(client, monkeypatch):
             ["docker", "stop", "-t", "0", name], check=True, capture_output=True
         )
         for _ in range(5):
-            assert client.get("/" + code, follow_redirects=False).status_code == 307
-            assert client.get("/missing", follow_redirects=False).status_code == 404
+            assert (
+                client.get("/" + code, follow_redirects=False).status_code
+                == 307
+            )
+            assert (
+                client.get("/missing", follow_redirects=False).status_code
+                == 404
+            )
         response = client.get("/health")
         assert response.status_code == 503
         assert response.json()["redis"] == "unreachable"
@@ -333,24 +367,32 @@ def test_actual_stopped_redis_keeps_redirects_available(client, monkeypatch):
     finally:
         if redis is not None:
             redis.close()
-        subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
+        subprocess.run(
+            ["docker", "rm", "-f", name], check=False, capture_output=True
+        )
 
 
 @pytest.mark.parametrize("allowed", [True, False])
 def test_bio_put_cors_preflight(client, allowed):
-    origin = settings.CORS_ORIGINS[0] if allowed else "https://untrusted.invalid"
+    origin = (
+        settings.CORS_ORIGINS[0] if allowed else "https://untrusted.invalid"
+    )
     response = client.options(
         "/workspaces/00000000-0000-0000-0000-000000000001/bio",
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "PUT",
-            "Access-Control-Request-Headers": "authorization,content-type,x-workspace-id",
+            "Access-Control-Request-Headers": (
+                "authorization,content-type," "x-workspace-id"
+            ),
         },
     )
     assert response.status_code == (200 if allowed else 400)
     if allowed:
         assert response.headers["access-control-allow-origin"] == origin
-        assert "PUT" in response.headers["access-control-allow-methods"].split(", ")
+        assert "PUT" in response.headers["access-control-allow-methods"].split(
+            ", "
+        )
         headers = response.headers["access-control-allow-headers"].lower()
         for header in ("authorization", "content-type", "x-workspace-id"):
             assert header in headers

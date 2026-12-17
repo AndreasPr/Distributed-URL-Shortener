@@ -4,9 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func
+from sqlalchemy import select
 
-from app.models.identity import User, WorkspaceMember
+from app.models.identity import User
+from app.models.identity import WorkspaceMember
 from app.services.user_auth import user_principal
 
 pytestmark = pytest.mark.integration
@@ -17,14 +19,18 @@ def test_concurrent_first_login_is_atomic(database):
 
     def login(_):
         with database() as db:
-            return user_principal(db, {"sub": subject, "email": "test@example.test"})
+            return user_principal(
+                db, {"sub": subject, "email": "test@example.test"}
+            )
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(login, range(8)))
     assert len({result.workspace_id for result in results}) == 1
     with database() as db:
         assert (
-            db.scalar(select(func.count()).select_from(User).where(User.id == subject))
+            db.scalar(
+                select(func.count()).select_from(User).where(User.id == subject)
+            )
             == 1
         )
         assert (
@@ -40,8 +46,8 @@ def test_concurrent_first_login_is_atomic(database):
 def test_hourly_email_budget_is_shared_across_sessions(database, monkeypatch):
     import time
 
-    import app.services.user_auth as service
     from app.core.config import settings
+    import app.services.user_auth as service
 
     subject = str(uuid4())
     calls = []
@@ -56,7 +62,9 @@ def test_hourly_email_budget_is_shared_across_sessions(database, monkeypatch):
 
     def login(_):
         with database() as db:
-            return user_principal(db, {"sub": subject}, token="placeholder-token")
+            return user_principal(
+                db, {"sub": subject}, token="placeholder-token"
+            )
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(login, range(8)))

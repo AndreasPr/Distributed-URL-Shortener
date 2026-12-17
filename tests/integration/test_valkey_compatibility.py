@@ -25,7 +25,9 @@ def test_valkey_streams_and_actual_rate_limit_lua():
     try:
         container.reload()
         port = int(
-            container.attrs["NetworkSettings"]["Ports"]["6379/tcp"][0]["HostPort"]
+            container.attrs["NetworkSettings"]["Ports"]["6379/tcp"][0][
+                "HostPort"
+            ]
         )
         client = redis.Redis(
             host="127.0.0.1",
@@ -65,10 +67,13 @@ def test_valkey_streams_and_actual_rate_limit_lua():
         assert client.xack("compat-stream", "compat-group", event_id) == 1
         assert client.xpending("compat-stream", "compat-group")["pending"] == 0
         results = [
-            client.eval(TOKEN_BUCKET_LUA, 1, "compat-bucket", 2, 0.01) for _ in range(3)
+            client.eval(TOKEN_BUCKET_LUA, 1, "compat-bucket", 2, 0.01)
+            for _ in range(3)
         ]
         assert [result[0] for result in results] == [1, 1, 0]
-        print("Valkey 8: XADD XGROUP CREATE XREADGROUP XAUTOCLAIM XACK EVAL PASS")
+        print(
+            "Valkey 8: XADD XGROUP CREATE XREADGROUP XAUTOCLAIM XACK EVAL PASS"
+        )
     finally:
         if client is not None:
             client.close()

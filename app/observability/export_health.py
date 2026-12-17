@@ -6,12 +6,15 @@ import threading
 import time
 from urllib.parse import unquote
 
-import requests
 from opentelemetry.instrumentation.utils import suppress_instrumentation
+import requests
 
 
 class ExportErrorThrottle(logging.Filter):
-    """One sanitized diagnostic per ten minutes across trace/metric exporters."""
+    (
+        "One sanitized diagnostic per ten minutes across "
+        "trace/metric exporters."
+    )
 
     def __init__(self, clock=time.monotonic):
         super().__init__()
@@ -38,13 +41,15 @@ class ExportErrorThrottle(logging.Filter):
 
 def install_export_throttle() -> None:
     throttle = ExportErrorThrottle()
-    # Filters on ancestor loggers do not filter child records. Attach to emitters.
+    # Filters on ancestor loggers do not filter child records. Attach to
+    # emitters.
     for name in (
         "opentelemetry.exporter.otlp.proto.http.trace_exporter",
         "opentelemetry.exporter.otlp.proto.http.metric_exporter",
         "opentelemetry.sdk._shared_internal",
         "opentelemetry.sdk.metrics._internal.export",
-        "opentelemetry.util.re",  # SDK header parser otherwise echoes invalid values.
+        # SDK header parser otherwise echoes invalid values.
+        "opentelemetry.util.re",
     ):
         logger = logging.getLogger(name)
         if not any(isinstance(f, ExportErrorThrottle) for f in logger.filters):
@@ -70,7 +75,8 @@ def startup_check(endpoint: str) -> str:
         }
         headers["Content-Type"] = "application/x-protobuf"
         try:
-            # Empty ExportTraceServiceRequest: no user data, one request, no retry.
+            # Empty ExportTraceServiceRequest: no user data, one request, no
+            # retry.
             with (
                 suppress_instrumentation(),
                 requests.post(
@@ -94,5 +100,7 @@ def startup_check(endpoint: str) -> str:
         except (requests.RequestException, ValueError):
             category = "unreachable"
     if category != "ok":
-        logging.getLogger(__name__).warning("OTLP startup check category=%s", category)
+        logging.getLogger(__name__).warning(
+            "OTLP startup check category=%s", category
+        )
     return category

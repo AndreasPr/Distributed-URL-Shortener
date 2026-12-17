@@ -1,6 +1,9 @@
-"""Atomic migration transaction and lock, including through transaction poolers."""
+"""Atomic migration transaction and lock, including through\
+ transaction poolers."""
 
-from sqlalchemy import create_engine, pool, text
+from sqlalchemy import create_engine
+from sqlalchemy import pool
+from sqlalchemy import text
 
 from alembic import command
 from alembic.config import Config
@@ -21,7 +24,8 @@ def migrate() -> None:
             connection.execute(text("SET LOCAL lock_timeout = '2000ms'"))
             # Transaction-scoped locks cannot leak to another pooler client.
             connection.execute(
-                text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK}
+                text("SELECT pg_advisory_xact_lock(:key)"),
+                {"key": MIGRATION_LOCK},
             )
             config = Config("alembic.ini")
             config.attributes["connection"] = connection

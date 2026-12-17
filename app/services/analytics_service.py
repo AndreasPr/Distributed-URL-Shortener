@@ -15,9 +15,16 @@ class AnalyticsService:
         self.url_repo = URLRepository()
 
     def get_analytics(
-        self, db: Session, short_code: str, *, workspace_id: str = DEFAULT_WORKSPACE_ID
+        self,
+        db: Session,
+        short_code: str,
+        *,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ):
-        if self.url_repo.get_by_code(db, short_code, workspace_id=workspace_id) is None:
+        if (
+            self.url_repo.get_by_code(db, short_code, workspace_id=workspace_id)
+            is None
+        ):
             raise URLNotFoundError(short_code)
         timestamps = self.repo.get_click_timestamps(
             db, short_code, workspace_id=workspace_id

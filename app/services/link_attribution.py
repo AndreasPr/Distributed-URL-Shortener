@@ -1,9 +1,10 @@
-"""Informational creation channel; never authorization, billing or abuse policy."""
+"""Informational creation channel; never authorization, billing or\
+ abuse policy."""
 
-import re
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+import re
+import unicodedata
 
 from app.api.principal import Principal
 
@@ -14,7 +15,10 @@ class Attribution:
     agent_label: str | None = None
 
     def fields(self) -> dict[str, str | None]:
-        return {"created_via": self.created_via, "agent_label": self.agent_label}
+        return {
+            "created_via": self.created_via,
+            "agent_label": self.agent_label,
+        }
 
 
 def sanitize_agent_label(value: str | None) -> str | None:
@@ -34,6 +38,7 @@ def creation_attribution(
         return Attribution("human")
     if headers is not None and headers.get("x-relaymark-client") == "mcp":
         return Attribution(
-            "agent", sanitize_agent_label(headers.get("x-relaymark-agent-label"))
+            "agent",
+            sanitize_agent_label(headers.get("x-relaymark-agent-label")),
         )
     return Attribution("api")

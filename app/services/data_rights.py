@@ -1,32 +1,34 @@
-"""Account export and repeatable retention cleanup; no provider admin credentials."""
+"""Account export and repeatable retention cleanup; no provider admin\
+ credentials."""
 
-import hashlib
 from datetime import timedelta
+import hashlib
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete
+from sqlalchemy import func
+from sqlalchemy import or_
+from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.cache.redis_client import invalidate_cache
 from app.models.analytics import Analytics
 from app.models.api_key import APIKey
-from app.models.identity import (
-    ANONYMOUS_WORKSPACE_ID,
-    User,
-    Workspace,
-    WorkspaceInvite,
-    WorkspaceMember,
-)
-from app.models.trust import (
-    AbuseReport,
-    AuditLog,
-    BioLink,
-    BioPage,
-    DailyCreation,
-    DeletedIdentity,
-    FeatureFlagEvent,
-)
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
+from app.models.identity import User
+from app.models.identity import Workspace
+from app.models.identity import WorkspaceInvite
+from app.models.identity import WorkspaceMember
+from app.models.trust import AbuseReport
+from app.models.trust import AuditLog
+from app.models.trust import BioLink
+from app.models.trust import BioPage
+from app.models.trust import DailyCreation
+from app.models.trust import DeletedIdentity
+from app.models.trust import FeatureFlagEvent
 from app.models.url import URL
-from app.models.url_verdict import AbuseOutbox, URLVerdict
+from app.models.url_verdict import AbuseOutbox
+from app.models.url_verdict import URLVerdict
 from app.services.api_keys import utcnow
 
 
@@ -36,7 +38,9 @@ def subject_hash(subject: str) -> str:
 
 def export_user(db: Session, user_id: str) -> dict:
     user = db.get(User, user_id)
-    urls = list(db.scalars(select(URL).where(URL.created_by_user_id == user_id)))
+    urls = list(
+        db.scalars(select(URL).where(URL.created_by_user_id == user_id))
+    )
     return {
         "user": {
             "id": user_id,
@@ -96,7 +100,9 @@ def export_user(db: Session, user_id: str) -> dict:
         "memberships": [
             {"workspace_id": row.workspace_id, "role": row.role}
             for row in db.scalars(
-                select(WorkspaceMember).where(WorkspaceMember.user_id == user_id)
+                select(WorkspaceMember).where(
+                    WorkspaceMember.user_id == user_id
+                )
             )
         ],
         "analytics": [
@@ -110,12 +116,21 @@ def export_user(db: Session, user_id: str) -> dict:
     }
 
 
-def disable_user_links(db: Session, user_id: str, actor_id: str | None = None) -> None:
+def disable_user_links(
+    db: Session, user_id: str, actor_id: str | None = None
+) -> None:
     from app.services.trust import audit
 
     for row in db.scalars(select(URL).where(URL.created_by_user_id == user_id)):
         row.deleted_at = utcnow()
-        audit(db, row.workspace_id, "link.disabled", actor_id, row.short_code, user_id)
+        audit(
+            db,
+            row.workspace_id,
+            "link.disabled",
+            actor_id,
+            row.short_code,
+            user_id,
+        )
         if row.short_code:
             invalidate_cache(row.short_code)
     for key in db.scalars(
@@ -123,7 +138,9 @@ def disable_user_links(db: Session, user_id: str, actor_id: str | None = None) -
             APIKey.created_by_user_id == user_id, APIKey.revoked_at.is_(None)
         )
     ):
-        audit(db, key.workspace_id, "key.revoked", actor_id, str(key.id), user_id)
+        audit(
+            db, key.workspace_id, "key.revoked", actor_id, str(key.id), user_id
+        )
     db.execute(
         update(APIKey)
         .where(APIKey.created_by_user_id == user_id)
@@ -134,7 +151,10 @@ def disable_user_links(db: Session, user_id: str, actor_id: str | None = None) -
 def purge_due(db: Session) -> int:
     expired = (
         select(URL.id)
-        .where(URL.workspace_id == ANONYMOUS_WORKSPACE_ID, URL.expires_at <= utcnow())
+        .where(
+            URL.workspace_id == ANONYMOUS_WORKSPACE_ID,
+            URL.expires_at <= utcnow(),
+        )
         .order_by(URL.expires_at)
         .limit(500)
     )
@@ -171,7 +191,9 @@ def purge_due(db: Session) -> int:
                 db.delete(page)
         db.flush()
         codes = list(
-            db.scalars(select(URL.short_code).where(URL.created_by_user_id == user.id))
+            db.scalars(
+                select(URL.short_code).where(URL.created_by_user_id == user.id)
+            )
         )
         for code in codes:
             if code:
@@ -180,8 +202,12 @@ def purge_due(db: Session) -> int:
             db.execute(delete(model).where(model.short_code.in_(codes)))
         db.execute(delete(URL).where(URL.created_by_user_id == user.id))
         db.execute(delete(APIKey).where(APIKey.created_by_user_id == user.id))
-        db.execute(delete(DailyCreation).where(DailyCreation.user_id == user.id))
-        db.execute(delete(WorkspaceMember).where(WorkspaceMember.user_id == user.id))
+        db.execute(
+            delete(DailyCreation).where(DailyCreation.user_id == user.id)
+        )
+        db.execute(
+            delete(WorkspaceMember).where(WorkspaceMember.user_id == user.id)
+        )
         db.execute(
             delete(WorkspaceInvite).where(
                 or_(
@@ -193,7 +219,10 @@ def purge_due(db: Session) -> int:
         db.execute(
             update(AuditLog)
             .where(
-                or_(AuditLog.actor_id == user.id, AuditLog.subject_user_id == user.id)
+                or_(
+                    AuditLog.actor_id == user.id,
+                    AuditLog.subject_user_id == user.id,
+                )
             )
             .values(actor_id=None, subject_user_id=None, target=None)
         )
@@ -216,11 +245,15 @@ def purge_due(db: Session) -> int:
         )
     )
     db.execute(
-        delete(AuditLog).where(AuditLog.created_at < utcnow() - timedelta(days=90))
+        delete(AuditLog).where(
+            AuditLog.created_at < utcnow() - timedelta(days=90)
+        )
     )
     # Same existing 90-day audit cutoff, above the immutable 30-day DB floor.
     # A bounded batch excludes every flag's latest event, including old ones.
-    latest = select(func.max(FeatureFlagEvent.id)).group_by(FeatureFlagEvent.flag)
+    latest = select(func.max(FeatureFlagEvent.id)).group_by(
+        FeatureFlagEvent.flag
+    )
     eligible = (
         select(FeatureFlagEvent.id)
         .where(
@@ -230,6 +263,8 @@ def purge_due(db: Session) -> int:
         .order_by(FeatureFlagEvent.id)
         .limit(100)
     )
-    db.execute(delete(FeatureFlagEvent).where(FeatureFlagEvent.id.in_(eligible)))
+    db.execute(
+        delete(FeatureFlagEvent).where(FeatureFlagEvent.id.in_(eligible))
+    )
     db.commit()
     return len(users)

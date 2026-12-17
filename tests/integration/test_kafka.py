@@ -20,7 +20,9 @@ def test_kafka_consumer_commits_only_after_database(
     database, kafka_service, monkeypatch
 ):
     monkeypatch.setattr(
-        settings, "KAFKA_BOOTSTRAP_SERVERS", kafka_service.get_bootstrap_server()
+        settings,
+        "KAFKA_BOOTSTRAP_SERVERS",
+        kafka_service.get_bootstrap_server(),
     )
     topic = "integration-" + uuid4().hex
     group = "integration-" + uuid4().hex
@@ -48,7 +50,9 @@ def test_kafka_consumer_commits_only_after_database(
             # A separate connection can see the row only AFTER COMMIT.
             with database() as db:
                 assert (
-                    db.query(Analytics).filter_by(event_id=str(event.event_id)).count()
+                    db.query(Analytics)
+                    .filter_by(event_id=str(event.event_id))
+                    .count()
                     == 1
                 )
             original_ack(messages)

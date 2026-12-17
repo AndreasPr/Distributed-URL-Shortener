@@ -1,6 +1,7 @@
 """Generate Kubernetes copies from canonical rules and dashboard sources."""
 
 from pathlib import Path
+
 import yaml
 
 

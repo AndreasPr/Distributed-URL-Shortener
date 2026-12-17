@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
+from sqlalchemy import text
 
 from alembic import command
 from alembic.config import Config
@@ -15,7 +16,9 @@ def test_migration_0010_roundtrip(pg_engine):
     with pg_engine.connect() as connection:
         transaction = connection.begin()
         try:
-            cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+            cfg = Config(
+                str(Path(__file__).resolve().parents[2] / "alembic.ini")
+            )
             cfg.attributes["connection"] = connection
             command.downgrade(cfg, "0009")
             connection.execute(
@@ -47,7 +50,12 @@ def test_migration_0010_roundtrip(pg_engine):
             command.downgrade(cfg, "0009")
             assert (
                 connection.scalar(
-                    text("SELECT long_url FROM urls WHERE short_code='migration-kept'")
+                    text(
+                        (
+                            "SELECT long_url FROM urls WHERE "
+                            "short_code='migration-kept'"
+                        )
+                    )
                 )
                 == "https://example.com"
             )
@@ -59,7 +67,9 @@ def test_migration_0010_roundtrip(pg_engine):
 
 def test_archive_real_cache_and_tags(stack):
     client = stack.client
-    response = client.post("/shorten", json={"long_url": "https://example.com/"})
+    response = client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    )
     assert response.status_code == 200
     code = response.json()["short_code"]
     assert client.get("/" + code, follow_redirects=False).status_code == 307
@@ -71,10 +81,13 @@ def test_archive_real_cache_and_tags(stack):
     assert response.json()["tags"] == ["news"]
     assert client.get("/" + code, follow_redirects=False).status_code == 404
     assert (
-        client.get("/urls", params={"status": "archived", "tag": "news"}).json()[0][
-            "short_code"
-        ]
+        client.get(
+            "/urls", params={"status": "archived", "tag": "news"}
+        ).json()[0]["short_code"]
         == code
     )
-    assert client.patch("/urls/" + code, json={"archived": False}).status_code == 200
+    assert (
+        client.patch("/urls/" + code, json={"archived": False}).status_code
+        == 200
+    )
     assert client.get("/" + code, follow_redirects=False).status_code == 307

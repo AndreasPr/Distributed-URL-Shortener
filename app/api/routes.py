@@ -1,28 +1,41 @@
+from collections.abc import Iterator
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import logging
 import os
 import re
-from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
-from typing import Literal, TypedDict
+from typing import Literal
+from typing import TypedDict
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Path
+from fastapi import Query
+from fastapi import Request
+from fastapi import Response
+from fastapi.responses import JSONResponse
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.abuse.persistence import LinkBlockedError, LinkWarningError, flagged, review
+from app.abuse.persistence import flagged
+from app.abuse.persistence import LinkBlockedError
+from app.abuse.persistence import LinkWarningError
+from app.abuse.persistence import review
 from app.abuse.schemas import ReviewRequest
-from app.api.auth import (
-    require_analytics,
-    require_edit,
-    require_keys,
-    require_platform_admin,
-    require_read,
-    require_write,
-)
+from app.api.auth import require_analytics
+from app.api.auth import require_edit
+from app.api.auth import require_keys
+from app.api.auth import require_platform_admin
+from app.api.auth import require_read
+from app.api.auth import require_write
 from app.api.principal import Principal
-from app.cache.redis_client import read_cache, redis_client
+from app.cache.redis_client import read_cache
+from app.cache.redis_client import redis_client
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.api_key import APIKey
@@ -31,22 +44,30 @@ from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.observability.metrics import record_redirect
 from app.repositories.url_repository import AliasTakenError
-from app.schemas.url_schema import (
-    BulkRequest,
-    URLCreate,
-    URLPatch,
-    URLResponse,
-    normalize_tag,
-)
+from app.schemas.url_schema import BulkRequest
+from app.schemas.url_schema import normalize_tag
+from app.schemas.url_schema import URLCreate
+from app.schemas.url_schema import URLPatch
+from app.schemas.url_schema import URLResponse
 from app.services import anonymous
 from app.services.activity_signals import signals
-from app.services.analytics_service import AnalyticsService, URLNotFoundError
-from app.services.api_keys import KeyScopeError, create_key, list_keys, revoke_key
+from app.services.analytics_service import AnalyticsService
+from app.services.analytics_service import URLNotFoundError
+from app.services.api_keys import create_key
+from app.services.api_keys import KeyScopeError
+from app.services.api_keys import list_keys
+from app.services.api_keys import revoke_key
 from app.services.bulk_links import run_bulk
-from app.services.feature_flags import FlagChange, admin_view, set_flag
-from app.services.link_attribution import Attribution, creation_attribution
-from app.services.url_service import LinkExpiredError, LinkPasswordRequired, URLService
-from app.services.usage import require_usage_admin, usage_snapshot
+from app.services.feature_flags import admin_view
+from app.services.feature_flags import FlagChange
+from app.services.feature_flags import set_flag
+from app.services.link_attribution import Attribution
+from app.services.link_attribution import creation_attribution
+from app.services.url_service import LinkExpiredError
+from app.services.url_service import LinkPasswordRequired
+from app.services.url_service import URLService
+from app.services.usage import require_usage_admin
+from app.services.usage import usage_snapshot
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -73,7 +94,9 @@ def create_short_url(
     key: Principal = Depends(require_write),
     db: Session = Depends(get_db),
 ):
-    from app.services.trust import consume_creation, creation_user, destination_denied
+    from app.services.trust import consume_creation
+    from app.services.trust import creation_user
+    from app.services.trust import destination_denied
 
     attribution = creation_attribution(key, request.headers)
     owner = creation_user(db, key)
@@ -124,7 +147,9 @@ def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
         raise
     except Exception:
         db.rollback()
-        raise anonymous.refuse("error", 503, "Temporarily unavailable", 30) from None
+        raise anonymous.refuse(
+            "error", 503, "Temporarily unavailable", 30
+        ) from None
     anonymous.counter.labels("created").inc()
     if features.score >= settings.ABUSE_GRAY_LOW:
         anonymous.counter.labels("flagged").inc()
@@ -135,7 +160,9 @@ def anonymous_create(payload: anonymous.Input, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/urls/bulk/validate", summary="Preview bulk rows without consuming quota")
+@router.post(
+    "/urls/bulk/validate", summary="Preview bulk rows without consuming quota"
+)
 def bulk_validate(
     req: BulkRequest,
     request: Request,
@@ -166,13 +193,19 @@ def analytics(
             db, short_code, workspace_id=key.workspace_id
         )
     except URLNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Analytics not found") from exc
+        raise HTTPException(
+            status_code=404, detail="Analytics not found"
+        ) from exc
     except Exception as exc:
         logger.exception("Failed to load analytics")
-        raise HTTPException(status_code=503, detail="Analytics unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="Analytics unavailable"
+        ) from exc
 
 
-@router.get("/urls", summary="List recent links, excluding soft-deleted entries")
+@router.get(
+    "/urls", summary="List recent links, excluding soft-deleted entries"
+)
 def list_urls(
     limit: int = Query(default=20, ge=1, le=100),
     q: str | None = Query(default=None, max_length=100),
@@ -203,7 +236,9 @@ def list_urls(
         )
     except Exception as exc:
         logger.exception("Failed to list URLs")
-        raise HTTPException(status_code=503, detail="URL listing unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="URL listing unavailable"
+        ) from exc
 
 
 def get_health_db() -> Iterator[Session | None]:
@@ -239,7 +274,9 @@ def health(request: Request, db: Session | None = Depends(get_health_db)):
         redis_status = "unreachable"
 
     overall_status = (
-        "ok" if db_status == "reachable" and redis_status == "reachable" else "degraded"
+        "ok"
+        if db_status == "reachable" and redis_status == "reachable"
+        else "degraded"
     )
 
     body: dict[str, object] = {
@@ -267,15 +304,21 @@ def health(request: Request, db: Session | None = Depends(get_health_db)):
 
 
 @router.get("/admin/usage")
-def admin_usage(principal=Depends(require_usage_admin), db: Session = Depends(get_db)):
-    return JSONResponse(usage_snapshot(db), headers={"Cache-Control": "no-store"})
+def admin_usage(
+    principal=Depends(require_usage_admin), db: Session = Depends(get_db)
+):
+    return JSONResponse(
+        usage_snapshot(db), headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get("/status")
 def reliability_status():
     from app.services.reliability import public_controls
 
-    return JSONResponse(public_controls(), headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        public_controls(), headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get("/livez")
@@ -306,7 +349,9 @@ def redis_health():
 
 @router.get("/urls/{code}", summary="Read a link in the current workspace")
 def get_url(
-    code: str, key: Principal = Depends(require_read), db: Session = Depends(get_db)
+    code: str,
+    key: Principal = Depends(require_read),
+    db: Session = Depends(get_db),
 ):
     rows = service.repo.list_recent(
         db, limit=1, workspace_id=key.workspace_id, status="all", code=code
@@ -335,7 +380,9 @@ def update_url(
     responses={404: {"description": "Missing or already deleted"}},
 )
 def delete_url(
-    code: str, key: Principal = Depends(require_edit), db: Session = Depends(get_db)
+    code: str,
+    key: Principal = Depends(require_edit),
+    db: Session = Depends(get_db),
 ):
     if not service.delete(
         db,
@@ -354,7 +401,9 @@ def delete_url(
 
 class KeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100, pattern=r".*\S.*")
-    scopes: list[Literal["read", "write", "admin"]] = Field(min_length=1, max_length=3)
+    scopes: list[Literal["read", "write", "admin"]] = Field(
+        min_length=1, max_length=3
+    )
 
 
 @router.post("/api-keys", status_code=201)
@@ -377,7 +426,9 @@ def new_key(
         )
     except KeyScopeError:
         db.rollback()
-        raise HTTPException(403, "Key scopes exceed creator membership") from None
+        raise HTTPException(
+            403, "Key scopes exceed creator membership"
+        ) from None
     return {
         "id": row.id,
         "name": row.name,
@@ -399,14 +450,20 @@ def admin_keys(
 @router.delete("/api-keys/{key_id}", status_code=204)
 @router.delete("/admin/keys/{key_id}", status_code=204)
 def admin_revoke(
-    key_id: int, key: Principal = Depends(require_keys), db: Session = Depends(get_db)
+    key_id: int,
+    key: Principal = Depends(require_keys),
+    db: Session = Depends(get_db),
 ):
-    if not revoke_key(db, key_id, workspace_id=key.workspace_id, actor_id=key.user_id):
+    if not revoke_key(
+        db, key_id, workspace_id=key.workspace_id, actor_id=key.user_id
+    ):
         raise HTTPException(404, "Key not found")
     return Response(status_code=204)
 
 
-@router.get("/admin/flagged", summary="Unreviewed suspicious and malicious links")
+@router.get(
+    "/admin/flagged", summary="Unreviewed suspicious and malicious links"
+)
 def admin_flagged(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -441,7 +498,9 @@ def url_status(
     db: Session = Depends(get_db),
 ):
     row = (
-        db.query(URL).filter_by(short_code=code, workspace_id=key.workspace_id).first()
+        db.query(URL)
+        .filter_by(short_code=code, workspace_id=key.workspace_id)
+        .first()
     )
     if row is None:
         raise HTTPException(404, "Not found")
@@ -455,13 +514,16 @@ def url_status(
         state = "deleted"
     elif row.archived_at is not None:
         state = "archived"
-    elif row.expires_at and row.expires_at.replace(tzinfo=timezone.utc) <= datetime.now(
-        timezone.utc
-    ):
+    elif row.expires_at and row.expires_at.replace(
+        tzinfo=timezone.utc
+    ) <= datetime.now(timezone.utc):
         state = "expired"
     elif verdict and (
         verdict.review_decision == "block"
-        or (verdict.verdict == "malicious" and verdict.review_decision != "allow")
+        or (
+            verdict.verdict == "malicious"
+            and verdict.review_decision != "allow"
+        )
     ):
         state = "blocked"
     return {
@@ -565,7 +627,10 @@ def patch_flag(
 
 @router.get("/bio/{handle}")
 def public_bio(
-    handle: str, request: Request, response: Response, db: Session = Depends(get_db)
+    handle: str,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
 ):
     import time
 
@@ -573,7 +638,8 @@ def public_bio(
 
     from app.api.trust import public_limit
     from app.cache import redis_client as cache
-    from app.services.bio_pages import count_view, public_view
+    from app.services.bio_pages import count_view
+    from app.services.bio_pages import public_view
 
     public_limit(request)
     try:
@@ -585,7 +651,9 @@ def public_bio(
     except Exception:
         count = 0
     if count > 120:
-        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": "60"})
+        raise HTTPException(
+            429, "Rate limit exceeded", headers={"Retry-After": "60"}
+        )
     try:
         page_id, data = public_view(db, handle)
     except HTTPException:

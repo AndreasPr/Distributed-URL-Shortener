@@ -2,7 +2,8 @@ import ipaddress
 import math
 import os
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 
 def local_origin(origin: str) -> bool:
@@ -32,7 +33,9 @@ def validate_production_redis_url(value: str) -> None:
         port = parsed.port
         allowed = bool(host) and parsed.scheme == "rediss"
         if parsed.scheme == "redis":
-            allowed = bool(re.fullmatch(r"red-[a-z0-9]{1,59}", host)) and port in {
+            allowed = bool(
+                re.fullmatch(r"red-[a-z0-9]{1,59}", host)
+            ) and port in {
                 None,
                 6379,
             }
@@ -49,7 +52,9 @@ def validate_production_redis_url(value: str) -> None:
 class Settings:
     try:
         FLAGS_CACHE_TTL_SECONDS = int(os.getenv("FLAGS_CACHE_TTL_SECONDS", "5"))
-        FLAGS_STATEMENT_TIMEOUT_MS = int(os.getenv("FLAGS_STATEMENT_TIMEOUT_MS", "500"))
+        FLAGS_STATEMENT_TIMEOUT_MS = int(
+            os.getenv("FLAGS_STATEMENT_TIMEOUT_MS", "500")
+        )
         if not (
             1 <= FLAGS_CACHE_TTL_SECONDS <= 60
             and 50 <= FLAGS_STATEMENT_TIMEOUT_MS <= 2000
@@ -61,11 +66,19 @@ class Settings:
         os.getenv("PASSWORD_LINKS_ENABLED", "true").lower() == "true"
     )
     try:
-        PASSWORD_FAILURE_THRESHOLD = int(os.getenv("PASSWORD_FAILURE_THRESHOLD", "5"))
+        PASSWORD_FAILURE_THRESHOLD = int(
+            os.getenv("PASSWORD_FAILURE_THRESHOLD", "5")
+        )
         PASSWORD_LOCK_SECONDS = int(os.getenv("PASSWORD_LOCK_SECONDS", "30"))
-        PASSWORD_MAX_LOCK_SECONDS = int(os.getenv("PASSWORD_MAX_LOCK_SECONDS", "900"))
-        PASSWORD_GLOBAL_PER_MINUTE = int(os.getenv("PASSWORD_GLOBAL_PER_MINUTE", "60"))
-        PASSWORD_VERIFY_CONCURRENCY = int(os.getenv("PASSWORD_VERIFY_CONCURRENCY", "2"))
+        PASSWORD_MAX_LOCK_SECONDS = int(
+            os.getenv("PASSWORD_MAX_LOCK_SECONDS", "900")
+        )
+        PASSWORD_GLOBAL_PER_MINUTE = int(
+            os.getenv("PASSWORD_GLOBAL_PER_MINUTE", "60")
+        )
+        PASSWORD_VERIFY_CONCURRENCY = int(
+            os.getenv("PASSWORD_VERIFY_CONCURRENCY", "2")
+        )
         if not (
             1 <= PASSWORD_FAILURE_THRESHOLD <= 20
             and 1 <= PASSWORD_LOCK_SECONDS <= PASSWORD_MAX_LOCK_SECONDS <= 900
@@ -79,8 +92,12 @@ class Settings:
         os.getenv("ANONYMOUS_SHORTEN_ENABLED", "false").lower() == "true"
     )
     try:
-        ANON_ATTEMPTS_PER_MINUTE = int(os.getenv("ANON_ATTEMPTS_PER_MINUTE", "60"))
-        ANON_CREATES_PER_MINUTE = int(os.getenv("ANON_CREATES_PER_MINUTE", "10"))
+        ANON_ATTEMPTS_PER_MINUTE = int(
+            os.getenv("ANON_ATTEMPTS_PER_MINUTE", "60")
+        )
+        ANON_CREATES_PER_MINUTE = int(
+            os.getenv("ANON_CREATES_PER_MINUTE", "10")
+        )
         ANON_DAILY_CAP = int(os.getenv("ANON_DAILY_CAP", "200"))
         if not (
             1 <= ANON_ATTEMPTS_PER_MINUTE <= 6000
@@ -99,9 +116,13 @@ class Settings:
         if FREE_BIO_PAGES != 1 or not 1 <= FREE_BIO_LINKS <= 100:
             raise ValueError()
     except ValueError:
-        raise ValueError("Bio limits require one page and 1–100 links") from None
+        raise ValueError(
+            "Bio limits require one page and 1–100 links"
+        ) from None
 
-    BULK_IMPORT_ENABLED = os.getenv("BULK_IMPORT_ENABLED", "true").lower() == "true"
+    BULK_IMPORT_ENABLED = (
+        os.getenv("BULK_IMPORT_ENABLED", "true").lower() == "true"
+    )
     BULK_IMPORT_MAX_ROWS = int(os.getenv("BULK_IMPORT_MAX_ROWS", "100"))
     BULK_RATE_CAPACITY = int(os.getenv("BULK_RATE_CAPACITY", "3"))
     BULK_RATE_REFILL = float(os.getenv("BULK_RATE_REFILL", "0.05"))
@@ -131,7 +152,9 @@ class Settings:
         for h in os.getenv("TURNSTILE_HOSTNAMES", "").split(",")
         if h.strip()
     )
-    PUBLIC_WEB_URL = os.getenv("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
+    PUBLIC_WEB_URL = os.getenv(
+        "PUBLIC_WEB_URL", "http://localhost:3000"
+    ).rstrip("/")
     PRODUCT_HOSTS = tuple(
         h.strip().lower().rstrip(".")
         for h in os.getenv("PRODUCT_HOSTS", "localhost,127.0.0.1").split(",")
@@ -168,7 +191,9 @@ class Settings:
     LLM_EXPLICIT = bool(os.getenv("LLM_PROVIDER"))
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "fake")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MIN_INTERVAL_SECONDS = float(os.getenv("GEMINI_MIN_INTERVAL_SECONDS", "5"))
+    GEMINI_MIN_INTERVAL_SECONDS = float(
+        os.getenv("GEMINI_MIN_INTERVAL_SECONDS", "5")
+    )
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "")
     OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "")
@@ -200,14 +225,19 @@ class Settings:
         "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318"
     )
     SIGNUPS_ENABLED = os.getenv("SIGNUPS_ENABLED", "true").lower() == "true"
-    LINK_CREATION_ENABLED = os.getenv("LINK_CREATION_ENABLED", "true").lower() == "true"
+    LINK_CREATION_ENABLED = (
+        os.getenv("LINK_CREATION_ENABLED", "true").lower() == "true"
+    )
     LLM_ENABLED = os.getenv("LLM_ENABLED", "true").lower() == "true"
     READ_ONLY_MODE = os.getenv("READ_ONLY_MODE", "false").lower() == "true"
     USAGE_DATABASE_LIMIT_BYTES = int(
         os.getenv("USAGE_DATABASE_LIMIT_BYTES", "500000000")
     )
-    USAGE_REDIS_LIMIT_BYTES = int(os.getenv("USAGE_REDIS_LIMIT_BYTES", "25000000"))
-    # Zero means no configured command/global link quota, not proof of unlimited use.
+    USAGE_REDIS_LIMIT_BYTES = int(
+        os.getenv("USAGE_REDIS_LIMIT_BYTES", "25000000")
+    )
+    # Zero means no configured command/global link quota, not proof of
+    # unlimited use.
     USAGE_REDIS_DAILY_COMMAND_LIMIT = int(
         os.getenv("USAGE_REDIS_DAILY_COMMAND_LIMIT", "0")
     )
@@ -254,9 +284,12 @@ class Settings:
         "RS256",
         "ES256",
     }:
-        raise ValueError("Only RS256 and ES256 are accepted asymmetric algorithms")
+        raise ValueError(
+            "Only RS256 and ES256 are accepted asymmetric algorithms"
+        )
     if any(
-        not math.isfinite(v) or v <= 0 for v in (JWKS_CACHE_TTL, JWKS_REFRESH_INTERVAL)
+        not math.isfinite(v) or v <= 0
+        for v in (JWKS_CACHE_TTL, JWKS_REFRESH_INTERVAL)
     ):
         raise ValueError("JWKS durations must be finite and positive")
     if AUTH_MODE == "supabase":
@@ -274,12 +307,15 @@ class Settings:
     MAX_REQUEST_BODY_BYTES = int(os.getenv("MAX_REQUEST_BODY_BYTES", "16384"))
     if MAX_REQUEST_BODY_BYTES <= 0:
         raise ValueError("MAX_REQUEST_BODY_BYTES must be positive")
-    # Accept DATABASE_URL or DB_URL for local Docker Desktop / Kubernetes deployments
+    # Accept DATABASE_URL or DB_URL for local Docker Desktop / Kubernetes
+    # deployments
     DB_URL: str = os.environ.get("DATABASE_URL") or os.environ.get(
         "DB_URL", "postgresql://user:pass@localhost:5433/url_db"
     )
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-    KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094")
+    KAFKA_BOOTSTRAP_SERVERS = os.getenv(
+        "KAFKA_BOOTSTRAP_SERVERS", "localhost:9094"
+    )
     EVENT_BUS = os.getenv(
         "EVENT_BUS", "redis_streams" if APP_ROLE == "all" else "kafka"
     )
@@ -330,7 +366,9 @@ class Settings:
     METRICS_PORT = int(os.getenv("METRICS_PORT", "0"))
     for network in TRUSTED_PROXIES:
         if ipaddress.ip_network(network, strict=False).prefixlen == 0:
-            raise ValueError("TRUSTED_PROXIES cannot contain unrestricted networks")
+            raise ValueError(
+                "TRUSTED_PROXIES cannot contain unrestricted networks"
+            )
     for rate in (
         AUTH_IP_RATE_CAPACITY,
         AUTH_IP_RATE_REFILL,
@@ -340,7 +378,9 @@ class Settings:
         REDIRECT_RATE_REFILL,
     ):
         if not math.isfinite(rate) or rate <= 0:
-            raise ValueError("Rate capacities/refill rates must be finite and positive")
+            raise ValueError(
+                "Rate capacities/refill rates must be finite and positive"
+            )
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.getenv(
@@ -374,11 +414,15 @@ class Settings:
         if any(local_origin(origin) for origin in CORS_ORIGINS):
             raise ValueError("Production CORS cannot contain localhost origins")
         if CLIENT_IP_MODE == "trusted_proxies" and not TRUSTED_PROXIES:
-            raise ValueError("Production requires explicit restricted TRUSTED_PROXIES")
+            raise ValueError(
+                "Production requires explicit restricted TRUSTED_PROXIES"
+            )
         for connection_url in (DB_URL, REDIS_URL):
             password = unquote(urlsplit(connection_url).password or "")
             if password and (
-                password.lower().startswith(("replace_", "replace-", "your_", "your-"))
+                password.lower().startswith(
+                    ("replace_", "replace-", "your_", "your-")
+                )
                 or password.lower()
                 in {
                     "pass",
@@ -392,13 +436,20 @@ class Settings:
                     "your-password",
                 }
             ):
-                raise ValueError("Production refuses default database/Redis passwords")
+                raise ValueError(
+                    "Production refuses default database/Redis passwords"
+                )
         if LLM_PROVIDER == "fake" and not os.getenv("LLM_DAILY_BUDGET"):
-            raise ValueError("Production fake LLM requires explicit LLM_DAILY_BUDGET")
+            raise ValueError(
+                "Production fake LLM requires explicit LLM_DAILY_BUDGET"
+            )
 
     if DB_URL.startswith("sqlite"):
         raise ValueError(
-            "SQLite is not supported; configure Postgres via DB_URL or DATABASE_URL."
+            (
+                "SQLite is not supported; configure Postgres via "
+                "DB_URL or DATABASE_URL."
+            )
         )
 
 

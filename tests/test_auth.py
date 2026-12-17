@@ -2,17 +2,20 @@ import hashlib
 import json
 from unittest.mock import Mock
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-import app.main as main
 from app.core.config import settings
 from app.db.database import get_db
+import app.main as main
 from app.models.url import URL
-from app.services.api_keys import authenticate, create_key, list_keys, revoke_key
+from app.services.api_keys import authenticate
+from app.services.api_keys import create_key
+from app.services.api_keys import list_keys
+from app.services.api_keys import revoke_key
 
 
 @pytest.fixture
@@ -35,8 +38,9 @@ def client(db_session, monkeypatch):
 
 
 def test_key_hashing_metadata_and_revocation(db_session, monkeypatch):
-    import app.services.api_keys as service
     import hmac
+
+    import app.services.api_keys as service
 
     key, raw = create_key(db_session, "demo", ["read", "write"])
     assert len(raw) >= 40
@@ -50,7 +54,9 @@ def test_key_hashing_metadata_and_revocation(db_session, monkeypatch):
     assert authenticate(db_session, "invalid") is None
     assert compare.call_count == 2
     assert all(
-        len(value) == 64 for args in compare.call_args_list for value in args.args
+        len(value) == 64
+        for args in compare.call_args_list
+        for value in args.args
     )
     assert raw not in json.dumps(list_keys(db_session))
     assert "key_hash" not in list_keys(db_session)[0]
@@ -60,7 +66,9 @@ def test_key_hashing_metadata_and_revocation(db_session, monkeypatch):
     assert not revoke_key(db_session, 9999)
 
 
-@pytest.mark.parametrize("name,scopes", [("", ["read"]), ("ok", []), ("ok", ["root"])])
+@pytest.mark.parametrize(
+    "name,scopes", [("", ["read"]), ("ok", []), ("ok", ["root"])]
+)
 def test_key_invalid_creation(db_session, name, scopes):
     with pytest.raises(ValueError):
         create_key(db_session, name, scopes)
@@ -101,12 +109,19 @@ def test_scope_enforcement_and_creator(client, db_session, owned_key):
         ).status_code
         == 403
     )
-    assert client.get("/urls", headers={"X-API-Key": write_raw}).status_code == 403
     assert (
-        client.get("/analytics/missing", headers={"X-API-Key": write_raw}).status_code
+        client.get("/urls", headers={"X-API-Key": write_raw}).status_code == 403
+    )
+    assert (
+        client.get(
+            "/analytics/missing", headers={"X-API-Key": write_raw}
+        ).status_code
         == 403
     )
-    assert client.get("/admin/keys", headers={"X-API-Key": read_raw}).status_code == 403
+    assert (
+        client.get("/admin/keys", headers={"X-API-Key": read_raw}).status_code
+        == 403
+    )
     response = client.post(
         "/shorten",
         json={"long_url": "https://example.com"},
@@ -117,17 +132,24 @@ def test_scope_enforcement_and_creator(client, db_session, owned_key):
     assert db_session.scalar(
         select(URL).where(URL.short_code == code)
     ).created_by == str(write.id)
-    assert client.get("/urls", headers={"X-API-Key": read_raw}).status_code == 200
     assert (
-        client.get("/analytics/" + code, headers={"X-API-Key": read_raw}).status_code
+        client.get("/urls", headers={"X-API-Key": read_raw}).status_code == 200
+    )
+    assert (
+        client.get(
+            "/analytics/" + code, headers={"X-API-Key": read_raw}
+        ).status_code
         == 200
     )
     assert (
-        client.delete("/urls/" + code, headers={"X-API-Key": read_raw}).status_code
+        client.delete(
+            "/urls/" + code, headers={"X-API-Key": read_raw}
+        ).status_code
         == 403
     )
     assert (
-        client.get("/admin/keys", headers={"X-API-Key": admin_raw}).status_code == 200
+        client.get("/admin/keys", headers={"X-API-Key": admin_raw}).status_code
+        == 200
     )
     assert (
         client.delete(
@@ -135,9 +157,13 @@ def test_scope_enforcement_and_creator(client, db_session, owned_key):
         ).status_code
         == 204
     )
-    assert client.get("/urls", headers={"X-API-Key": write_raw}).status_code == 401
     assert (
-        client.delete("/urls/" + code, headers={"X-API-Key": admin_raw}).status_code
+        client.get("/urls", headers={"X-API-Key": write_raw}).status_code == 401
+    )
+    assert (
+        client.delete(
+            "/urls/" + code, headers={"X-API-Key": admin_raw}
+        ).status_code
         == 204
     )
 
@@ -147,7 +173,10 @@ def test_public_endpoints_and_openapi(client):
         assert client.get(path).status_code == 200
     assert client.get("/unknown", follow_redirects=False).status_code == 404
     spec = client.get("/openapi.json").json()
-    assert spec["components"]["securitySchemes"]["APIKeyHeader"]["name"] == "X-API-Key"
+    assert (
+        spec["components"]["securitySchemes"]["APIKeyHeader"]["name"]
+        == "X-API-Key"
+    )
     for path, method in [
         ("/shorten", "post"),
         ("/urls", "get"),
@@ -187,7 +216,9 @@ def test_write_limits_and_key_isolation(
         json={"long_url": "https://example.com"},
         headers={"X-API-Key": raw1},
     )
-    assert response.status_code == 429 and response.headers["retry-after"] == "1"
+    assert (
+        response.status_code == 429 and response.headers["retry-after"] == "1"
+    )
     assert response.headers["ratelimit-remaining"] == "0"
     assert (
         client.post(
@@ -197,7 +228,9 @@ def test_write_limits_and_key_isolation(
         ).status_code
         == 200
     )
-    assert all(raw1 not in key and raw2 not in key for key in isolated_cache.buckets)
+    assert all(
+        raw1 not in key and raw2 not in key for key in isolated_cache.buckets
+    )
 
 
 def test_delete_uses_template_bucket_not_code(
@@ -206,8 +239,14 @@ def test_delete_uses_template_bucket_not_code(
     monkeypatch.setattr(settings, "WRITE_RATE_CAPACITY", 1)
     isolated_cache.clock = lambda: 100.0
     _, raw = create_key(db_session, "writer", ["write"])
-    assert client.delete("/urls/first", headers={"X-API-Key": raw}).status_code == 404
-    assert client.delete("/urls/second", headers={"X-API-Key": raw}).status_code == 429
+    assert (
+        client.delete("/urls/first", headers={"X-API-Key": raw}).status_code
+        == 404
+    )
+    assert (
+        client.delete("/urls/second", headers={"X-API-Key": raw}).status_code
+        == 429
+    )
     assert len(isolated_cache.buckets) == 1
     assert "/urls/{code}" in next(iter(isolated_cache.buckets))
 
@@ -218,7 +257,8 @@ def test_redirects_share_ip_bucket_and_ignore_spoofed_headers(
     monkeypatch.setattr(settings, "REDIRECT_RATE_CAPACITY", 1)
     isolated_cache.clock = lambda: 100.0
     assert (
-        client.get("/first", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 404
+        client.get("/first", headers={"X-Forwarded-For": "1.2.3.4"}).status_code
+        == 404
     )
     response = client.get("/second", headers={"X-Forwarded-For": "5.6.7.8"})
     assert response.status_code == 429
@@ -242,10 +282,14 @@ def test_redis_failure_closes_writes_but_not_redirects(
         ).status_code
         == 503
     )
-    assert client.delete("/urls/abc", headers={"X-API-Key": raw}).status_code == 503
+    assert (
+        client.delete("/urls/abc", headers={"X-API-Key": raw}).status_code
+        == 503
+    )
     assert client.get("/abc", follow_redirects=False).status_code == 307
     assert (
-        db_session.scalar(select(URL).where(URL.short_code == "abc")).deleted_at is None
+        db_session.scalar(select(URL).where(URL.short_code == "abc")).deleted_at
+        is None
     )
 
 
@@ -259,13 +303,17 @@ def test_internal_metrics_not_exposed_on_api_port(monkeypatch):
         assert client.get("/metrics").status_code == 404
 
 
-def test_cli_prints_key_once_and_never_lists_hash(db_session, monkeypatch, capsys):
-    import app.cli as cli
+def test_cli_prints_key_once_and_never_lists_hash(
+    db_session, monkeypatch, capsys
+):
     from contextlib import nullcontext
+
+    import app.cli as cli
 
     monkeypatch.setattr(cli, "SessionLocal", lambda: nullcontext(db_session))
     monkeypatch.setattr(
-        "sys.argv", ["cli", "keys", "create", "--name", "demo", "--scopes", "read"]
+        "sys.argv",
+        ["cli", "keys", "create", "--name", "demo", "--scopes", "read"],
     )
     cli.main()
     created = json.loads(capsys.readouterr().out)
@@ -275,7 +323,9 @@ def test_cli_prints_key_once_and_never_lists_hash(db_session, monkeypatch, capsy
     cli.main()
     listed = capsys.readouterr().out
     assert raw not in listed and "key_hash" not in listed
-    monkeypatch.setattr("sys.argv", ["cli", "keys", "revoke", str(created["id"])])
+    monkeypatch.setattr(
+        "sys.argv", ["cli", "keys", "revoke", str(created["id"])]
+    )
     cli.main()
     assert raw not in capsys.readouterr().out
     assert authenticate(db_session, raw) is None

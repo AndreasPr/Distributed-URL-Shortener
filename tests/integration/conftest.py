@@ -1,14 +1,16 @@
-"""Disposable real services; never connect to the developer's Compose volumes."""
+"""Disposable real services; never connect to the developer's\
+ Compose volumes."""
 
-import time
 from pathlib import Path
 from threading import Thread
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 
-import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from alembic import command
@@ -29,7 +31,10 @@ def wait_for(predicate, timeout=10):
 
 @pytest.fixture(autouse=True)
 def isolated_cache():
-    """Override the root unit fixture: integration must NOT install FakeRedis."""
+    (
+        "Override the root unit fixture: integration must "
+        "NOT install FakeRedis."
+    )
     yield
 
 
@@ -58,7 +63,8 @@ def database(pg_engine):
     with pg_engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE daily_creations, audit_log, abuse_reports, denied_domains, "
+                "TRUNCATE daily_creations, audit_log, "
+                "abuse_reports, denied_domains, "
                 "deleted_identities, analytics, abuse_outbox, "
                 "url_verdicts, urls, api_keys "
                 "RESTART IDENTITY CASCADE"
@@ -78,18 +84,18 @@ def redis_service():
 @pytest.fixture
 def stack(database, redis_service, monkeypatch):
     import app.api.routes as routes
-    import app.cache.redis_client as cache
-    import app.db.database as db_module
-    import app.events.publisher as publisher_module
-    import app.main as main
-    import app.services.url_service as service
     from app.cache.circuit_breaker import CircuitBreaker
+    import app.cache.redis_client as cache
     from app.cache.singleflight import SingleFlight
     from app.core.config import settings
     from app.db.database import get_db
+    import app.db.database as db_module
     from app.events.publisher import BackgroundPublisher
+    import app.events.publisher as publisher_module
     from app.events.redis_streams import RedisStreamsEventBus
+    import app.main as main
     from app.services.api_keys import create_key
+    import app.services.url_service as service
 
     host = redis_service.get_container_host_ip()
     port = redis_service.get_exposed_port(6379)
@@ -121,7 +127,8 @@ def stack(database, redis_service, monkeypatch):
     publisher = BackgroundPublisher(factory=RedisStreamsEventBus)
     monkeypatch.setattr(main, "publisher", publisher)
     monkeypatch.setattr(publisher_module, "publisher", publisher)
-    # Exporters are outside this suite: don't send telemetry to a local/remote OTLP
+    # Exporters are outside this suite: don't send telemetry to a
+    # local/remote OTLP
     # endpoint. Real startup/shutdown and publisher lifecycle still execute.
     monkeypatch.setattr(main, "init_tracing", lambda **kw: None)
     monkeypatch.setattr(main, "shutdown_tracing", lambda: None)
@@ -134,7 +141,8 @@ def stack(database, redis_service, monkeypatch):
     main.app.dependency_overrides[get_db] = get_session
     main.app.dependency_overrides[routes.get_health_db] = get_session
     with database() as session:
-        from app.services.user_auth import DEMO_USERS, seed_demo_users
+        from app.services.user_auth import DEMO_USERS
+        from app.services.user_auth import seed_demo_users
 
         seed_demo_users(session)
         from datetime import timedelta
@@ -142,7 +150,9 @@ def stack(database, redis_service, monkeypatch):
         from app.models.identity import User
         from app.services.api_keys import utcnow
 
-        session.get(User, DEMO_USERS["owner"]).created_at = utcnow() - timedelta(days=2)
+        session.get(User, DEMO_USERS["owner"]).created_at = (
+            utcnow() - timedelta(days=2)
+        )
         session.commit()
         keys = {
             scope: create_key(
@@ -159,7 +169,9 @@ def stack(database, redis_service, monkeypatch):
         return worker
 
     try:
-        with TestClient(main.app, headers={"X-API-Key": keys["admin"]}) as client:
+        with TestClient(
+            main.app, headers={"X-API-Key": keys["admin"]}
+        ) as client:
             yield SimpleNamespace(
                 client=client,
                 db=database,
@@ -173,7 +185,9 @@ def stack(database, redis_service, monkeypatch):
         for worker, thread in workers:
             worker.stop.set()
             thread.join(8)
-            assert not thread.is_alive(), "Worker leaked beyond fixture teardown"
+            assert (
+                not thread.is_alive()
+            ), "Worker leaked beyond fixture teardown"
         main.app.dependency_overrides = previous
         publisher.close()
         redis.close()

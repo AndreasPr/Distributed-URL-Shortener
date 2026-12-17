@@ -3,7 +3,9 @@
 import argparse
 import json
 
-from eval.abuse.run import HERE, ROOT, markdown
+from eval.abuse.run import HERE
+from eval.abuse.run import markdown
+from eval.abuse.run import ROOT
 
 
 def cell(value):
@@ -17,9 +19,14 @@ def table_row(values):
 
 
 def update_report(path, generated):
-    """Replace only the synthetic block; preserve reviewed public measurements."""
+    (
+        "Replace only the synthetic block; preserve "
+        "reviewed public measurements."
+    )
     start, end = "<!-- synthetic-eval:start -->", "<!-- synthetic-eval:end -->"
-    previous = path.read_text() if path.exists() else "# Abuse evaluation results\n"
+    previous = (
+        path.read_text() if path.exists() else "# Abuse evaluation results\n"
+    )
     block = start + "\n" + generated + "\n" + end
     if start in previous and end in previous:
         before, tail = previous.split(start, 1)
@@ -37,7 +44,9 @@ def main():
     args = parser.parse_args()
     reports = [
         json.loads(
-            (HERE / "results" / f"{variant}-{args.provider}-test.json").read_text()
+            (
+                HERE / "results" / f"{variant}-{args.provider}-test.json"
+            ).read_text()
         )
         for variant in ("heuristics", "combined")
     ]
@@ -85,9 +94,16 @@ def main():
                     report["provider"] + " / " + report["model"],
                     *[
                         m[k]
-                        for k in ("precision", "recall", "f1", "false_positive_rate")
+                        for k in (
+                            "precision",
+                            "recall",
+                            "f1",
+                            "false_positive_rate",
+                        )
                     ],
-                    cell(m["median_latency_ms"]) + " / " + cell(m["p95_latency_ms"]),
+                    cell(m["median_latency_ms"])
+                    + " / "
+                    + cell(m["p95_latency_ms"]),
                     f"{m['llm_calls_made']} / {m['llm_attempts']}",
                     cell(m["input_tokens"]) + " / " + cell(m["output_tokens"]),
                     f"{i['correct']}/{i['n']}",

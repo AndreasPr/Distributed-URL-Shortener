@@ -1,9 +1,11 @@
 """Real FastAPI assembly + migrated PostgreSQL + Redis Streams and Lua."""
 
 import base64
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
+import time
 
 import pytest
 from sqlalchemy import text
@@ -11,10 +13,12 @@ from sqlalchemy import text
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from app.core.config import settings
-from app.events.models import ClickEvent, DeadLetter
+from app.events.models import ClickEvent
+from app.events.models import DeadLetter
 from app.events.redis_streams import RedisStreamsEventBus
 from app.models.analytics import Analytics
-from app.models.url import URL, Base
+from app.models.url import Base
+from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.workers.analytics_worker import AnalyticsWorker
 
@@ -39,11 +43,13 @@ def count(stack, code):
 def test_migrations_empty_postgres_matches_models(pg_engine):
     with pg_engine.connect() as connection:
         context = MigrationContext.configure(
-            connection, opts={"compare_type": True, "compare_server_default": True}
+            connection,
+            opts={"compare_type": True, "compare_server_default": True},
         )
         assert compare_metadata(context, Base.metadata) == []
         assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0016"
         )
         assert set(Base.metadata.tables) == {
             "feature_flags",
@@ -93,19 +99,29 @@ def test_shorten_redirect_idle_flush_analytics(stack, analytics_worker):
 def test_expiry_and_deletion_not_served_from_cache(stack):
     expiry = datetime.now(timezone.utc) + timedelta(seconds=2)
     code = shorten(stack, expires_at=expiry.isoformat())
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    )
     with stack.db() as db:
         row = db.query(URL).filter_by(short_code=code).one()
         assert row.expires_at is not None
     wait_for(lambda: datetime.now(timezone.utc) >= expiry, timeout=4)
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 410
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 410
+    )
     other = shorten(stack)
-    assert stack.client.get("/" + other, follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/" + other, follow_redirects=False).status_code == 307
+    )
     assert stack.redis.get(other) is not None
     assert stack.client.delete("/urls/" + other).status_code == 204
     assert stack.redis.get(other) is None
-    assert stack.client.get("/" + other, follow_redirects=False).status_code == 404
-    assert other not in {r["short_code"] for r in stack.client.get("/urls").json()}
+    assert (
+        stack.client.get("/" + other, follow_redirects=False).status_code == 404
+    )
+    assert other not in {
+        r["short_code"] for r in stack.client.get("/urls").json()
+    }
 
 
 def test_api_key_scopes_and_revocation(stack):
@@ -132,9 +148,16 @@ def test_api_key_scopes_and_revocation(stack):
         ).status_code
         == 403
     )
-    assert stack.client.get("/admin/activity/" + code, headers=read).status_code == 403
-    assert stack.client.get("/analytics/" + code, headers=write).status_code == 403
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/admin/activity/" + code, headers=read).status_code
+        == 403
+    )
+    assert (
+        stack.client.get("/analytics/" + code, headers=write).status_code == 403
+    )
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    )
     from app.models.api_key import APIKey
     from app.services.api_keys import revoke_key
 
@@ -156,22 +179,32 @@ def test_real_lua_atomic_burst_refill_and_isolation(stack):
     assert check_bucket("/shorten", "key:two", 5, 0.01).allowed
     assert check_bucket("/other", "key:one", 5, 0.01).allowed
     assert check_bucket("/refill", "key:one", 1, 10).allowed
-    wait_for(lambda: check_bucket("/refill", "key:one", 1, 10).allowed, timeout=2)
+    wait_for(
+        lambda: check_bucket("/refill", "key:one", 1, 10).allowed, timeout=2
+    )
 
 
 def test_http_rate_limit_headers_and_actual_signals(stack, monkeypatch):
     monkeypatch.setattr(settings, "WRITE_RATE_CAPACITY", 1)
     monkeypatch.setattr(settings, "WRITE_RATE_REFILL", 0.001)
     code = shorten(stack)
-    response = stack.client.post("/shorten", json={"long_url": "https://example.com/"})
+    response = stack.client.post(
+        "/shorten", json={"long_url": "https://example.com/"}
+    )
     assert response.status_code == 429
     assert int(response.headers["Retry-After"]) > 0
     assert response.headers["RateLimit-Remaining"] == "0"
-    assert not stack.redis.keys("activity:429:*")  # /shorten has no attributable code
+    assert not stack.redis.keys(
+        "activity:429:*"
+    )  # /shorten has no attributable code
     monkeypatch.setattr(settings, "REDIRECT_RATE_CAPACITY", 1)
     monkeypatch.setattr(settings, "REDIRECT_RATE_REFILL", 0.001)
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 429
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    )
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 429
+    )
     keys = stack.redis.keys("activity:429:" + code + ":*")
     assert len(keys) == 1 and int(stack.redis.get(keys[0])) == 1
     assert 0 < stack.redis.ttl(keys[0]) <= 3660
@@ -193,7 +226,11 @@ def test_duplicates_one_row_and_commit_before_ack(stack, monkeypatch):
     monkeypatch.setattr(consumer, "ack", verify_commit)
     stack.run_worker(
         AnalyticsWorker(
-            consumer, stack.db(), batch_size=100, flush_interval=0.15, backoff=0.01
+            consumer,
+            stack.db(),
+            batch_size=100,
+            flush_interval=0.15,
+            backoff=0.01,
         )
     )
     bus = RedisStreamsEventBus()
@@ -215,7 +252,8 @@ def test_duplicates_one_row_and_commit_before_ack(stack, monkeypatch):
 
 
 def test_poison_reaches_dlq_after_three_attempts(stack, analytics_worker):
-    # Real wire bytes, not a Pydantic object that would reject before publishing.
+    # Real wire bytes, not a Pydantic object that would reject before
+    # publishing.
     stack.redis.xadd(settings.EVENT_TOPIC, {"event": "not-json"})
     wait_for(lambda: stack.redis.xlen(settings.EVENT_DLQ_TOPIC) == 1)
     raw = stack.redis.xrange(settings.EVENT_DLQ_TOPIC)[0][1]["event"]
@@ -276,7 +314,9 @@ def test_worker_shutdown_flushes_batch(stack):
 
 def test_stopped_redis_redirect_falls_back_postgres(stack):
     code = shorten(stack)
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    )
     # Stop ONLY this test's container, never the developer's Compose Redis.
     stack.redis_service.get_wrapped_container().stop(timeout=1)
     started = time.monotonic()
@@ -302,12 +342,17 @@ def test_abuse_outbox_worker_review_enforcement_with_fake(stack, monkeypatch):
     from app.workers.abuse_worker import AbuseWorker
 
     provider = FakeProvider(
-        '{"verdict":"malicious","confidence":0.95,"reasons":["credential_path"]}',
+        (
+            '{"verdict":"malicious","confidence":0.95,"reasons'
+            '":["credential_path"]}'
+        ),
         limits=Limits(1, 10),
     )
     stack.run_worker(
         AbuseWorker(
-            RedisStreamsEventBus(), stack.db(), Classifier(factory=lambda: provider)
+            RedisStreamsEventBus(),
+            stack.db(),
+            Classifier(factory=lambda: provider),
         )
     )
     code = shorten(stack, long_url="https://example.com/login")
@@ -318,7 +363,9 @@ def test_abuse_outbox_worker_review_enforcement_with_fake(stack, monkeypatch):
 
     wait_for(classified)
     assert provider.limits.used == 1
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 451
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 451
+    )
     assert stack.redis.get(code) is None
     assert stack.client.get("/admin/flagged").status_code == 403
     monkeypatch.setattr(settings, "AUTH_MODE", "local")
@@ -338,7 +385,9 @@ def test_abuse_outbox_worker_review_enforcement_with_fake(stack, monkeypatch):
         ).status_code
         == 204
     )
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 307
+    )
     assert (
         stack.client.post(
             "/admin/flagged/" + code + "/review", json={"decision": "block"}
@@ -346,13 +395,16 @@ def test_abuse_outbox_worker_review_enforcement_with_fake(stack, monkeypatch):
         == 204
     )
     assert stack.redis.get(code) is None
-    assert stack.client.get("/" + code, follow_redirects=False).status_code == 451
+    assert (
+        stack.client.get("/" + code, follow_redirects=False).status_code == 451
+    )
 
 
 def test_public_health_and_bounded_workspace_list(stack):
     from uuid import uuid4
 
-    from app.models.identity import DEFAULT_WORKSPACE_ID, Workspace
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.models.identity import Workspace
 
     with stack.db() as db:
         foreign = str(uuid4())

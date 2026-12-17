@@ -26,11 +26,15 @@ def upgrade():
         "denied_domains",
         sa.Column("domain", sa.String(253), primary_key=True),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
     )
     op.create_table(
-        "deleted_identities", sa.Column("subject_hash", sa.String(64), primary_key=True)
+        "deleted_identities",
+        sa.Column("subject_hash", sa.String(64), primary_key=True),
     )
     op.create_table(
         "abuse_reports",
@@ -43,7 +47,9 @@ def upgrade():
             server_default="00000000000000000000000000000001",
         ),
         sa.Column(
-            "created_by_user_id", sa.Uuid(as_uuid=False), sa.ForeignKey("users.id")
+            "created_by_user_id",
+            sa.Uuid(as_uuid=False),
+            sa.ForeignKey("users.id"),
         ),
         sa.Column(
             "short_code",
@@ -53,7 +59,10 @@ def upgrade():
         ),
         sa.Column("category", sa.String(32), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
     )
     op.create_table(
@@ -71,7 +80,10 @@ def upgrade():
         sa.Column("target", sa.String(100)),
         sa.Column("details", sa.JSON(), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
     )
     if op.get_context().dialect.name == "postgresql":
@@ -86,7 +98,11 @@ def upgrade():
             op.execute(f'REVOKE ALL ON TABLE "{table}" FROM PUBLIC')
             for role in ("anon", "authenticated"):
                 op.execute(
-                    f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE {table} FROM {role}; END IF; END $$"
+                    (
+                        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                        f"WHERE rolname = '{role}') THEN REVOKE ALL ON TABLE "
+                        f"{table} FROM {role}; END IF; END $$"
+                    )
                 )
 
 

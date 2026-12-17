@@ -1,8 +1,9 @@
+from dataclasses import dataclass
+from datetime import datetime
+from datetime import timezone
 import json
 import logging
 import time
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from opentelemetry import trace
@@ -10,21 +11,23 @@ from pydantic import HttpUrl
 from sqlalchemy.orm import Session
 
 from app.abuse.heuristics import Features
-from app.abuse.persistence import enforce, enqueue_created
+from app.abuse.persistence import enforce
+from app.abuse.persistence import enqueue_created
 from app.api.principal import Principal
-from app.cache.redis_client import acquire_lock, get_cache
+from app.cache.redis_client import acquire_lock
+from app.cache.redis_client import get_cache
 from app.cache.redis_client import invalidate_cache as delete_cache
-from app.cache.redis_client import release_lock, set_cache
+from app.cache.redis_client import release_lock
+from app.cache.redis_client import set_cache
 from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
-from app.models.identity import ANONYMOUS_WORKSPACE_ID, DEFAULT_WORKSPACE_ID
-from app.observability.metrics import (
-    cache_fallback_total,
-    cache_lock_wait_total,
-    links_created_total,
-    negative_cache_hits_total,
-    track_shorten_latency,
-)
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
+from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.observability.metrics import cache_fallback_total
+from app.observability.metrics import cache_lock_wait_total
+from app.observability.metrics import links_created_total
+from app.observability.metrics import negative_cache_hits_total
+from app.observability.metrics import track_shorten_latency
 from app.repositories.url_repository import URLRepository
 from app.schemas.url_schema import URLPatch
 from app.services.code_generator import CodeGenerator
@@ -83,7 +86,9 @@ def _decode_cache(raw) -> Destination | None:
             return None
         if value.get("kind") == "url" and isinstance(value.get("url"), str):
             expiry = value.get("expires_at")
-            parsed = datetime.fromisoformat(expiry) if expiry is not None else None
+            parsed = (
+                datetime.fromisoformat(expiry) if expiry is not None else None
+            )
             if parsed is not None and parsed.tzinfo is not None:
                 return None
             return Destination(value["url"], parsed)
@@ -113,7 +118,8 @@ class URLService:
         anonymous_screen: Features | None = None,
     ) -> str:
         """Create a short URL and return the code."""
-        from app.services.link_passwords import hash_password, require_enabled
+        from app.services.link_passwords import hash_password
+        from app.services.link_passwords import require_enabled
 
         encoded = None
         if password is not None:
@@ -142,7 +148,9 @@ class URLService:
                 if encoded is not None:
                     from app.services.trust import audit
 
-                    row = self.repo.get_for_edit(db, code, workspace_id=workspace_id)
+                    row = self.repo.get_for_edit(
+                        db, code, workspace_id=workspace_id
+                    )
                     row.password_hash = encoded
                     row.password_set_at = datetime.now(timezone.utc).replace(
                         tzinfo=None
@@ -202,7 +210,10 @@ class URLService:
         acknowledged: bool = False,
         password_verified: bool = False,
     ) -> str | None:
-        """Coalesce overlapping requests without retaining an in-process cache."""
+        (
+            "Coalesce overlapping requests without retaining "
+            "an in-process cache."
+        )
         with tracer.start_as_current_span("url.resolve") as span:
             destination = loads.run(code, lambda: self._load(db, code))
             if destination.long_url is None:
@@ -216,7 +227,8 @@ class URLService:
                 return None
             self._check_expiry(lifecycle[1])
             protected = lifecycle[3]
-            from app.abuse.persistence import LinkBlockedError, LinkWarningError
+            from app.abuse.persistence import LinkBlockedError
+            from app.abuse.persistence import LinkWarningError
             from app.services.trust import destination_denied
 
             if destination_denied(db, destination.long_url):
@@ -243,7 +255,11 @@ class URLService:
             return entry
         # Positive hits retain Step 1.3's fail-closed deletion guarantee.
         lifecycle = self.repo.get_public_lifecycle(db, code)
-        if lifecycle is None or lifecycle[0] is not None or lifecycle[2] is not None:
+        if (
+            lifecycle is None
+            or lifecycle[0] is not None
+            or lifecycle[2] is not None
+        ):
             delete_cache(code)
             return Destination(None)
         return Destination(entry.long_url, lifecycle[1])
@@ -272,7 +288,11 @@ class URLService:
                 if cached is not None:
                     return cached
             row = self.repo.get_public_by_code(db, code)
-            if row is None or row.deleted_at is not None or row.archived_at is not None:
+            if (
+                row is None
+                or row.deleted_at is not None
+                or row.archived_at is not None
+            ):
                 result = Destination(None)
                 if token is not None:
                     set_cache(
@@ -292,12 +312,18 @@ class URLService:
             result = Destination(row.long_url, row.expires_at)
             if token is not None:
                 expiry_ms = (
-                    int(row.expires_at.replace(tzinfo=timezone.utc).timestamp() * 1000)
+                    int(
+                        row.expires_at.replace(tzinfo=timezone.utc).timestamp()
+                        * 1000
+                    )
                     if row.expires_at is not None
                     else None
                 )
                 # Do not populate an expired/subsecond entry.
-                if expiry_ms is None or expiry_ms - int(time.time() * 1000) >= 1000:
+                if (
+                    expiry_ms is None
+                    or expiry_ms - int(time.time() * 1000) >= 1000
+                ):
                     set_cache(
                         code,
                         json.dumps(
@@ -323,9 +349,9 @@ class URLService:
 
     @staticmethod
     def _check_expiry(expires_at: datetime | None) -> None:
-        if expires_at is not None and expires_at <= datetime.now(timezone.utc).replace(
-            tzinfo=None
-        ):
+        if expires_at is not None and expires_at <= datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None):
             raise LinkExpiredError("Link has expired")
 
     def delete(
@@ -338,7 +364,11 @@ class URLService:
         api_key_id: int | None = None,
     ) -> bool:
         if not self.repo.soft_delete(
-            db, code, workspace_id=workspace_id, user_id=user_id, api_key_id=api_key_id
+            db,
+            code,
+            workspace_id=workspace_id,
+            user_id=user_id,
+            api_key_id=api_key_id,
         ):
             return False
         db.commit()
@@ -355,10 +385,15 @@ class URLService:
             db,
             code,
             workspace_id=principal.workspace_id,
-            user_id=principal.user_id if not principal.allows("links:manage") else None,
+            user_id=(
+                principal.user_id
+                if not principal.allows("links:manage")
+                else None
+            ),
             api_key_id=(
                 principal.api_key_id
-                if not principal.allows("links:manage") and principal.user_id is None
+                if not principal.allows("links:manage")
+                and principal.user_id is None
                 else None
             ),
         )
@@ -366,21 +401,23 @@ class URLService:
             return False
         fields = patch.model_fields_set
         if "password" in fields:
-            from app.services.link_passwords import (
-                attempts,
-                hash_password,
-                require_enabled,
-            )
+            from app.services.link_passwords import attempts
+            from app.services.link_passwords import hash_password
+            from app.services.link_passwords import require_enabled
 
             if patch.password is not None:
                 require_enabled()
             encoded = (
-                hash_password(patch.password) if patch.password is not None else None
+                hash_password(patch.password)
+                if patch.password is not None
+                else None
             )
             attempts.clear(code, row.password_hash)
             row.password_hash = encoded
             row.password_set_at = (
-                datetime.now(timezone.utc).replace(tzinfo=None) if encoded else None
+                datetime.now(timezone.utc).replace(tzinfo=None)
+                if encoded
+                else None
             )
             audit(
                 db,
@@ -411,7 +448,9 @@ class URLService:
                 code,
                 row.created_by_user_id,
             )
-        if "archived" in fields and patch.archived != (row.archived_at is not None):
+        if "archived" in fields and patch.archived != (
+            row.archived_at is not None
+        ):
             row.archived_at = (
                 datetime.now(timezone.utc).replace(tzinfo=None)
                 if patch.archived
@@ -435,7 +474,9 @@ class URLService:
         try:
             publish_click_event(short_code)
         except Exception:
-            logger.exception("Failed to record click for short_code=%s", short_code)
+            logger.exception(
+                "Failed to record click for short_code=%s", short_code
+            )
 
     def list_recent_urls(
         self,

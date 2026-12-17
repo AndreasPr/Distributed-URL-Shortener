@@ -1,15 +1,17 @@
-"""Bounded JWT verification. No token-controlled URLs or algorithm/key fallback."""
+"""Bounded JWT verification. No token-controlled URLs or algorithm/key\
+ fallback."""
 
+from functools import lru_cache
 import json
 import threading
 import time
-from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
 import requests
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 from app.core.config import settings
 
@@ -20,7 +22,9 @@ class InvalidToken(Exception):
 
 
 class JWKSCache:
-    def __init__(self, url: str, ttl: float = 600, refresh_interval: float = 10):
+    def __init__(
+        self, url: str, ttl: float = 600, refresh_interval: float = 10
+    ):
         self.url = url
         self.ttl = ttl
         self.refresh_interval = refresh_interval
@@ -39,7 +43,10 @@ class JWKSCache:
                 self.next_refresh = now + self.refresh_interval
                 try:
                     with requests.get(
-                        self.url, timeout=(2, 3), allow_redirects=False, stream=True
+                        self.url,
+                        timeout=(2, 3),
+                        allow_redirects=False,
+                        stream=True,
                     ) as response:
                         response.raise_for_status()
                         raw = bytearray()
@@ -62,7 +69,12 @@ class JWKSCache:
                     }
                     self.keys = keys
                     self.expires = now + self.ttl
-                except (requests.RequestException, ValueError, KeyError, TypeError):
+                except (
+                    requests.RequestException,
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                ):
                     raise InvalidToken("jwks_unavailable") from None
             entry = self.keys.get(kid)
             if entry is None:
@@ -85,7 +97,8 @@ _local_signing_key: rsa.RSAPrivateKey | None = None
 
 def local_key() -> rsa.RSAPrivateKey:
     # Unlike lru_cache alone, this cannot generate different keys concurrently.
-    # Local demo only: restarting this single API process invalidates its tokens.
+    # Local demo only: restarting this single API process invalidates its
+    # tokens.
     global _local_signing_key
     with _local_key_lock:
         if _local_signing_key is None:

@@ -18,7 +18,9 @@ def test_anonymous_migration(pg_engine):
     with pg_engine.connect() as conn:
         tx = conn.begin()
         try:
-            cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+            cfg = Config(
+                str(Path(__file__).resolve().parents[2] / "alembic.ini")
+            )
             cfg.attributes["connection"] = conn
             command.downgrade(cfg, "0015")
             conn.execute(
@@ -30,20 +32,32 @@ def test_anonymous_migration(pg_engine):
             command.upgrade(cfg, "0016")
             assert (
                 conn.scalar(
-                    text("SELECT plan FROM workspaces WHERE id=:id"), {"id": SYSTEM}
+                    text("SELECT plan FROM workspaces WHERE id=:id"),
+                    {"id": SYSTEM},
                 )
                 == "free"
             )
             assert not conn.scalar(
-                text("SELECT count(*) FROM workspace_members WHERE workspace_id=:id"),
+                text(
+                    (
+                        "SELECT count(*) FROM workspace_members WHERE "
+                        "workspace_id=:id"
+                    )
+                ),
                 {"id": SYSTEM},
             )
             assert conn.scalar(
-                text("SELECT relrowsecurity FROM pg_class WHERE oid='urls'::regclass")
+                text(
+                    (
+                        "SELECT relrowsecurity FROM pg_class WHERE "
+                        "oid='urls'::regclass"
+                    )
+                )
             )
             conn.execute(
                 text(
-                    "INSERT INTO urls(short_code,long_url,created_via,workspace_id) "
+                    "INSERT INTO urls(short_code,long_url,created_via,"
+                    "workspace_id) "
                     "VALUES ('anon16','https://example.org','anonymous',:id)"
                 ),
                 {"id": SYSTEM},
@@ -57,14 +71,20 @@ def test_anonymous_migration(pg_engine):
                 )
             command.downgrade(cfg, "0015")
             assert not conn.scalar(
-                text("SELECT count(*) FROM workspaces WHERE id=:id"), {"id": SYSTEM}
+                text("SELECT count(*) FROM workspaces WHERE id=:id"),
+                {"id": SYSTEM},
             )
             assert not conn.scalar(
                 text("SELECT count(*) FROM urls WHERE short_code='anon16'")
             )
             assert (
                 conn.scalar(
-                    text("SELECT created_via FROM urls WHERE short_code='prior16'")
+                    text(
+                        (
+                            "SELECT created_via FROM urls WHERE "
+                            "short_code='prior16'"
+                        )
+                    )
                 )
                 == "human"
             )
@@ -97,7 +117,10 @@ def test_redis_windows(stack, monkeypatch):
         monkeypatch.setattr(stack.client._transport, "client", (peer, 50000))
         return stack.client.post(
             "/shorten/anonymous",
-            json={"turnstile_token": "fixture", "long_url": "https://example.org/"},
+            json={
+                "turnstile_token": "fixture",
+                "long_url": "https://example.org/",
+            },
             headers={"X-Forwarded-For": peer},
         )
 

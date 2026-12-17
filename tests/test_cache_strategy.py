@@ -1,25 +1,26 @@
-import json
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
-from threading import Barrier, Event
+from datetime import datetime
+from datetime import timezone
+import json
+from threading import Barrier
+from threading import Event
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from redis.exceptions import ConnectionError, TimeoutError
+from redis.exceptions import ConnectionError
+from redis.exceptions import TimeoutError
 
-import app.cache.redis_client as cache
-import app.services.url_service as service
 from app.cache.circuit_breaker import CircuitBreaker
+import app.cache.redis_client as cache
 from app.cache.singleflight import SingleFlight
-from app.observability.metrics import (
-    cache_errors_total,
-    cache_fallback_total,
-    cache_lock_wait_total,
-    circuit_breaker_state,
-    negative_cache_hits_total,
-)
+from app.observability.metrics import cache_errors_total
+from app.observability.metrics import cache_fallback_total
+from app.observability.metrics import cache_lock_wait_total
+from app.observability.metrics import circuit_breaker_state
+from app.observability.metrics import negative_cache_hits_total
+import app.services.url_service as service
 
 
 def row():
@@ -162,7 +163,9 @@ def test_many_cold_requests_share_one_database_read(
         ):
             time.sleep(0.001)
         release.set()
-        assert [f.result(timeout=5) for f in futures] == ["https://example.com/"] * 20
+        assert [f.result(timeout=5) for f in futures] == [
+            "https://example.com/"
+        ] * 20
     assert repo.get_public_by_code.call_count == 1
     assert service.loads._pending == {}
     assert service.publish_click_event.call_count == 20
@@ -188,7 +191,8 @@ def test_cross_process_lock_wait_rechecks_cache(monkeypatch):
         second = executor.submit(svc._load, Mock(), "same")
         deadline = time.monotonic() + 0.15
         while (
-            cache_lock_wait_total._value.get() == before and time.monotonic() < deadline
+            cache_lock_wait_total._value.get() == before
+            and time.monotonic() < deadline
         ):
             time.sleep(0.001)
         release.set()
@@ -199,7 +203,9 @@ def test_cross_process_lock_wait_rechecks_cache(monkeypatch):
     svc.repo.get_public_lifecycle.assert_called_once()
 
 
-def test_negative_caching_and_alias_creation_invalidation(db_session, monkeypatch):
+def test_negative_caching_and_alias_creation_invalidation(
+    db_session, monkeypatch
+):
     svc = service.URLService()
     original = svc.repo.get_public_by_code
     svc.repo.get_public_by_code = Mock(wraps=original)
@@ -218,7 +224,9 @@ def test_alias_creation_fences_an_inflight_negative_fill(db_session):
 
     def old_read(db, code):
         service.URLService().shorten(db, "https://example.com/", code)
-        return None  # Simulate a read that started before the creation committed.
+        return (
+            None  # Simulate a read that started before the creation committed.
+        )
 
     svc.repo.get_public_by_code = Mock(side_effect=old_read)
     assert svc.resolve(db_session, "new-alias") is None
@@ -291,7 +299,9 @@ def test_positive_cache_still_checks_deletion_and_database_failure(monkeypatch):
     assert svc.resolve(Mock(), "abc") == "https://example.com/"
     assert svc.repo.get_public_by_code.call_count == 1
     assert svc.repo.get_public_lifecycle.call_count == 3
-    svc.repo.get_public_lifecycle.side_effect = RuntimeError("database unavailable")
+    svc.repo.get_public_lifecycle.side_effect = RuntimeError(
+        "database unavailable"
+    )
     with pytest.raises(RuntimeError, match="database unavailable"):
         svc.resolve(Mock(), "abc")
     svc.repo.get_public_lifecycle.side_effect = None
@@ -359,14 +369,21 @@ def test_postgresql_stampede_executes_one_select(postgres, monkeypatch):
             assert [future.result(timeout=5) for future in futures] == [
                 "https://example.com/"
             ] * 12
-        # One destination load; each waiter must independently recheck lifecycle.
+        # One destination load; each waiter must independently recheck
+        # lifecycle.
         assert sum("urls.long_url" in sql for sql in selects) == 1
-        assert sum("urls.password_hash IS NOT NULL" in sql for sql in selects) == 12
+        assert (
+            sum("urls.password_hash IS NOT NULL" in sql for sql in selects)
+            == 12
+        )
     finally:
         event.remove(postgres, "before_cursor_execute", track)
 
 
 @pytest.fixture(autouse=True)
 def isolate_destination_policy(monkeypatch):
-    # These tests isolate cache concurrency; denylist behavior has its own DB tests.
-    monkeypatch.setattr("app.services.trust.destination_denied", lambda *args: False)
+    # These tests isolate cache concurrency; denylist behavior has its own
+    # DB tests.
+    monkeypatch.setattr(
+        "app.services.trust.destination_denied", lambda *args: False
+    )

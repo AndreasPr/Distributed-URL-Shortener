@@ -4,7 +4,8 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from alembic import command
@@ -17,7 +18,9 @@ def test_flag_migration_and_immutable_audit(pg_engine):
     with pg_engine.connect() as connection:
         tx = connection.begin()
         try:
-            cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+            cfg = Config(
+                str(Path(__file__).resolve().parents[2] / "alembic.ini")
+            )
             cfg.attributes["connection"] = connection
             command.downgrade(cfg, "0012")
             connection.execute(
@@ -28,7 +31,9 @@ def test_flag_migration_and_immutable_audit(pg_engine):
             )
             command.upgrade(cfg, "0013")
             assert (
-                connection.scalar(text("SELECT version_num FROM alembic_version"))
+                connection.scalar(
+                    text("SELECT version_num FROM alembic_version")
+                )
                 == "0013"
             )
             actor = str(uuid4())
@@ -41,8 +46,10 @@ def test_flag_migration_and_immutable_audit(pg_engine):
             ]:
                 connection.execute(
                     text(
-                        "INSERT INTO feature_flag_events(flag,old_value,new_value,"
-                        "reason,actor_user_id,created_at) VALUES (:name,true,false,"
+                        "INSERT INTO feature_flag_events(flag,old_value,ne"
+                        "w_value,"
+                        "reason,actor_user_id,created_at) VALUES "
+                        "(:name,true,false,"
                         "'private',:actor,CURRENT_TIMESTAMP - "
                         "(:age * INTERVAL '1 day'))"
                     ),
@@ -52,7 +59,10 @@ def test_flag_migration_and_immutable_audit(pg_engine):
                 text("SELECT id,flag FROM feature_flag_events ORDER BY id")
             ).all()
             for statement in [
-                f"UPDATE feature_flag_events SET reason='changed' WHERE id={ids[0].id}",
+                (
+                    f"UPDATE feature_flag_events SET reason='changed' "
+                    f"WHERE id={ids[0].id}"
+                ),
                 f"DELETE FROM feature_flag_events WHERE id={ids[2].id}",
                 f"DELETE FROM feature_flag_events WHERE id={ids[3].id}",
                 "TRUNCATE feature_flag_events",
@@ -61,14 +71,19 @@ def test_flag_migration_and_immutable_audit(pg_engine):
                     with connection.begin_nested():
                         connection.execute(text(statement))
             connection.execute(
-                text("DELETE FROM feature_flag_events WHERE id=:id"), {"id": ids[0].id}
+                text("DELETE FROM feature_flag_events WHERE id=:id"),
+                {"id": ids[0].id},
             )
             # Forty days is eligible for the trigger floor, not app retention.
             connection.execute(
-                text("DELETE FROM feature_flag_events WHERE id=:id"), {"id": ids[1].id}
+                text("DELETE FROM feature_flag_events WHERE id=:id"),
+                {"id": ids[1].id},
             )
             assert (
-                connection.scalar(text("SELECT count(*) FROM feature_flag_events")) == 3
+                connection.scalar(
+                    text("SELECT count(*) FROM feature_flag_events")
+                )
+                == 3
             )
             assert connection.scalar(
                 text(
@@ -89,7 +104,12 @@ def test_flag_migration_and_immutable_audit(pg_engine):
             )
             assert (
                 connection.scalar(
-                    text("SELECT count(*) FROM urls WHERE short_code='flag-migration'")
+                    text(
+                        (
+                            "SELECT count(*) FROM urls WHERE "
+                            "short_code='flag-migration'"
+                        )
+                    )
                 )
                 == 1
             )
@@ -105,8 +125,8 @@ def test_refresher_statement_timeout_returns_connection_and_stops(
 
     from sqlalchemy import event
 
-    import app.db.database as db_module
     from app.core.config import settings
+    import app.db.database as db_module
     from app.services.feature_flags import Snapshot
 
     monkeypatch.setattr(db_module, "SessionLocal", database)

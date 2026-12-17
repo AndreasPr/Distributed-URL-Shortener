@@ -1,7 +1,7 @@
 """Only the authenticated Supabase user endpoint attests email confirmation."""
 
-import json
 from datetime import datetime
+import json
 
 import requests
 
@@ -35,7 +35,11 @@ def confirmed_email(subject: str, token: str) -> tuple[str, bool] | None:
         if user["id"] != subject or user.get("is_anonymous") is True:
             raise ValueError("User identity mismatch")
         email = user["email"]
-        if not isinstance(email, str) or not 3 <= len(email) <= 320 or "@" not in email:
+        if (
+            not isinstance(email, str)
+            or not 3 <= len(email) <= 320
+            or "@" not in email
+        ):
             raise ValueError("Invalid email")
         timestamp = user.get("email_confirmed_at")
         verified = timestamp is not None
@@ -50,6 +54,7 @@ def confirmed_email(subject: str, token: str) -> tuple[str, bool] | None:
         ).inc()
         return email.lower(), verified
     except (requests.RequestException, ValueError, TypeError, KeyError):
-        # Keep the last trusted value. Never log response bodies, headers or tokens.
+        # Keep the last trusted value. Never log response bodies, headers or
+        # tokens.
         auth_email_verification_total.labels(result="failed").inc()
         return None

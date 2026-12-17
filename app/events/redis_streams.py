@@ -1,6 +1,10 @@
 from collections.abc import Callable
 from functools import wraps
-from typing import Any, ParamSpec, Protocol, TypeVar, cast
+from typing import Any
+from typing import cast
+from typing import ParamSpec
+from typing import Protocol
+from typing import TypeVar
 from uuid import uuid4
 
 from redis import Redis
@@ -31,7 +35,10 @@ def hosted_operation(fn: Callable[P, T]) -> Callable[P, T]:
 
 
 class StreamClient(Protocol):
-    """Synchronous subset; redis-py stubs also include async command return types."""
+    (
+        "Synchronous subset; redis-py stubs also include "
+        "async command return types."
+    )
 
     def xadd(self, name: str, fields: dict[str, str]) -> object: ...
 
@@ -94,7 +101,8 @@ class RedisStreamsEventBus:
 
     @hosted_operation
     def publish(self, topic: str, event: Event) -> None:
-        # No automatic trim: trimming pending records can lose unprocessed events.
+        # No automatic trim: trimming pending records can lose unprocessed
+        # events.
         self.client.xadd(topic, {"event": event.model_dump_json()})
 
     @hosted_operation
@@ -132,12 +140,16 @@ class RedisStreamsEventBus:
             count=limit,
             block=max(1, min(200, int(timeout * 1000))),
         )
-        return [message for _, batch in records for message in self._decode(batch)]
+        return [
+            message for _, batch in records for message in self._decode(batch)
+        ]
 
     @hosted_operation
     def ack(self, messages: list[Delivery]) -> None:
         if messages:
-            self.client.xack(self.topic, self.group, *(m.receipt for m in messages))
+            self.client.xack(
+                self.topic, self.group, *(m.receipt for m in messages)
+            )
 
     @hosted_operation
     def lag(self) -> dict[str, float]:
@@ -148,7 +160,9 @@ class RedisStreamsEventBus:
         }
         for group in self.client.xinfo_groups(self.topic):
             name = group["name"]
-            if (name.decode() if isinstance(name, bytes) else name) == self.group:
+            if (
+                name.decode() if isinstance(name, bytes) else name
+            ) == self.group:
                 # Redis can report unknown lag after deletions or arbitrary IDs.
                 # NaN prevents an old gauge value from masquerading as current.
                 result["unread"] = (

@@ -1,10 +1,13 @@
 """Protect runtime behavior touched while adding static typing."""
 
-import logging
 import json
+import logging
 
 import pytest
-from sqlalchemy import TIMESTAMP, Integer, String, Text
+from sqlalchemy import Integer
+from sqlalchemy import String
+from sqlalchemy import Text
+from sqlalchemy import TIMESTAMP
 
 from app.models.analytics import Analytics
 from app.models.url import URL

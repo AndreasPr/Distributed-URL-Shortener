@@ -1,10 +1,14 @@
 """Versioned wire envelopes; W3C traceparent is carried without baggage."""
 
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
+from uuid import uuid4
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime
+from pydantic import BaseModel
+from pydantic import Field
 
 
 class Event(BaseModel):
@@ -19,7 +23,9 @@ class Event(BaseModel):
 
 class ClickEvent(Event):
     event_type: Literal["url.clicked"] = "url.clicked"
-    short_code: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+    short_code: str = Field(
+        min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_-]+$"
+    )
 
     @classmethod
     def from_wire(cls, payload: bytes) -> "ClickEvent":
@@ -48,7 +54,9 @@ class DeadLetter(Event):
 
 class URLCreatedEvent(Event):
     event_type: Literal["url.created"] = "url.created"
-    short_code: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+    short_code: str = Field(
+        min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_-]+$"
+    )
 
     @classmethod
     def from_wire(cls, payload: bytes) -> "URLCreatedEvent":

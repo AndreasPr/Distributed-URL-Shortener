@@ -1,19 +1,27 @@
 """Read-only, best-effort measurements. Unknown provider usage is never zero."""
 
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
-from fastapi import Depends, HTTPException, Request
-from sqlalchemy import func, select, text
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Request
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.auth import get_principal, require_platform_admin
+from app.api.auth import get_principal
+from app.api.auth import require_platform_admin
 from app.api.principal import Principal
-from app.cache.redis_client import read_cache, redis_client
+from app.cache.redis_client import read_cache
+from app.cache.redis_client import redis_client
 from app.core.config import settings
 from app.db.database import get_db
 from app.llm.limits import GLOBAL_LIMITS
 from app.models.api_key import APIKey
-from app.models.identity import ANONYMOUS_WORKSPACE_ID, User
+from app.models.identity import ANONYMOUS_WORKSPACE_ID
+from app.models.identity import User
 from app.models.url import URL
 
 
@@ -26,9 +34,12 @@ def require_usage_admin(
         return require_platform_admin(request, principal)
     key = db.get(APIKey, principal.api_key_id)
     user = (
-        db.get(User, key.created_by_user_id) if key and key.created_by_user_id else None
+        db.get(User, key.created_by_user_id)
+        if key and key.created_by_user_id
+        else None
     )
-    # get_principal already authenticates digest, revocation and current membership.
+    # get_principal already authenticates digest, revocation and current
+    # membership.
     if (
         not key
         or key.revoked_at is not None
@@ -44,7 +55,9 @@ def require_usage_admin(
     return principal
 
 
-def measurement(name: str, used, limit: int, unit: str, *, estimated=False) -> dict:
+def measurement(
+    name: str, used, limit: int, unit: str, *, estimated=False
+) -> dict:
     return {
         "name": name,
         "used": used,
@@ -53,7 +66,9 @@ def measurement(name: str, used, limit: int, unit: str, *, estimated=False) -> d
         "estimated": estimated,
         "status": "ok" if used is not None else "unavailable",
         "percent": (
-            round(100 * used / limit, 2) if used is not None and limit > 0 else None
+            round(100 * used / limit, 2)
+            if used is not None and limit > 0
+            else None
         ),
     }
 
@@ -72,18 +87,24 @@ def usage_snapshot(db: Session) -> dict:
                 select(func.count())
                 .select_from(URL)
                 .where(
-                    URL.deleted_at.is_(None), URL.workspace_id != ANONYMOUS_WORKSPACE_ID
+                    URL.deleted_at.is_(None),
+                    URL.workspace_id != ANONYMOUS_WORKSPACE_ID,
                 )
             )
             or 0
         )
         grouped = (
             select(func.count(URL.id).label("count"))
-            .where(URL.deleted_at.is_(None), URL.workspace_id != ANONYMOUS_WORKSPACE_ID)
+            .where(
+                URL.deleted_at.is_(None),
+                URL.workspace_id != ANONYMOUS_WORKSPACE_ID,
+            )
             .group_by(URL.workspace_id)
             .subquery()
         )
-        largest_workspace = int(db.scalar(select(func.max(grouped.c.count))) or 0)
+        largest_workspace = int(
+            db.scalar(select(func.max(grouped.c.count))) or 0
+        )
     except Exception:
         db.rollback()
     info = None
@@ -111,7 +132,10 @@ def usage_snapshot(db: Session) -> dict:
         "redis_commands_per_second_estimate": command_rate,
         "limits": [
             measurement(
-                "database_bytes", db_size, settings.USAGE_DATABASE_LIMIT_BYTES, "bytes"
+                "database_bytes",
+                db_size,
+                settings.USAGE_DATABASE_LIMIT_BYTES,
+                "bytes",
             ),
             measurement(
                 "redis_memory_bytes",
@@ -126,7 +150,9 @@ def usage_snapshot(db: Session) -> dict:
                 "commands/day",
                 estimated=True,
             ),
-            measurement("llm_daily_requests", llm_used, llm_budget, "requests/day"),
+            measurement(
+                "llm_daily_requests", llm_used, llm_budget, "requests/day"
+            ),
             measurement(
                 "active_links", links, settings.USAGE_TOTAL_LINK_LIMIT, "links"
             ),
@@ -139,7 +165,13 @@ def usage_snapshot(db: Session) -> dict:
         ],
         "limitations": [
             "LLM usage resets on process restart. Zero budget disables calls.",
-            "Redis daily commands extrapolates recent server rate, not billing usage.",
-            "Render hours/bandwidth and Grafana usage require dashboard checks.",
+            (
+                "Redis daily commands extrapolates recent server "
+                "rate, not billing usage."
+            ),
+            (
+                "Render hours/bandwidth and Grafana usage require "
+                "dashboard checks."
+            ),
         ],
     }

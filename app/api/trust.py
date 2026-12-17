@@ -5,37 +5,49 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Query
+from fastapi import Request
+from fastapi import Response
+from pydantic import BaseModel
+from pydantic import Field
+from pydantic import field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.abuse.heuristics import analyze
 from app.abuse.persistence import LinkBlockedError
-from app.api.auth import get_principal, require_permission, require_platform_admin
+from app.api.auth import get_principal
+from app.api.auth import require_permission
+from app.api.auth import require_platform_admin
 from app.api.principal import Principal
 from app.api.workspaces import workspace_for
 from app.cache.redis_client import invalidate_cache
 from app.core.config import settings
 from app.db.database import get_db
-from app.middleware.rate_limiter import check_bucket, client_ip
+from app.middleware.rate_limiter import check_bucket
+from app.middleware.rate_limiter import client_ip
 from app.models.identity import User
-from app.models.trust import AbuseReport, AuditLog, DeniedDomain
+from app.models.trust import AbuseReport
+from app.models.trust import AuditLog
+from app.models.trust import DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.schemas.url_schema import PasswordInput
 from app.services import link_passwords as passwords
 from app.services.api_keys import utcnow
-from app.services.data_rights import disable_user_links, export_user
-from app.services.trust import audit, destination_denied
+from app.services.data_rights import disable_user_links
+from app.services.data_rights import export_user
+from app.services.trust import audit
+from app.services.trust import destination_denied
 from app.services.turnstile import verify_captcha
-from app.services.url_service import (
-    LinkExpiredError,
-    LinkPasswordRequired,
-    LinkReviewRequired,
-    URLService,
-)
+from app.services.url_service import LinkExpiredError
+from app.services.url_service import LinkPasswordRequired
+from app.services.url_service import LinkReviewRequired
+from app.services.url_service import URLService
 
 router = APIRouter()
 
@@ -52,7 +64,9 @@ def public_limit(request: Request) -> None:
     except Exception:
         raise HTTPException(503, "Rate limiter unavailable") from None
     if not result.allowed:
-        raise HTTPException(429, "Rate limit exceeded", headers=result.headers())
+        raise HTTPException(
+            429, "Rate limit exceeded", headers=result.headers()
+        )
 
 
 def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
@@ -62,7 +76,12 @@ def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
         .with_for_update(read=True)
         .execution_options(populate_existing=True)
     )
-    if not row or row.deleted_at or row.archived_at or row.password_hash is not None:
+    if (
+        not row
+        or row.deleted_at
+        or row.archived_at
+        or row.password_hash is not None
+    ):
         raise HTTPException(404, "Link not found")
     if row.expires_at and row.expires_at <= utcnow():
         raise HTTPException(410, "Link expired")
@@ -71,7 +90,10 @@ def warning_row(db: Session, code: str) -> tuple[URL, URLVerdict | None]:
         verdict
         and (
             verdict.review_decision == "block"
-            or (verdict.verdict == "malicious" and verdict.review_decision != "allow")
+            or (
+                verdict.verdict == "malicious"
+                and verdict.review_decision != "allow"
+            )
         )
     ):
         raise HTTPException(451, "Link blocked")
@@ -89,7 +111,9 @@ def warning(code: str, db: Session = Depends(get_db)):
 
 
 @router.post("/warnings/{code}/continue")
-def continue_warning(code: str, request: Request, db: Session = Depends(get_db)):
+def continue_warning(
+    code: str, request: Request, db: Session = Depends(get_db)
+):
     warning_row(db, code)
     public_limit(request)
     try:
@@ -112,11 +136,15 @@ class ReportCreate(BaseModel):
 
 
 @router.post("/reports", status_code=202)
-def report(payload: ReportCreate, request: Request, db: Session = Depends(get_db)):
+def report(
+    payload: ReportCreate, request: Request, db: Session = Depends(get_db)
+):
     public_limit(request)
     verify_captcha(payload.captcha_token, "report")
     row = db.scalar(
-        select(URL).where(URL.short_code == payload.short_code).with_for_update()
+        select(URL)
+        .where(URL.short_code == payload.short_code)
+        .with_for_update()
     )
     if not row or row.deleted_at:
         raise HTTPException(404, "Link not found")
@@ -144,7 +172,9 @@ def report(payload: ReportCreate, request: Request, db: Session = Depends(get_db
     elif verdict.verdict != "malicious" and verdict.review_decision != "block":
         verdict.verdict = "suspicious"
         verdict.review_decision = None
-        verdict.reasons = list(dict.fromkeys([*verdict.reasons, "public_report"]))
+        verdict.reasons = list(
+            dict.fromkeys([*verdict.reasons, "public_report"])
+        )
     db.commit()
     invalidate_cache(payload.short_code)
     return {"status": "received"}
@@ -164,11 +194,14 @@ class DomainInput(BaseModel):
 
 @router.get("/admin/denylist")
 def denylist(
-    key: Principal = Depends(require_platform_admin), db: Session = Depends(get_db)
+    key: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
 ):
     return list(
         db.scalars(
-            select(DeniedDomain.domain).order_by(DeniedDomain.domain).limit(1000)
+            select(DeniedDomain.domain)
+            .order_by(DeniedDomain.domain)
+            .limit(1000)
         )
     )
 
@@ -227,7 +260,12 @@ def disable_link(
         raise HTTPException(404, "Link not found")
     row.deleted_at = utcnow()
     audit(
-        db, row.workspace_id, "link.disabled", key.user_id, code, row.created_by_user_id
+        db,
+        row.workspace_id,
+        "link.disabled",
+        key.user_id,
+        code,
+        row.created_by_user_id,
     )
     db.commit()
     invalidate_cache(code)
@@ -240,12 +278,16 @@ def suspend(
     key: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ):
-    row = db.scalar(select(User).where(User.id == str(user_id)).with_for_update())
+    row = db.scalar(
+        select(User).where(User.id == str(user_id)).with_for_update()
+    )
     if not row:
         raise HTTPException(404, "User not found")
     row.suspended_at = utcnow()
     workspaces = set(
-        db.scalars(select(URL.workspace_id).where(URL.created_by_user_id == row.id))
+        db.scalars(
+            select(URL.workspace_id).where(URL.created_by_user_id == row.id)
+        )
     )
     disable_user_links(db, row.id, key.user_id)
     for workspace in workspaces or {key.workspace_id}:
@@ -293,7 +335,10 @@ def export(
 
 @router.post("/unlock/{code}")
 def unlock(
-    code: str, payload: PasswordInput, request: Request, db: Session = Depends(get_db)
+    code: str,
+    payload: PasswordInput,
+    request: Request,
+    db: Session = Depends(get_db),
 ):
     try:
         result = _unlock(code, payload.password, request, db)
@@ -317,7 +362,8 @@ def unlock(
 
 
 def _unlock(code: str, password: str, request: Request, db: Session):
-    # Bound arbitrary lookup/key inputs. No destination or existence in this error.
+    # Bound arbitrary lookup/key inputs. No destination or existence in
+    # this error.
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code):
         code = ""
     public_limit(request)
@@ -340,7 +386,8 @@ def _unlock(code: str, password: str, request: Request, db: Session):
         raise HTTPException(404, "Link not found", headers=passwords.HEADERS)
     if row.expires_at and row.expires_at <= utcnow():
         raise passwords.error(410, "expired", "This link has expired.")
-    from app.abuse.persistence import LinkWarningError, enforce
+    from app.abuse.persistence import enforce
+    from app.abuse.persistence import LinkWarningError
 
     try:
         if destination_denied(db, row.long_url):
@@ -359,10 +406,14 @@ def _unlock(code: str, password: str, request: Request, db: Session):
     try:
         destination = URLService().resolve(db, code, password_verified=True)
     except LinkExpiredError:
-        raise passwords.error(410, "expired", "This link has expired.") from None
+        raise passwords.error(
+            410, "expired", "This link has expired."
+        ) from None
     except (LinkReviewRequired, LinkWarningError):
         raise passwords.error(
-            451, "review_required", "This protected link is held for admin review."
+            451,
+            "review_required",
+            "This protected link is held for admin review.",
         ) from None
     except LinkBlockedError:
         raise passwords.error(451, "blocked", "This link is blocked.") from None
@@ -370,4 +421,6 @@ def _unlock(code: str, password: str, request: Request, db: Session):
         raise HTTPException(404, "Link not found", headers=passwords.HEADERS)
     from fastapi.responses import JSONResponse
 
-    return JSONResponse({"redirect_url": destination}, headers=passwords.HEADERS)
+    return JSONResponse(
+        {"redirect_url": destination}, headers=passwords.HEADERS
+    )

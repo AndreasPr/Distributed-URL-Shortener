@@ -1,10 +1,11 @@
 """Run the real curl-based smoke script against controlled HTTP responses."""
 
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
 import json
 import os
-import subprocess
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import subprocess
 from threading import Thread
 
 import pytest
@@ -26,7 +27,9 @@ def test_smoke_checks_auth_and_throttling(bad_auth, bad_limit, success):
 
         def respond(self, status, body, headers=None):
             payload = (
-                body.encode() if isinstance(body, str) else json.dumps(body).encode()
+                body.encode()
+                if isinstance(body, str)
+                else json.dumps(body).encode()
             )
             self.send_response(status)
             for key, value in (headers or {}).items():
@@ -48,7 +51,9 @@ def test_smoke_checks_auth_and_throttling(bad_auth, bad_limit, success):
                 self.respond(404, {})
 
         def do_POST(self):
-            payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            payload = json.loads(
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            )
             if not self.headers.get("X-API-Key"):
                 self.respond(200 if bad_auth else 401, {})
             else:
@@ -62,7 +67,9 @@ def test_smoke_checks_auth_and_throttling(bad_auth, bad_limit, success):
                 elif Handler.writes == 2:
                     self.respond(409, {"detail": "Alias already exists"})
                 else:
-                    self.respond(503 if bad_limit else 429, {}, {"Retry-After": "1"})
+                    self.respond(
+                        503 if bad_limit else 429, {}, {"Retry-After": "1"}
+                    )
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)

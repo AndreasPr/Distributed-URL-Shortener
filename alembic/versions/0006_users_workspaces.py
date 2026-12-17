@@ -18,13 +18,19 @@ def upgrade():
         "users",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
         sa.Column(
-            "email_verified", sa.Boolean(), nullable=False, server_default=sa.false()
+            "email_verified",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
         ),
         sa.Column("email", sa.String(320), nullable=False),
         sa.Column("display_name", sa.String(200)),
         sa.Column("avatar_url", sa.String(2048)),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
         sa.Column("last_login_at", sa.TIMESTAMP()),
         sa.Column("suspended_at", sa.TIMESTAMP()),
@@ -37,12 +43,18 @@ def upgrade():
         sa.Column("slug", sa.String(100), nullable=False, unique=True),
         sa.Column("plan", sa.String(32), nullable=False, server_default="free"),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
     )
     op.execute(
         sa.text(
-            f"INSERT INTO workspaces (id, name, slug) VALUES ('{DEFAULT}', 'Legacy workspace', 'legacy')"
+            (
+                f"INSERT INTO workspaces (id, name, slug) VALUES "
+                f"('{DEFAULT}', 'Legacy workspace', 'legacy')"
+            )
         )
     )
     op.create_table(
@@ -61,7 +73,10 @@ def upgrade():
         ),
         sa.Column("role", sa.String(16), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
         sa.CheckConstraint(ROLES, name="ck_workspace_member_role"),
     )
@@ -76,15 +91,21 @@ def upgrade():
         sa.Column("email", sa.String(320), primary_key=True),
         sa.Column("role", sa.String(16), nullable=False),
         sa.Column(
-            "created_at", sa.TIMESTAMP(), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.TIMESTAMP(),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
         sa.Column(
-            "created_by_user_id", sa.Uuid(as_uuid=False), sa.ForeignKey("users.id")
+            "created_by_user_id",
+            sa.Uuid(as_uuid=False),
+            sa.ForeignKey("users.id"),
         ),
         sa.CheckConstraint(ROLES, name="ck_workspace_invite_role"),
     )
     for table in TENANTS:
-        # ADD with a constant default backfills legacy rows without guessing owners.
+        # ADD with a constant default backfills legacy rows without guessing
+        # owners.
         with op.batch_alter_table(table) as batch:
             batch.add_column(
                 sa.Column(
@@ -94,7 +115,9 @@ def upgrade():
                     server_default=DEFAULT,
                 )
             )
-            batch.add_column(sa.Column("created_by_user_id", sa.Uuid(as_uuid=False)))
+            batch.add_column(
+                sa.Column("created_by_user_id", sa.Uuid(as_uuid=False))
+            )
             batch.create_foreign_key(
                 f"fk_{table}_workspace", "workspaces", ["workspace_id"], ["id"]
             )
@@ -112,13 +135,17 @@ def upgrade():
             "workspace_invites",
             "alembic_version",
         ):
-            op.execute(sa.text(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY'))
+            op.execute(
+                sa.text(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY')
+            )
 
 
 def downgrade():
     if op.get_context().dialect.name == "postgresql":
         for table in (*TENANTS, "alembic_version"):
-            op.execute(sa.text(f'ALTER TABLE "{table}" DISABLE ROW LEVEL SECURITY'))
+            op.execute(
+                sa.text(f'ALTER TABLE "{table}" DISABLE ROW LEVEL SECURITY')
+            )
 
     for table in reversed(TENANTS):
         with op.batch_alter_table(table) as batch:

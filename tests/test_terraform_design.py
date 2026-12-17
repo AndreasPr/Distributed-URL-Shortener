@@ -1,7 +1,7 @@
 """Static guardrails for the intentionally undeployed AWS design."""
 
-import re
 from pathlib import Path
+import re
 
 import yaml
 
@@ -31,7 +31,11 @@ def test_ci_has_no_deployment_or_credential_steps():
 
 def test_design_defaults_cannot_start_paid_services():
     variables = compact(TF / "envs/dev/variables.tf")
-    for name in ["allow_paid_deployment", "enable_nat_gateway", "start_services"]:
+    for name in [
+        "allow_paid_deployment",
+        "enable_nat_gateway",
+        "start_services",
+    ]:
         block = variables.split(f'variable"{name}"{{', 1)[1].split("}", 1)[0]
         assert "default=false" in block
     assert "var.allow_paid_deployment&&" in compact(TF / "envs/dev/main.tf")
@@ -44,7 +48,8 @@ def test_design_defaults_cannot_start_paid_services():
     for path in TF.rglob("*.tf"):
         if ".terraform" not in path.parts:
             assert (
-                'resource "aws_secretsmanager_secret_version"' not in path.read_text()
+                'resource "aws_secretsmanager_secret_version"'
+                not in path.read_text()
             )
 
 
@@ -57,8 +62,12 @@ def test_task_network_attachment_and_private_data_services():
     assert "security_groups=[var.security_group_id]" in service
     assert "assign_public_ip=false" in service
     assert "readonlyRootFilesystem=true" in service
-    assert "publicly_accessible=false" in compact(TF / "modules/rds-postgres/main.tf")
+    assert "publicly_accessible=false" in compact(
+        TF / "modules/rds-postgres/main.tf"
+    )
     assert "transit_encryption_enabled=true" in compact(
         TF / "modules/elasticache-redis/main.tf"
     )
-    assert 'values=["/metrics","/metrics/*"]' in compact(TF / "modules/alb/main.tf")
+    assert 'values=["/metrics","/metrics/*"]' in compact(
+        TF / "modules/alb/main.tf"
+    )

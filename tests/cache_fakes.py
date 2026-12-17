@@ -1,9 +1,9 @@
 """Thread-safe Redis model with NX/PX/PXAT and the two cache Lua operations."""
 
-import time
-import math
 from collections import Counter
+import math
 from threading import RLock
+import time
 
 from redis.exceptions import ConnectionError
 
@@ -66,9 +66,12 @@ class FakeRedis:
                 if allowed:
                     tokens -= 1
                 self.buckets[key] = (tokens, now)
-                return [int(allowed), math.floor(tokens),
-                        0 if allowed else math.ceil((1 - tokens) / refill),
-                        math.ceil((capacity - tokens) / refill)]
+                return [
+                    int(allowed),
+                    math.floor(tokens),
+                    0 if allowed else math.ceil((1 - tokens) / refill),
+                    math.ceil((capacity - tokens) / refill),
+                ]
             if numkeys == 2:
                 key, lock_key, token, value, deadline = args
                 if self.get(lock_key) != token:

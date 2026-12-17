@@ -4,13 +4,18 @@ import os
 import subprocess
 import sys
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
+from unittest.mock import Mock
 
-import pytest
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends
+from fastapi import FastAPI
+from fastapi import HTTPException
+from fastapi import Request
 from fastapi.testclient import TestClient
+import pytest
 
-from app.api import auth, trust
+from app.api import auth
+from app.api import trust
 from app.api.principal import Principal
 from app.api.routes import router as urls_router
 from app.api.workspaces import router as workspace_router
@@ -56,7 +61,9 @@ def test_explicit_mode_required_and_validated():
     assert "CLIENT_IP_MODE" in result.stderr
 
 
-def test_peer_ignores_all_forwarded_headers_even_from_allowlisted_peer(monkeypatch):
+def test_peer_ignores_all_forwarded_headers_even_from_allowlisted_peer(
+    monkeypatch,
+):
     monkeypatch.setattr(settings, "CLIENT_IP_MODE", "peer_only")
     monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.2.3.4/32"])
     for value in ["198.51.100.1", "203.0.113.1, 10.2.3.4", "invalid"]:
@@ -91,7 +98,9 @@ def test_authenticated_buckets_still_limit_and_isolate_principals(
     monkeypatch.setattr(
         limiter,
         "check_bucket",
-        lambda path, identity, cap, refill: buckets.check(path + identity, cap, refill),
+        lambda path, identity, cap, refill: buckets.check(
+            path + identity, cap, refill
+        ),
     )
     app = FastAPI()
     app.middleware("http")(limiter.rate_limit_middleware)
@@ -101,7 +110,9 @@ def test_authenticated_buckets_still_limit_and_isolate_principals(
         role="owner",
         scopes=frozenset({"write"}),
         auth_method=kind,
-        user_id="00000000-0000-0000-0000-000000000010" if kind == "user" else None,
+        user_id=(
+            "00000000-0000-0000-0000-000000000010" if kind == "user" else None
+        ),
         api_key_id=1 if kind == "api_key" else None,
         email_verified=True,
     )
@@ -141,12 +152,14 @@ def test_authenticated_buckets_still_limit_and_isolate_principals(
         assert client.get("/me").status_code == 200
 
 
-def test_peer_public_routes_do_not_consume_shared_bucket_and_reports_keep_captcha(
+def test_peer_public_routes_do_not_consume_shared_bucket_and_reports_keep_captcha(  # noqa: E501 - unbreakable name
     monkeypatch,
 ):
     monkeypatch.setattr(settings, "CLIENT_IP_MODE", "peer_only")
     monkeypatch.setattr(settings, "APP_ROLE", "api")
-    forbidden = Mock(side_effect=AssertionError("shared bucket must not be used"))
+    forbidden = Mock(
+        side_effect=AssertionError("shared bucket must not be used")
+    )
     monkeypatch.setattr(limiter, "check_bucket", forbidden)
     monkeypatch.setattr(trust, "check_bucket", forbidden)
     captcha = Mock(side_effect=HTTPException(403, "CAPTCHA required"))
@@ -172,13 +185,19 @@ def test_peer_public_routes_do_not_consume_shared_bucket_and_reports_keep_captch
     for _ in range(125):
         assert client.get("/sample").status_code == 200
     assert (
-        client.post("/shorten", json={"long_url": "https://example.com/"}).status_code
+        client.post(
+            "/shorten", json={"long_url": "https://example.com/"}
+        ).status_code
         == 401
     )
     assert client.get("/me").status_code == 401
     response = client.post(
         "/reports",
-        json={"short_code": "sample", "category": "spam", "captcha_token": "fixture"},
+        json={
+            "short_code": "sample",
+            "category": "spam",
+            "captcha_token": "fixture",
+        },
     )
     assert response.status_code == 403
     captcha.assert_called_once_with("fixture", "report")
@@ -206,7 +225,9 @@ def test_peer_warning_once_per_startup(monkeypatch, caplog):
         client.get("/livez")
         client.get("/livez")
     warnings = [
-        r for r in caplog.records if "CLIENT_IP_MODE=peer_only" in r.getMessage()
+        r
+        for r in caplog.records
+        if "CLIENT_IP_MODE=peer_only" in r.getMessage()
     ]
     assert len(warnings) == 1
     assert "not enforced" in warnings[0].getMessage()

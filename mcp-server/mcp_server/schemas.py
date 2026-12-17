@@ -1,7 +1,13 @@
-from datetime import datetime, timezone
-from typing import Annotated, Literal
+from datetime import datetime
+from datetime import timezone
+from typing import Annotated
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import field_validator
+from pydantic import HttpUrl
 
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,32}$", max_length=32)]
 
@@ -16,7 +22,9 @@ class CodeInput(Input):
 
 class CreateInput(Input):
     long_url: HttpUrl = Field(max_length=2048)
-    custom_alias: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{3,32}$")] | None = None
+    custom_alias: (
+        Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{3,32}$")] | None
+    ) = None
     expires_at: datetime | None = None
 
     @field_validator("long_url")
@@ -29,7 +37,9 @@ class CreateInput(Input):
     @field_validator("expires_at")
     @classmethod
     def future(cls, value):
-        if value and (value.tzinfo is None or value <= datetime.now(timezone.utc)):
+        if value and (
+            value.tzinfo is None or value <= datetime.now(timezone.utc)
+        ):
             raise ValueError("Expiry must be a future timezone-aware timestamp")
         return value
 
@@ -98,4 +108,6 @@ class SignalsResult(Created):
     rolling_average_velocity: float | None = Field(ge=0)
     rate_limit_rejections: int | None = Field(ge=0)
     sources_status: SourceStates
-    coverage: Literal["best_effort_since_deployment; completed_minutes; async_clicks"]
+    coverage: Literal[
+        "best_effort_since_deployment; completed_minutes; async_clicks"
+    ]

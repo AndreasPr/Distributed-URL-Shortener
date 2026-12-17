@@ -1,7 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import TIMESTAMP, ForeignKey, Index, Integer, String, func, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey
+from sqlalchemy import func
+from sqlalchemy import Index
+from sqlalchemy import Integer
+from sqlalchemy import String
+from sqlalchemy import text
+from sqlalchemy import TIMESTAMP
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
 
 from app.models.tenant import TenantRecord
 from app.models.url import Base
@@ -14,7 +21,9 @@ class Analytics(TenantRecord, Base):
     short_code: Mapped[str] = mapped_column(
         String(32),
         ForeignKey(
-            "urls.short_code", name="fk_analytics_short_code", ondelete="CASCADE"
+            "urls.short_code",
+            name="fk_analytics_short_code",
+            ondelete="CASCADE",
         ),
         nullable=False,
     )
@@ -25,7 +34,9 @@ class Analytics(TenantRecord, Base):
     event_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
     __table_args__ = (
-        Index("idx_analytics_short_code_clicked_at", short_code, clicked_at.desc()),
+        Index(
+            "idx_analytics_short_code_clicked_at", short_code, clicked_at.desc()
+        ),
         Index(
             "uq_analytics_event_id",
             event_id,

@@ -4,28 +4,36 @@ UPDATE_MCP_CONTRACTS=1 pytest tests/test_mcp_api_contract.py records synthetic
 SQLite-backed responses; the ordinary gate compares them to committed fixtures.
 """
 
+from datetime import datetime
+from datetime import timezone
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 
-import app.api.routes as routes
-import app.services.activity_signals as activity
-from app.api.auth import require_platform_admin, require_admin, require_read, require_write, require_edit, require_analytics, require_keys
-from app.db.database import get_db
+from app.api.auth import require_admin
+from app.api.auth import require_analytics
+from app.api.auth import require_edit
+from app.api.auth import require_keys
+from app.api.auth import require_platform_admin
+from app.api.auth import require_read
+from app.api.auth import require_write
 from app.api.principal import Principal
-from app.models.identity import DEFAULT_WORKSPACE_ID
+import app.api.routes as routes
+from app.db.database import get_db
 from app.models.analytics import Analytics
+from app.models.identity import DEFAULT_WORKSPACE_ID
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
+import app.services.activity_signals as activity
 
 FIXTURE = (
-    Path(__file__).resolve().parents[1] / "mcp-server/tests/fixtures/api-contract.json"
+    Path(__file__).resolve().parents[1]
+    / "mcp-server/tests/fixtures/api-contract.json"
 )
 
 
@@ -34,15 +42,38 @@ def client(db_session, monkeypatch, auth_key):
     application = FastAPI()
     application.include_router(routes.router)
     application.dependency_overrides[get_db] = lambda: db_session
-    for dep in (require_admin, require_read, require_write, require_edit, require_analytics, require_keys):
-        application.dependency_overrides[dep] = lambda: Principal(api_key_id=auth_key[0].id, workspace_id=DEFAULT_WORKSPACE_ID, role="admin", scopes=frozenset({"admin"}), auth_method="api_key")
+    for dep in (
+        require_admin,
+        require_read,
+        require_write,
+        require_edit,
+        require_analytics,
+        require_keys,
+    ):
+        application.dependency_overrides[dep] = lambda: Principal(
+            api_key_id=auth_key[0].id,
+            workspace_id=DEFAULT_WORKSPACE_ID,
+            role="admin",
+            scopes=frozenset({"admin"}),
+            auth_method="api_key",
+        )
     # These are authorized response-shape contracts. The MCP API-key transport
     # now receives 403 on platform-only endpoints (covered separately).
-    application.dependency_overrides[require_platform_admin] = lambda: Principal(
-        user_id="00000000-0000-0000-0000-000000000010", workspace_id=DEFAULT_WORKSPACE_ID,
-        role="admin", scopes=frozenset(), auth_method="user", email_verified=True, platform_admin=True)
+    application.dependency_overrides[require_platform_admin] = (
+        lambda: Principal(
+            user_id="00000000-0000-0000-0000-000000000010",
+            workspace_id=DEFAULT_WORKSPACE_ID,
+            role="admin",
+            scopes=frozenset(),
+            auth_method="user",
+            email_verified=True,
+            platform_admin=True,
+        )
+    )
     monkeypatch.setattr(activity.time, "time", lambda: 1800000000)
-    monkeypatch.setattr(activity.cache, "read_cache", lambda fn: [b"2"] + [None] * 59)
+    monkeypatch.setattr(
+        activity.cache, "read_cache", lambda fn: [b"2"] + [None] * 59
+    )
     return TestClient(application)
 
 
@@ -90,12 +121,20 @@ def test_recorded_api_contract(client, db_session):
         responses[name] = response.json()
     response = client.post(
         "/shorten",
-        json={"long_url": "https://example.com/", "custom_alias": "new-fixture"},
-        headers={"X-Relaymark-Client": "mcp", "X-Relaymark-Agent-Label": "Fixture assistant"},
+        json={
+            "long_url": "https://example.com/",
+            "custom_alias": "new-fixture",
+        },
+        headers={
+            "X-Relaymark-Client": "mcp",
+            "X-Relaymark-Agent-Label": "Fixture assistant",
+        },
     )
     assert response.status_code == 200
     responses["create"] = response.json()
-    response = client.post("/admin/flagged/fixture/review", json={"decision": "block"})
+    response = client.post(
+        "/admin/flagged/fixture/review", json={"decision": "block"}
+    )
     assert response.status_code == 204 and not response.content
     responses["review"] = {"status_code": 204, "body": None}
     if os.getenv("UPDATE_MCP_CONTRACTS") == "1":
@@ -108,7 +147,10 @@ def test_activity_partial_failure(client, db_session, monkeypatch):
     seed(db_session)
     monkeypatch.setattr(activity.cache, "read_cache", lambda fn: None)
     body = client.get("/admin/activity/fixture").json()
-    assert body["sources_status"] == {"analytics": "ok", "rate_limits": "failed"}
+    assert body["sources_status"] == {
+        "analytics": "ok",
+        "rate_limits": "failed",
+    }
     assert body["rate_limit_rejections"] is None
     assert body["click_count"] == 1
 
@@ -120,7 +162,10 @@ def test_signal_code_isolation_and_window(client, db_session):
     db_session.commit()
     body = client.get("/admin/activity/other").json()
     assert body["click_count"] == 0
-    assert client.get("/admin/activity/fixture?window_minutes=61").status_code == 422
+    assert (
+        client.get("/admin/activity/fixture?window_minutes=61").status_code
+        == 422
+    )
 
 
 def test_status_has_no_redirect_side_effect(client, db_session, monkeypatch):
@@ -144,8 +189,9 @@ def test_admin_auth_required(db_session):
 
 
 def test_actual_429_only_and_per_code(monkeypatch):
-    from app.middleware import rate_limiter as limiter
     from fastapi import HTTPException
+
+    from app.middleware import rate_limiter as limiter
 
     recorded = []
     app = FastAPI()
@@ -223,7 +269,9 @@ def test_signal_queries_only_requested_code_and_completed_minutes(
         keys.extend(values)
         return [b"3", None]
 
-    monkeypatch.setattr(activity.cache, "redis_client", SimpleNamespace(mget=mget))
+    monkeypatch.setattr(
+        activity.cache, "redis_client", SimpleNamespace(mget=mget)
+    )
     result = activity.signals(db_session, "xyz", 2)
     assert keys == ["activity:429:xyz:29999998", "activity:429:xyz:29999999"]
     assert result["rate_limit_rejections"] == 3
