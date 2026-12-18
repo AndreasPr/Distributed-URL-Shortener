@@ -1,4 +1,9 @@
-"""Thread-safe, process-wide limits shared by all default provider instances."""
+"""Coordinate concurrent model attempts within one process.
+
+Default adapters share a semaphore, a UTC daily counter and a pacing
+clock. Counters reset on restart and do not enforce a deployment-wide
+spending limit.
+"""
 
 from datetime import datetime
 from datetime import timezone
@@ -11,7 +16,31 @@ from app.observability.metrics import llm_budget_remaining
 
 
 class Limits:
-    def __init__(self, concurrency: int, daily_budget: int):
+    """Share admission state safely among provider threads.
+
+    Reservations and pacing use different locks so a sleeping caller does
+    not hold the daily counter lock. Providers manage the concurrency slots.
+
+    Attributes:
+        slots: Bounded semaphore held throughout a logical classification.
+        lock: Protects daily rollover and reservation accounting.
+        pacing_lock: Serializes paced attempt starts.
+        last_attempt: Monotonic start time in seconds or None before pacing.
+        budget: Maximum reservations per UTC day.
+        used: Attempts reserved for the recorded day.
+        day: UTC calendar date of the current counter.
+    """
+
+    def __init__(self, concurrency: int, daily_budget: int) -> None:
+        """Initialize an empty daily counter with the full slot allowance.
+
+        Args:
+            concurrency: Maximum simultaneous classifications.
+            daily_budget: Attempts permitted each day. Zero admits none.
+
+        Raises:
+            ValueError: Nonpositive concurrency or negative allowance.
+        """
         if concurrency < 1 or daily_budget < 0:
             raise ValueError("Invalid LLM limits")
         self.slots = threading.BoundedSemaphore(concurrency)
@@ -23,7 +52,12 @@ class Limits:
         self.day = datetime.now(timezone.utc).date()
 
     def pace(self, interval: float) -> None:
-        """Serialize Gemini attempt starts, including retries and repairs."""
+        """Space Gemini attempt starts across callers, retries and repairs.
+
+        Args:
+            interval: Minimum seconds between starts. The calling thread sleeps
+                under the pacing lock until the monotonic deadline is reached.
+        """
         with self.pacing_lock:
             if self.last_attempt is not None:
                 remaining = self.last_attempt + interval - time.monotonic()
@@ -33,6 +67,14 @@ class Limits:
             self.last_attempt = time.monotonic()
 
     def reserve(self) -> None:
+        """Charge one attempt and update the remaining-budget gauge atomically.
+
+        The first reservation on a later UTC day resets the count. Retries
+        and repairs cost separate attempts. Failed calls are not refunded.
+
+        Raises:
+            BudgetExceeded: No daily capacity remains for this attempt.
+        """
         with self.lock:
             today = datetime.now(timezone.utc).date()
             if today > self.day:

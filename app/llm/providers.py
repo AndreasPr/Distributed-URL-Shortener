@@ -1,5 +1,9 @@
-"""Small HTTP adapters sharing validation, admission, retry and\
- privacy policy."""
+"""Send structured classification requests under a shared admission policy.
+
+Adapters translate provider envelopes into JSON for local validation.
+The caller chooses the data to disclose and decides how a failed or
+uncertain prediction affects a link.
+"""
 
 import json
 import random
@@ -31,15 +35,57 @@ from app.services.feature_flags import effective
 
 
 class Provider:
+    """Hold one concurrency slot across a classification and its retries.
+
+    Each generation attempt consumes budget, including an output repair.
+    Default instances in the same process share the admission limits.
+
+    Attributes:
+        name: Adapter label for request, failure and latency metrics.
+        model: Model identifier recorded with successful results.
+        limits: Shared capacity, pacing and daily accounting state.
+    """
+
     name = "fake"
 
-    def __init__(self, model: str, *, limits: Limits | None = None):
+    def __init__(self, model: str, *, limits: Limits | None = None) -> None:
+        """Bind a model without starting a request or reserving capacity.
+
+        Args:
+            model: Identifier selected by the adapter.
+            limits: Optional isolated admission state for this instance.
+        """
         self.model = model
         self.limits = limits if limits is not None else GLOBAL_LIMITS
 
     def classify_json(
         self, system_prompt: str, user_content: str, schema: type[T]
     ) -> Classification[T]:
+        """Validate a structured reply and allow one schema repair.
+
+        Wait for a slot before charging attempts. Hold it through retries and
+        repair, then release it even on failure. The repair repeats the input
+        with a formatting instruction and omits the previous reply. The socket
+        timeout does not bound the duration of the entire classification.
+
+        Args:
+            system_prompt: Application instructions separate from user data.
+            user_content: Caller-selected input that may leave the process.
+            schema: Pydantic type used for strict JSON validation.
+
+        Returns:
+            Validated output, elapsed milliseconds and available usage counts.
+            Counts include returned generations even when validation led to
+            repair. Missing usage is left unknown.
+
+        Raises:
+            NotConfigured: Runtime controls disable inference.
+            LLMTimeout: No slot became available or a request timed out.
+            BudgetExceeded: An attempt could not reserve daily capacity.
+            HTTPError: A terminal upstream status prevented completion.
+            InvalidOutput: The second reply still failed validation.
+            LLMError: The adapter encountered another transport failure.
+        """
         if not effective("llm"):
             raise NotConfigured("LLM calls are disabled")
         started = time.monotonic()
@@ -96,8 +142,27 @@ class Provider:
             )
 
     def _attempts(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Reserve and count each attempt for a single generation.
+
+        Only retryable statuses trigger exponential backoff with jitter.
+        A Gemini start also observes the shared pacing interval. Timeouts
+        and connection failures propagate without a transport retry.
+
+        Args:
+            system: Instructions for the initial generation or its repair.
+            user: Input preserved across attempts.
+            schema: JSON schema supplied to the adapter.
+
+        Returns:
+            Reply text and optional input and output token counts.
+
+        Raises:
+            BudgetExceeded: No reservation remains for this attempt.
+            HTTPError: A terminal status or exhausted retry allowance.
+            LLMError: A provider error outside the retry policy.
+        """
         for attempt in range(settings.LLM_MAX_RETRIES + 1):
             try:
                 self.limits.reserve()
@@ -121,22 +186,65 @@ class Provider:
         raise LLMError("LLM retry limit exhausted")
 
     def _generate(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Define the adapter hook for one already admitted generation.
+
+        Args:
+            system: Application instructions.
+            user: Classification input.
+            schema: Expected output structure.
+
+        Returns:
+            Implementations supply reply text and optional usage counts.
+
+        Raises:
+            NotImplementedError: The base class has no transport.
+        """
         raise NotImplementedError
 
 
 class Retryable(HTTPError):
+    """Mark an upstream status eligible for another budgeted attempt."""
+
     pass
 
 
 class HTTPProvider(Provider):
+    # Provider envelopes contain arbitrary nested JSON before parsing.
+    """Share transport safeguards across synchronous HTTP adapters.
+
+    Each call owns its session. Automatic instrumentation and redirects are
+    disabled to avoid exporting request details or forwarding credentials.
+    """
+
     def _post(
-        self, url: str, headers: dict[str, str], payload: dict[str, Any]
+        self, url: str, headers: dict[str, str], payload: dict[str, object]
     ) -> dict[str, Any]:
         # No automatic HTTP spans: upstream bodies/keys must not enter
         # telemetry.
         # No redirects: never forward authentication to another endpoint.
+        """Read one size-limited JSON envelope without following redirects.
+
+        Connection and read waits use separate timeouts in seconds. The elapsed
+        deadline is checked between chunks and cannot interrupt a blocked read.
+        The caller decides whether to retry or request a schema repair.
+
+        Args:
+            url: Endpoint chosen by the adapter.
+            headers: Provider-specific headers for this request only.
+            payload: JSON-compatible request assembled by the adapter.
+
+        Returns:
+            The decoded object before provider-specific field extraction.
+
+        Raises:
+            Retryable: Rate limiting or a server error (429 or 5xx).
+            HTTPError: Any other status except 200.
+            LLMTimeout: A socket timeout or elapsed response deadline.
+            InvalidOutput: Invalid JSON or a non-object envelope.
+            LLMError: A connection failure or an oversized response.
+        """
         started = time.monotonic()
         try:
             with suppress_instrumentation(), requests.Session() as session:
@@ -181,14 +289,29 @@ class HTTPProvider(Provider):
             raise InvalidOutput("Invalid LLM response envelope") from None
 
     @staticmethod
-    def tokens(value: Any) -> int | None:
+    def tokens(value: object) -> int | None:
+        """Accept nonnegative integer usage counts, excluding boolean values."""
         return value if type(value) is int and value >= 0 else None
 
 
 class GeminiProvider(HTTPProvider):
+    """Adapt Gemini structured responses to the shared validation contract.
+
+    Attributes:
+        name: Provider label that also selects pacing on each attempt.
+    """
+
     name = "gemini"
 
-    def __init__(self, *, limits: Limits | None = None):
+    def __init__(self, *, limits: Limits | None = None) -> None:
+        """Check the model identifier before using it in the request path.
+
+        Args:
+            limits: Optional admission state including the pacing clock.
+
+        Raises:
+            NotConfigured: Missing configuration or invalid model identifier.
+        """
         if not settings.GEMINI_API_KEY or not settings.GEMINI_MODEL:
             raise NotConfigured(
                 "Gemini requires GEMINI_API_KEY and GEMINI_MODEL"
@@ -198,8 +321,22 @@ class GeminiProvider(HTTPProvider):
         super().__init__(settings.GEMINI_MODEL, limits=limits)
 
     def _generate(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Collect visible text from one structured candidate.
+
+        Args:
+            system: Separate system instruction.
+            user: Text of the user message.
+            schema: Response schema supplied in generation settings.
+
+        Returns:
+            Joined non-thought text and available prompt and candidate counts.
+
+        Raises:
+            InvalidOutput: The candidate or its parts cannot be read.
+            LLMError: The shared HTTP request failed.
+        """
         data = self._post(
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self.model}:generateContent",
@@ -231,9 +368,24 @@ class GeminiProvider(HTTPProvider):
 
 
 class OllamaProvider(HTTPProvider):
+    """Restrict chat generation to a configured local Ollama origin.
+
+    Attributes:
+        name: Adapter label for local inference metrics.
+    """
+
     name = "ollama"
 
-    def __init__(self, *, limits: Limits | None = None):
+    def __init__(self, *, limits: Limits | None = None) -> None:
+        """Check the configured origin and local model before sending data.
+
+        Args:
+            limits: Optional admission state for local inference.
+
+        Raises:
+            NotConfigured: The origin or model violates the local-only policy.
+            ValueError: The URL parser rejects the configured authority.
+        """
         base = urlsplit(settings.OLLAMA_BASE_URL)
         if (
             base.scheme not in {"http", "https"}
@@ -260,8 +412,22 @@ class OllamaProvider(HTTPProvider):
         super().__init__(settings.OLLAMA_MODEL, limits=limits)
 
     def _generate(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Request a non-streaming chat completion in the supplied format.
+
+        Args:
+            system: Content of the system message.
+            user: Content of the following user message.
+            schema: Structured format requested from the local server.
+
+        Returns:
+            Message content with optional prompt and generation counts.
+
+        Raises:
+            InvalidOutput: The response lacks accessible message content.
+            LLMError: The local HTTP exchange failed.
+        """
         data = self._post(
             settings.OLLAMA_BASE_URL.rstrip("/") + "/api/chat",
             {},
@@ -287,11 +453,23 @@ class OllamaProvider(HTTPProvider):
 
 
 class ClaudeProvider(HTTPProvider):
-    """Optional compatibility adapter, not a free-tier recommendation."""
+    """Support explicit Claude configuration without automatic fallback.
+
+    Attributes:
+        name: Provider identifier for usage and error reporting.
+    """
 
     name = "claude"
 
-    def __init__(self, *, limits: Limits | None = None):
+    def __init__(self, *, limits: Limits | None = None) -> None:
+        """Require explicit configuration before using the messages adapter.
+
+        Args:
+            limits: Optional process budget and concurrency controls.
+
+        Raises:
+            NotConfigured: The credential or model selection is missing.
+        """
         if not settings.ANTHROPIC_API_KEY or not settings.ANTHROPIC_MODEL:
             raise NotConfigured(
                 "Claude requires ANTHROPIC_API_KEY and ANTHROPIC_MODEL"
@@ -299,8 +477,22 @@ class ClaudeProvider(HTTPProvider):
         super().__init__(settings.ANTHROPIC_MODEL, limits=limits)
 
     def _generate(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Collect text blocks from a structured Claude messages response.
+
+        Args:
+            system: Top-level instructions for the request.
+            user: Text sent as a user message.
+            schema: JSON schema attached to the output configuration.
+
+        Returns:
+            Concatenated text and available input and output usage counts.
+
+        Raises:
+            InvalidOutput: Content blocks or usage details cannot be parsed.
+            LLMError: The messages request failed.
+        """
         data = self._post(
             "https://api.anthropic.com/v1/messages",
             {
@@ -332,16 +524,30 @@ class ClaudeProvider(HTTPProvider):
 
 
 class FakeProvider(Provider):
-    (
-        "Return caller-supplied JSON unchanged; "
-        "defaults-only schemas work with {}."
-    )
+    """Exercise validation and admission offline with a fixed reply.
 
-    def __init__(self, response: str = "{}", *, limits: Limits | None = None):
+    The default empty object works only with schemas that accept it. The
+    adapter still consumes the supplied limits and repeats the same reply
+    on repair.
+
+    Attributes:
+        response: Fixture text returned independently of classification input.
+    """
+
+    def __init__(
+        self, response: str = "{}", *, limits: Limits | None = None
+    ) -> None:
+        """Bind a repeatable fixture without contacting a model service.
+
+        Args:
+            response: Raw JSON text, which may intentionally fail validation.
+            limits: Optional test-specific budget and slots.
+        """
         super().__init__("deterministic", limits=limits)
         self.response = response
 
     def _generate(
-        self, system: str, user: str, schema: dict[str, Any]
+        self, system: str, user: str, schema: dict[str, object]
     ) -> tuple[str, int | None, int | None]:
+        """Return the fixed reply without usage measurements."""
         return self.response, None, None

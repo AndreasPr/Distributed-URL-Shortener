@@ -68,3 +68,12 @@ module = [
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "app.abuse", "app.abuse.classifier", "app.abuse.features",
+    "app.abuse.heuristics", "app.abuse.persistence", "app.abuse.schemas",
+    "app.llm", "app.llm.base", "app.llm.limits", "app.llm.providers",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true

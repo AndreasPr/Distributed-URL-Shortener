@@ -1,4 +1,8 @@
-"""Pure lexical indicators: no DNS, URL following, or remote lookups."""
+"""Recognize textual risk indicators in URL components.
+
+These deterministic checks neither resolve hosts nor fetch pages.
+They supply evidence to the scorer. No single match establishes intent.
+"""
 
 import base64
 import binascii
@@ -25,6 +29,7 @@ CONFUSABLES = str.maketrans(
 
 
 def unicode_host(host: str) -> str:
+    """Decode an ASCII host with IDNA, retaining the input on Unicode errors."""
     try:
         return host.encode("ascii").decode("idna")
     except UnicodeError:
@@ -32,6 +37,7 @@ def unicode_host(host: str) -> str:
 
 
 def ip_literal(host: str) -> bool:
+    """Recognize an IPv4 or IPv6 address with optional enclosing brackets."""
     try:
         ipaddress.ip_address(host.strip("[]"))
         return True
@@ -40,10 +46,20 @@ def ip_literal(host: str) -> bool:
 
 
 def punycode(host: str) -> bool:
+    """Detect an encoded label prefix without requiring a valid IDNA name."""
     return any(label.lower().startswith("xn--") for label in host.split("."))
 
 
 def mixed_script(host: str) -> bool:
+    """Check the decoded host for multiple supported writing systems.
+
+    Args:
+        host: Hostname whose labels are considered together.
+
+    Returns:
+        True when character names identify more than one tracked script.
+        Legitimate multilingual names can also match.
+    """
     scripts = {
         s
         for c in unicode_host(host)
@@ -54,20 +70,39 @@ def mixed_script(host: str) -> bool:
 
 
 def homoglyph(host: str) -> bool:
+    """Check decoded characters against the limited confusable mapping."""
     value = unicode_host(host)
     return value.translate(CONFUSABLES) != value
 
 
 def brand_subdomain(subdomain: str, domain_label: str) -> bool:
+    """Look for a known brand outside the registered domain label.
+
+    Args:
+        subdomain: Labels to inspect as separate name tokens.
+        domain_label: Registered label used to distinguish brand domains.
+
+    Returns:
+        Whether a brand token occurs under a label outside the brand set.
+    """
     tokens = set(re.split(r"[.\-_]", unicode_host(subdomain).lower()))
     return bool(tokens & BRANDS) and domain_label.lower() not in BRANDS
 
 
 def excessive_subdomains(subdomain: str) -> bool:
+    """Flag unusually deep hostnames using nonempty subdomain labels."""
     return len([s for s in subdomain.split(".") if s]) >= 4
 
 
 def entropy(label: str) -> float:
+    """Measure character diversity in a host label.
+
+    Args:
+        label: Text whose character frequencies are counted in lowercase.
+
+    Returns:
+        Shannon entropy in bits per character, or zero for an empty label.
+    """
     if not label:
         return 0.0
     return -sum(
@@ -77,6 +112,15 @@ def entropy(label: str) -> float:
 
 
 def random_label(host: str) -> bool:
+    """Look for hostname labels resembling generated identifiers.
+
+    Args:
+        host: Hostname to inspect without a trailing root dot.
+
+    Returns:
+        Whether any candidate matches the lexical patterns. Generated names
+        on legitimate infrastructure can also match.
+    """
     for label in host.lower().rstrip(".").split(".")[:-1]:
         if label.startswith("xn--"):
             continue
@@ -99,6 +143,17 @@ def random_label(host: str) -> bool:
 
 def shortener_chain(domain: str, path: str, query: str) -> bool:
     # A shortener host is only a risk signal, not proof of a resolved chain.
+    """Identify possible shortening chains from text alone.
+
+    Args:
+        domain: Registrable domain of the outer destination.
+        path: Path text that may include a nested URL.
+        query: Query text to inspect alongside the path.
+
+    Returns:
+        True for a recognized shortener domain or nested host. Malformed
+        nested candidates are skipped. No redirect is followed.
+    """
     if domain in SHORTENERS:
         return True
     # Recognize explicit nested URLs without following or fetching them.
@@ -116,6 +171,15 @@ def shortener_chain(domain: str, path: str, query: str) -> bool:
 
 
 def base64_query(query: str) -> bool:
+    """Check query values for substantial encoded content.
+
+    Args:
+        query: Query component without the leading question mark.
+
+    Returns:
+        Whether a candidate decodes to a qualifying byte sequence. The
+        decoded content is discarded without interpretation.
+    """
     if len(query) < 128:
         return False
     for _, value in parse_qsl(query, keep_blank_values=True):
@@ -135,10 +199,12 @@ def base64_query(query: str) -> bool:
 
 
 def suspicious_tld(host: str, tlds: frozenset[str]) -> bool:
+    """Check the final hostname label against the supplied suffix set."""
     return host.lower().rstrip(".").rsplit(".", 1)[-1] in tlds
 
 
 def credential_path(path: str) -> bool:
+    """Recognize account-related words in decoded path text."""
     return bool(
         re.search(
             r"(?:^|[^a-z])(login|verify|secure|update)(?:$|[^a-z])",
