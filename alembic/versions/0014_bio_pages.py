@@ -1,4 +1,8 @@
-"""Workspace bio presentation and references to existing safe short links."""
+"""Workspace bio presentation and references to existing safe short links.
+
+Deployment stores page presentation separately from the existing link
+destinations. It does not publish any page.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Add page and reference tables without copying destinations."""
     op.create_table(
         "bio_pages",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
@@ -67,6 +72,7 @@ def upgrade():
                 )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Discard page references and pages while retaining short links."""
     op.drop_table("bio_links")
     op.drop_table("bio_pages")

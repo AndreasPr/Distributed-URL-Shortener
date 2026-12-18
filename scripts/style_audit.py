@@ -1,4 +1,9 @@
-"""Generate a reproducible Python style inventory for tracked source files."""
+"""Measure Python style debt without importing audited modules.
+
+Developers run this manually against tracked implementation files. The
+command replaces the Markdown audit with counts and long functions from the
+working tree. It does not enforce a CI threshold or edit sources.
+"""
 
 import ast
 import collections
@@ -74,6 +79,9 @@ class Inventory(ast.NodeVisitor):
     """Collect counts without importing any audited code."""
 
     def __init__(self) -> None:
+        """Initialize per-run counts and traversal state without scanning
+        files.
+        """
         self.counts = collections.Counter({key: 0 for key in METRICS})
         self.long: list[tuple[int, str, str]] = []
         self.parents: list[ast.AST] = []
@@ -90,6 +98,13 @@ class Inventory(ast.NodeVisitor):
         self.visit(ast.parse(text, filename=path))
 
     def generic_visit(self, node: ast.AST) -> None:
+        """Count one syntax node and traverse its children in lexical context.
+
+        Args:
+            node: Parsed construct whose enclosing definitions determine
+                visibility. Registered wire schemas count separately from
+                undocumented public classes.
+        """
         public = all(
             not part.startswith("_") or part == "__init__"
             for part in pathlib.Path(self.path).with_suffix("").parts

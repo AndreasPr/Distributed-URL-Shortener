@@ -1,4 +1,8 @@
-"""Trust records, quota accounting and abuse reports."""
+"""Trust records, quota accounting and abuse reports.
+
+Deployment prepares moderation, deletion, audit and daily usage records.
+Retention jobs and quota enforcement run separately.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Create trust tables and restrict PostgreSQL access without backfills."""
     op.create_table(
         "daily_creations",
         sa.Column(
@@ -106,7 +111,8 @@ def upgrade():
                 )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop trust records including audit history and deletion markers."""
     for table in (
         "audit_log",
         "abuse_reports",

@@ -1,5 +1,10 @@
-"""Bounded hosted smoke test. Credentials come only from environment,\
- never output."""
+"""Verify a deployment with one temporary link and real click events.
+
+CI requires API_ORIGIN and SMOKE_API_KEY. Optional SMOKE_SHORT_BASE_URL adds
+a redirect hop to check and SMOKE_EXPECTED_REVISION gates readiness. The
+script rejects unsafe bases and attempts deletion after creation. Analytics
+and quota effects may remain.
+"""
 
 from collections.abc import Callable
 from datetime import datetime
@@ -17,10 +22,24 @@ import requests
 
 
 class Failure(Exception):
+    """Represent an operational failure suitable for a short CI diagnostic."""
+
     pass
 
 
-def base(value):
+def base(value: str) -> str:
+    """Require HTTPS without credentials, query parameters or fragments.
+
+    Args:
+        value: API origin or short-link base, possibly with a path.
+
+    Returns:
+        Validated address without trailing slashes.
+
+    Raises:
+        Failure: The address violates the transport requirements.
+        ValueError: The URL parser rejected malformed syntax.
+    """
     parsed = urlsplit(value)
     if (
         parsed.scheme != "https"
@@ -34,7 +53,32 @@ def base(value):
     return value.rstrip("/")
 
 
-def request(session, method, url, *, key=None, timeout=10, **kwargs):
+# Forward endpoint-specific request options to the HTTP client.
+def request(
+    session: requests.Session,
+    method: str,
+    url: str,
+    *,
+    key: str | None = None,
+    timeout: float = 10,
+    **kwargs: Any,
+) -> requests.Response:
+    """Issue one smoke request without following redirect responses.
+
+    Args:
+        session: HTTP client owned by the smoke run.
+        method: Requested HTTP verb.
+        url: Endpoint assembled from the checked deployment base.
+        key: Optional credential for protected API operations.
+        timeout: Request timeout in seconds.
+        **kwargs: Additional client options such as the creation payload.
+
+    Returns:
+        Original response with status and redirect headers intact.
+
+    Raises:
+        Failure: The client reported a network or request error.
+    """
     headers = {"X-API-Key": key} if key else {}
     try:
         return session.request(
@@ -50,8 +94,26 @@ def request(session, method, url, *, key=None, timeout=10, **kwargs):
 
 
 def wait_live(
-    session, api, seconds, revision="", clock=time.monotonic, sleep=time.sleep
-):
+    session: requests.Session,
+    api: str,
+    seconds: float,
+    revision: str = "",
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Poll liveness until the requested deployment responds.
+
+    Args:
+        session: Shared client for bounded probes.
+        api: Validated API origin.
+        seconds: Overall polling budget in seconds.
+        revision: Optional deployment identifier required in the response.
+        clock: Monotonic seconds source.
+        sleep: Delay function receiving seconds.
+
+    Raises:
+        Failure: No qualifying HTTP 200 response arrived in time.
+    """
     deadline = clock() + seconds
     while clock() < deadline:
         try:
@@ -77,8 +139,30 @@ def wait_live(
 
 
 def smoke(
-    session, api, short_base, key, sleep=time.sleep, clock=time.monotonic
-):
+    session: requests.Session,
+    api: str,
+    short_base: str,
+    key: str,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Exercise readiness, creation, redirect and asynchronous analytics.
+
+    Use a fresh alias and request one redirect per distinct base. Expect the
+    corresponding click count, then attempt deletion even on failure.
+    Preserve the earlier failure when cleanup also fails.
+
+    Args:
+        session: HTTP client for all probes.
+        api: API origin without a path.
+        short_base: Public link base to check in addition to the API.
+        key: Synthetic credential with read and write access.
+        sleep: Delay between readiness or analytics checks in seconds.
+        clock: Monotonic time source in seconds.
+
+    Raises:
+        Failure: A probe, contract check or cleanup failed.
+    """
     wait_live(session, api, 90, clock=clock, sleep=sleep)
     # /livez intentionally answers before migrations and consumers are ready.
     ready_until = clock() + 60
@@ -183,7 +267,13 @@ def smoke(
     )
 
 
-def main():
+def main() -> int:
+    """Check configuration and optionally wait for the release revision.
+
+    Returns:
+        Exit code 0 after successful checks and cleanup, otherwise 1 with a
+        diagnostic that omits private details.
+    """
     try:
         api = base(os.environ.get("API_ORIGIN", ""))
         if urlsplit(api).path:

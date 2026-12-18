@@ -1,4 +1,8 @@
-"""Runtime restrictions and attributable, retention-protected change events."""
+"""Runtime restrictions and attributable, retention-protected change events.
+
+Deployment creates flag state and history. PostgreSQL guards restrict
+changes to event rows but do not isolate the database owner.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Install flag tables and PostgreSQL event guards without seeding flags."""
     op.create_table(
         "feature_flags",
         sa.Column("name", sa.String(40), primary_key=True),
@@ -89,7 +94,8 @@ def upgrade():
         )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Remove event storage, its PostgreSQL function and all flag state."""
     op.drop_table("feature_flag_events")
     if op.get_context().dialect.name == "postgresql":
         op.execute("DROP FUNCTION protect_feature_flag_events()")

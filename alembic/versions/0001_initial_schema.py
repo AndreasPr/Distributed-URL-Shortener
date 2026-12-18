@@ -1,4 +1,8 @@
-"""Reproduce the schema previously installed by scripts/migrate.sql."""
+"""Reproduce the schema previously installed by scripts/migrate.sql.
+
+Developers bootstrap link and click storage before applying later revisions.
+Existing installations require separate reconciliation.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Create the URL and analytics tables and index on a fresh schema."""
     op.create_table(
         "urls",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -48,7 +53,8 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop both tables and discard every stored link and click."""
     op.drop_index("idx_analytics_short_code_clicked_at", table_name="analytics")
     op.drop_table("analytics")
     op.drop_table("urls")

@@ -1,4 +1,8 @@
-"""Deny Supabase Data API roles access to backend-owned application objects."""
+"""Deny Supabase Data API roles access to backend-owned application objects.
+
+On supported PostgreSQL installations Alembic restricts grants for existing
+roles. Operators must review access separately after rollback.
+"""
 
 from alembic import op
 
@@ -8,7 +12,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Restrict grants when target roles exist without rewriting user rows."""
     if op.get_context().dialect.name != "postgresql":
         return
     op.execute(
@@ -93,6 +98,7 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
     # Deliberately do not regrant privileges or disable RLS on rollback.
+    """Leave security restrictions intact because prior grants are unknown."""
     pass

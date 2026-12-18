@@ -1,5 +1,9 @@
-"""Generate public tool metadata without importing settings or\
- executing MCP code."""
+"""Extract public MCP metadata without executing the server.
+
+Developers regenerate the frontend manifest from the literal tool registry.
+This script overwrites the tracked JSON when run directly. It does not load
+private settings or invoke tools.
+"""
 
 import ast
 import json
@@ -10,7 +14,18 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "frontend/lib/mcp-manifest.json"
 
 
-def manifest():
+def manifest() -> list[dict[str, str | bool]]:
+    """Read tool descriptions, write flags and documented scope requirements.
+
+    Returns:
+        Manifest rows in declaration order without argument schemas.
+
+    Raises:
+        ValueError: A literal is invalid or an API tool lacks scope text.
+        StopIteration: No annotated tool registry was found.
+        SyntaxError: The server source cannot be parsed.
+        OSError: The source file could not be read.
+    """
     module = ast.parse((ROOT / "mcp-server/mcp_server/app.py").read_text())
     declaration = next(
         n

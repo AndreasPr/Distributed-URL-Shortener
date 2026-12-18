@@ -1,4 +1,8 @@
-"""URL verdicts and durable creation-event outbox."""
+"""URL verdicts and durable creation-event outbox.
+
+Deployment prepares storage for asynchronous classification. Existing
+destinations are not classified by this revision.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Create verdict and outbox tables without scanning destinations."""
     op.create_table(
         "url_verdicts",
         sa.Column(
@@ -67,6 +72,7 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop verdicts and any creation events awaiting publication."""
     op.drop_table("abuse_outbox")
     op.drop_table("url_verdicts")

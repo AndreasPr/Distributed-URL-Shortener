@@ -1,5 +1,9 @@
-"""Read-only catalog audit; never changes grants, policies, or\
- application rows."""
+"""Inspect public table security in a read-only PostgreSQL transaction.
+
+Operators supply HARDENING_DATABASE_URL after migrations. The client
+requires TLS and reports missing role or table coverage. It never changes
+policies or grants and does not certify function permissions.
+"""
 
 import os
 import sys
@@ -19,7 +23,20 @@ ORDER BY c.relname
 """
 
 
-def inspect(connection):
+def inspect(connection: Connection) -> list[str]:
+    """Check row security and effective anonymous table and column access.
+
+    Args:
+        connection: Open connection available for a read-only transaction. The
+            catalog query uses a local five-second statement timeout.
+
+    Returns:
+        Findings for missing prerequisites, disabled row security or effective
+        grants. Roll back the inspection transaction on exit.
+
+    Raises:
+        SQLAlchemyError: A catalog operation or transaction failed.
+    """
     connection.execution_options(postgresql_readonly=True)
     transaction = connection.begin()
     try:
@@ -47,7 +64,13 @@ def inspect(connection):
         transaction.rollback()
 
 
-def main():
+def main() -> int:
+    """Run the catalog audit without printing connection details.
+
+    Returns:
+        Exit status 0 for a clean inspection or 1 for findings, missing
+        configuration or an unavailable audit.
+    """
     engine = None
     try:
         dsn = os.environ.get("HARDENING_DATABASE_URL", "")

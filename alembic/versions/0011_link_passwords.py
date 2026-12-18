@@ -1,4 +1,8 @@
-"""Add optional password protection; existing links remain unprotected."""
+"""Add optional password protection; existing links remain unprotected.
+
+Alembic adds storage for protection chosen later by link owners. No
+passwords are generated at deployment.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Add nullable protection fields under table locks without backfill."""
     op.add_column(
         "urls", sa.Column("password_hash", sa.String(255), nullable=True)
     )
@@ -30,6 +35,7 @@ def upgrade():
             )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop stored hashes and timestamps, removing password protection."""
     op.drop_column("urls", "password_set_at")
     op.drop_column("urls", "password_hash")

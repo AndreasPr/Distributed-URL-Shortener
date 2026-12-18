@@ -1,5 +1,9 @@
 """Nullable informational origin; never infer or backfill historical\
- attribution."""
+ attribution.
+
+Deployment permits future writers to record origin metadata. Historical
+links retain unknown origins.
+"""
 
 import sqlalchemy as sa
 
@@ -11,7 +15,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Add nullable attribution and validate the check under table locks."""
     op.add_column(
         "urls", sa.Column("created_via", sa.String(16), nullable=True)
     )
@@ -35,7 +40,8 @@ def upgrade():
             )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop the check and discard origin and agent label values."""
     with op.batch_alter_table("urls") as batch:
         batch.drop_constraint("ck_urls_created_via", type_="check")
         batch.drop_column("agent_label")

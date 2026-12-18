@@ -1,5 +1,9 @@
-"""Offline README checks; never execute stack, deployment or\
- destructive commands."""
+"""Validate README examples and references offline.
+
+Developers run this check against the checkout. It parses shell examples and
+checks local links and command references without executing deployment
+commands or requesting external pages.
+"""
 
 import ast
 import json
@@ -13,7 +17,16 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check():
+def check() -> int:
+    """Check the README against repository files and command definitions.
+
+    Returns:
+        Exit status 1 after printing findings or 0 with a summary of local
+        checks and the remaining online checks.
+
+    Raises:
+        OSError: An input or required local executable is unavailable.
+    """
     readme = (ROOT / "README.md").read_text()
     errors = []
     lines = len(readme.splitlines())
