@@ -1,5 +1,10 @@
-"""Bounded, payload-free exporter diagnostics; never log response bodies."""
+"""Diagnose exporter configuration without exposing request data.
 
+A single startup probe reports a category. A shared logging filter limits
+repeated diagnostics without changing exporter retries.
+"""
+
+from collections.abc import Callable
 import logging
 import os
 import threading
@@ -11,18 +16,36 @@ import requests
 
 
 class ExportErrorThrottle(logging.Filter):
-    (
-        "One sanitized diagnostic per ten minutes across "
-        "trace/metric exporters."
-    )
+    """Share one warning window across exporter threads.
 
-    def __init__(self, clock=time.monotonic):
+    Attributes:
+        clock: Monotonic seconds supplier.
+        last: Time of the most recently admitted warning or error.
+        lock: Serializes admission across the attached loggers.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        """Allow the first warning immediately.
+
+        Args:
+            clock: Seconds source for measuring the suppression interval.
+        """
         super().__init__()
         self.clock = clock
         self.last = float("-inf")
         self.lock = threading.Lock()
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Replace admitted warnings and errors with a fixed diagnostic.
+
+        Args:
+            record: Mutable logging record. Admitted warnings lose arguments
+                and exception details.
+
+        Returns:
+            True below warning level or once per ten-minute window for higher
+            levels.
+        """
         if record.levelno < logging.WARNING:
             return True
         with self.lock:
@@ -40,6 +63,7 @@ class ExportErrorThrottle(logging.Filter):
 
 
 def install_export_throttle() -> None:
+    """Share a filter across SDK emitters without stacking duplicates."""
     throttle = ExportErrorThrottle()
     # Filters on ancestor loggers do not filter child records. Attach to
     # emitters.
@@ -57,10 +81,23 @@ def install_export_throttle() -> None:
 
 
 def sdk_disabled() -> bool:
+    """Check the case-insensitive SDK disable switch for an explicit true."""
     return os.getenv("OTEL_SDK_DISABLED", "false").lower() == "true"
 
 
 def startup_check(endpoint: str) -> str:
+    """Send one empty trace probe with redirects disabled.
+
+    Use one-second connection and read timeouts. Skip network access when
+    disabled and log only a failure category for unsuccessful probes.
+
+    Args:
+        endpoint: OTLP base address to which the trace path is appended.
+
+    Returns:
+        ok for 2xx, unauthorized for 401 or 403, disabled for opt-out, or
+        unreachable for other responses and handled request errors.
+    """
     category = "disabled"
     if not sdk_disabled():
         raw = os.getenv(

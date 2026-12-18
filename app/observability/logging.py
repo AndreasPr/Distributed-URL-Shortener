@@ -1,4 +1,8 @@
-"""JSON logs correlated at record creation, including background threads."""
+"""Correlate process logs with active spans at record creation.
+
+The record factory removes exception details and masks recognized sensitive
+patterns. Callers still need to keep private payloads out of log messages.
+"""
 
 from datetime import datetime
 from datetime import timezone
@@ -15,7 +19,17 @@ _factory = logging.getLogRecordFactory()
 
 
 class TraceIDFilter(logging.Filter):
+    """Attach thread-context trace identifiers and sanitize a log record."""
+
     def filter(self, record: logging.LogRecord) -> bool:
+        """Render arguments once and remove stack and exception details.
+
+        Args:
+            record: Record mutated in place with service and span identity.
+
+        Returns:
+            True so the sanitized record continues to handlers.
+        """
         context = trace.get_current_span().get_span_context()
         record.trace_id = format(context.trace_id, "032x")
         record.span_id = format(context.span_id, "016x")
@@ -31,7 +45,17 @@ class TraceIDFilter(logging.Filter):
 
 
 class JSONFormatter(logging.Formatter):
+    """Serialize a fixed selection of correlation fields and message text."""
+
     def format(self, record: logging.LogRecord) -> str:
+        """Encode one UTC log entry without arbitrary record extras.
+
+        Args:
+            record: Input with optional trace and service fields.
+
+        Returns:
+            JSON text using zero identifiers when correlation is missing.
+        """
         return json.dumps(
             {
                 "timestamp": datetime.fromtimestamp(
@@ -46,13 +70,33 @@ class JSONFormatter(logging.Formatter):
         )
 
 
-def _record_factory(*args, **kwargs):
+def _record_factory(*args: object, **kwargs: object) -> logging.LogRecord:
+    """Capture active trace identity before handing a record to handlers.
+
+    Args:
+        args: Positional inputs to the original logging factory.
+        kwargs: Named factory inputs forwarded unchanged.
+
+    Returns:
+        A filtered log record ready for formatting.
+    """
     record = _factory(*args, **kwargs)
     TraceIDFilter().filter(record)
     return record
 
 
 def configure_logging_with_tracing(service_name: str = "api") -> None:
+    """Install process-wide correlation and route server logs through root.
+
+    Call during startup. Replace root handler formatters and disable raw
+    access logging to avoid leaking query strings.
+
+    Args:
+        service_name: Process identity shared across threads.
+
+    Raises:
+        ValueError: The configured log level is invalid.
+    """
     global _service
     _service = service_name
     logging.setLogRecordFactory(_record_factory)
@@ -72,6 +116,14 @@ def configure_logging_with_tracing(service_name: str = "api") -> None:
 
 
 def get_logger_with_tracing(name: str) -> logging.Logger:
+    """Attach the correlation filter once to a named logger.
+
+    Args:
+        name: Logging hierarchy name.
+
+    Returns:
+        The shared logger for that name.
+    """
     logger = logging.getLogger(name)
     if not any(isinstance(f, TraceIDFilter) for f in logger.filters):
         logger.addFilter(TraceIDFilter())

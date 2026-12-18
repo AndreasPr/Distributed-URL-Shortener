@@ -8,8 +8,14 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCOPE = ("app", "eval", "mcp-server/mcp_server", "scripts")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-# A class docstring would change the schema sent to model providers.
-PROVIDER_SCHEMAS = {("app/abuse/schemas.py", "ModelVerdict")}
+# Class descriptions change generated provider and broker schemas.
+PROVIDER_SCHEMAS = {
+    ("app/abuse/schemas.py", "ModelVerdict"),
+    ("app/events/models.py", "Event"),
+    ("app/events/models.py", "ClickEvent"),
+    ("app/events/models.py", "URLCreatedEvent"),
+    ("app/events/models.py", "DeadLetter"),
+}
 METRICS = (
     "Provider schema exceptions",
     "Python files",

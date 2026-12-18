@@ -77,3 +77,28 @@ module = [
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "app.events",
+    "app.events.base",
+    "app.events.kafka",
+    "app.events.memory",
+    "app.events.models",
+    "app.events.publisher",
+    "app.events.redis_streams",
+    "app.observability.cloud_metrics",
+    "app.observability.context",
+    "app.observability.export_health",
+    "app.observability.logging",
+    "app.observability.metrics",
+    "app.observability.privacy",
+    "app.observability.sampling",
+    "app.observability.tracing",
+    "app.workers",
+    "app.workers.abuse_worker",
+    "app.workers.analytics_worker",
+    "app.workers.supervisor",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
