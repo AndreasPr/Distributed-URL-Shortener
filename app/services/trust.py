@@ -1,5 +1,9 @@
-"""Database-serialized plan limits and destination policy; no remote\
- page fetches."""
+"""Apply creator eligibility, workspace quotas and destination checks.
+
+Callers authorize the operation and own the transaction that persists
+the link, quota changes and audit entries. Host checks use configured and
+stored names without fetching the destination.
+"""
 
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -35,6 +39,19 @@ def audit(
     target: str | None = None,
     subject: str | None = None,
 ) -> None:
+    """Stage one workspace audit entry in the current transaction.
+
+    Each call adds another entry. The caller flushes and commits it with
+    the operation being recorded.
+
+    Args:
+        db: Session tracking the change.
+        workspace: Tenant to which the event belongs.
+        action: Event category.
+        actor: Initiator identifier when available.
+        target: Optional reference to the affected resource.
+        subject: Optional user associated with the change.
+    """
     db.add(
         AuditLog(
             workspace_id=workspace,
@@ -50,6 +67,23 @@ def audit(
 def creation_user(
     db: Session, principal: Principal, *, lock: bool = True
 ) -> User:
+    """Resolve the active verified person responsible for a creation.
+
+    For key access, look up the creator within the selected workspace.
+    Refresh existing session state before checking eligibility. The caller
+    still needs the membership and capacity checks for a write.
+
+    Args:
+        db: Session shared with the proposed link insertion.
+        principal: Authenticated user or key with creation permission.
+        lock: Request a row lock through transaction end unless previewing.
+
+    Returns:
+        The account whose daily allowance applies.
+
+    Raises:
+        HTTPException: Missing, suspended, deleted or unverified owner (403).
+    """
     owner = principal.user_id
     if principal.api_key_id is not None:
         key = db.scalar(
@@ -90,12 +124,39 @@ def creation_user(
 
 
 def consume_creation(db: Session, user: User, workspace_id: str) -> None:
+    """Stage the daily charge for a single workspace insertion.
+
+    Args:
+        db: Write session that must commit the charge with the link.
+        user: Verified creator whose row the caller locked first.
+        workspace_id: Destination workspace for the new link.
+
+    Raises:
+        HTTPException: Membership, workspace or capacity check failed.
+    """
     consume_creations(db, user, workspace_id, 1)
 
 
 def consume_creations(
     db: Session, user: User, workspace_id: str, count: int
 ) -> None:
+    """Check a batch under the workspace lock and stage its daily charge.
+
+    The per-person count spans workspaces for the UTC day. Workspace stock
+    includes archived and expired links until deletion. Repeated successful
+    calls charge again. Roll back with the inserts if creation fails.
+
+    Args:
+        db: Session holding the creator lock before taking the workspace lock.
+        user: Verified creator or key owner.
+        workspace_id: Tenant that must permit the user to create links.
+        count: Positive number of proposed additions.
+
+    Raises:
+        ValueError: The batch contains fewer than one addition.
+        HTTPException: Missing workspace (404), insufficient membership (403),
+            daily exhaustion (429) or workspace capacity exceeded (402).
+    """
     if count < 1:
         raise ValueError("Creation count must be positive")
     # Caller holds user row lock, then workspace lock. Count and INSERT
@@ -128,6 +189,18 @@ def consume_creations(
 
 
 def destination_denied(db: Session, url: str) -> bool:
+    """Check a parsed host against the product domains and global denylist.
+
+    Args:
+        db: Read session for operator-managed domains.
+        url: Destination whose syntax the caller has already validated.
+
+    Returns:
+        True for an exact hostname or a subdomain of a restricted entry.
+
+    Raises:
+        ValueError: The URL parser rejects a malformed authority.
+    """
     host = (urlsplit(url).hostname or "").lower().rstrip(".")
     domains = (
         set(settings.PRODUCT_HOSTS)
@@ -143,6 +216,18 @@ def destination_denied(db: Session, url: str) -> bool:
 def probation(
     db: Session, code: str, url: str, user: User, workspace: str
 ) -> None:
+    """Stage an initial verdict for a recent creator’s higher-risk link.
+
+    The caller commits any verdict with the new link. The heuristic pass
+    makes no remote request and does not deduplicate repeated submissions.
+
+    Args:
+        db: Creation session tracking the new link.
+        code: Newly reserved global code.
+        url: Validated destination to analyze.
+        user: Creator whose account age determines eligibility.
+        workspace: Owning tenant for the potential verdict.
+    """
     features = analyze(url)
     if (
         utcnow() - user.created_at < timedelta(hours=24)

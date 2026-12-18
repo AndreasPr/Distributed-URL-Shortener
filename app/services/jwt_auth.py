@@ -1,5 +1,9 @@
-"""Bounded JWT verification. No token-controlled URLs or algorithm/key\
- fallback."""
+"""Verify signed identities against the configured issuer and audience.
+
+Local sessions use a process key. Hosted sessions use a configured key
+source and bounded refreshes. Membership, account state and permissions
+are resolved separately after signature and claim checks.
+"""
 
 from functools import lru_cache
 import json
@@ -17,23 +21,72 @@ from app.core.config import settings
 
 
 class InvalidToken(Exception):
-    def __init__(self, reason: str = "invalid_token"):
+    """Represent a failed identity check without retaining the credential.
+
+    Attributes:
+        reason: Internal failure category for the authentication counter.
+    """
+
+    def __init__(self, reason: str = "invalid_token") -> None:
+        """Keep the rejection category for internal reporting."""
         self.reason = reason
 
 
 class JWKSCache:
+    """Serialize signing key lookup and refresh for one issuer.
+
+    The lock spans the network read. A missing identifier can trigger rotation
+    before expiry, subject to the same cooldown as an expired set. An expired
+    key cannot authorize a request when the refresh fails.
+
+    Attributes:
+        url: Configured source of verification keys.
+        ttl: Key set lifetime in seconds.
+        refresh_interval: Minimum interval between fetch starts in seconds.
+        keys: Eligible signing entries indexed by issuer key identifier.
+        expires: Monotonic deadline for the set.
+        next_refresh: Earliest monotonic time for another network request.
+        lock: Thread lock protecting the mapping and both deadlines.
+    """
+
     def __init__(
         self, url: str, ttl: float = 600, refresh_interval: float = 10
-    ):
+    ) -> None:
+        """Initialize an empty key set eligible for an immediate refresh.
+
+        Args:
+            url: Trusted issuer key-set endpoint.
+            ttl: Seconds a successfully loaded set remains usable.
+            refresh_interval: Minimum seconds between fetch starts.
+        """
         self.url = url
         self.ttl = ttl
         self.refresh_interval = refresh_interval
-        self.keys: dict[str, dict[str, Any]] = {}
+        self.keys: dict[str, dict[str, object]] = {}
         self.expires = 0.0
         self.next_refresh = 0.0
         self.lock = threading.Lock()
 
-    def key(self, kid: str, algorithm: str) -> Any:
+    def key(
+        self, kid: str, algorithm: str
+    ) -> rsa.RSAPublicKey | ec.EllipticCurvePublicKey:
+        """Resolve a public key compatible with the approved algorithm.
+
+        A refresh follows no redirects. A failed fetch consumes the refresh
+        opportunity without replacing previously loaded entries.
+
+        Args:
+            kid: Identifier from the candidate signature header.
+            algorithm: Already permitted RS256 or ES256 algorithm.
+
+        Returns:
+            RSA or elliptic-curve verification key decoded by PyJWT.
+
+        Raises:
+            InvalidToken: Refresh suppressed or unavailable, unknown identifier
+                or incompatible algorithm or key family.
+            jwt.PyJWTError: PyJWT cannot construct the selected key.
+        """
         with self.lock:
             now = time.monotonic()
             if now >= self.expires or kid not in self.keys:
@@ -88,6 +141,16 @@ class JWKSCache:
 
 @lru_cache(maxsize=4)
 def jwks_cache(url: str, ttl: float, interval: float) -> JWKSCache:
+    """Reuse a bounded process cache for an issuer and refresh policy.
+
+    Args:
+        url: Trusted key source.
+        ttl: Seconds until the loaded set expires.
+        interval: Seconds between allowed refresh attempts.
+
+    Returns:
+        A cache shared by calls with the same arguments while resident.
+    """
     return JWKSCache(url, ttl, interval)
 
 
@@ -99,6 +162,12 @@ def local_key() -> rsa.RSAPrivateKey:
     # Unlike lru_cache alone, this cannot generate different keys concurrently.
     # Local demo only: restarting this single API process invalidates its
     # tokens.
+    """Initialize the process signing key once under a thread lock.
+
+    Returns:
+        The local login key shared by signing and verification. Restarting
+        the process loses the key and invalidates earlier local sessions.
+    """
     global _local_signing_key
     with _local_key_lock:
         if _local_signing_key is None:
@@ -108,7 +177,25 @@ def local_key() -> rsa.RSAPrivateKey:
         return _local_signing_key
 
 
+# Provider-specific claims can contain arbitrary nested JSON values.
 def verify_token(token: str) -> dict[str, Any]:
+    """Validate the signature, identity and time claims for a human session.
+
+    The unverified header selects only among configured algorithms. Hosted
+    symmetric verification requires explicit legacy configuration. Local
+    verification uses the public half of the process key.
+
+    Args:
+        token: Encoded bearer credential supplied by the request layer.
+
+    Returns:
+        Verified claims with a canonical UUID subject. Role and membership
+        decisions still require the account lookup.
+
+    Raises:
+        InvalidToken: Disabled mode, invalid signature or claims, anonymous
+            session, expiration or failure to obtain a suitable key.
+    """
     key: str | rsa.RSAPublicKey | ec.EllipticCurvePublicKey
     try:
         if len(token) > 16384:

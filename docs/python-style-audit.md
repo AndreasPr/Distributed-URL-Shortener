@@ -439,3 +439,101 @@ mypy (100 application and evaluation files, 14 MCP files) and all five
 pre-commit checks passed on the completed changes. Intermediate commits
 deferred unused-import lint or mypy until the dependent annotations and
 casts landed. No hook configuration changed.
+
+## Group D verification
+
+Master `aa9ab03` is the baseline. The inventory uses the same ten service
+paths with `scripts/style_audit.py` and its `Inventory.scan` before and after
+the change. No public definitions were exempted.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Python files | 10 | 10 |
+| Public modules missing docstrings | 1 | 0 |
+| Public classes missing docstrings | 10 | 0 |
+| Public functions missing docstrings | 47 | 0 |
+| Functions missing complete annotations | 13 | 0 |
+| Lines over 80 | 0 | 0 |
+| Broad Exception handlers | 8 | 8 |
+| Bare except handlers | 0 | 0 |
+| Application asserts | 1 | 1 |
+| Functions over 40 lines | 11 | 16 |
+| From imports | 159 | 161 |
+| Module imports | 21 | 21 |
+| Mutable defaults | 0 | 0 |
+
+The length measure includes docstrings and multiline annotations. No
+handler or function was refactored. The two strict definition checks in
+`pyproject.toml` cover exactly the ten Group D module names.
+
+### Imports and casts
+
+Import commit `2a6ba93` adds only two names in
+`app/services/link_passwords.py`. `collections.abc.Callable` describes the
+clock and Redis operation. `collections.abc.Iterator` describes the
+verification slot context manager's yield. The callback uses the existing
+cache type variable to preserve its result type. No API imports, protocols,
+dependencies or type ignores were added. The existing dynamic claim types
+in JWT verification and account provisioning accommodate arbitrary provider
+extensions.
+
+No new casts were required. The existing `cast(URL, self.repo.get_for_edit(...))`
+in `app/services/url_service.py:228` remains unchanged after reservation.
+
+### AST and API checks
+
+Documentation commit `21f6316` against the import commit using
+`--ignore-docstrings --ignore-annotations`:
+
+```text
+2a6ba934160e: 10 Python files checked, 0 differences
+```
+
+Master comparison with the same options plus
+`--allow-annotation-imports --allow-typing-cast`:
+
+```text
+app/services/link_passwords.py: from collections.abc import Callable
+app/services/link_passwords.py: from collections.abc import Iterator
+aa9ab039e865: 10 Python files checked, 0 differences
+```
+
+Ordered exports compared using the default `scripts/openapi_diff.py` mode:
+
+```text
+FlagChange: Enable or disable a feature with a reason of up to 200 characters.
+PASS: 1 schema descriptions changed, no other changes
+```
+
+The description was absent on master. The handlers returning
+`admin_view` and `list_recent_urls` already had explicit contracts.
+No route, response schema or operation description changed. The generated
+`frontend/lib/mcp-manifest.json` matched byte for byte. The tracked
+`mcp-server/tests/fixtures/api-contract.json` and `docs/api-changes.md`
+are unchanged. No separate frontend API contract fixture was found.
+
+### Exceptions left for Q3
+
+No new typing exceptions. Keep the Group A follow-up for the existing
+post-insert lookup in `URLService.shorten`. The service still attempts
+click publication before its final expiry check. A valid snapshot load
+can return true even when a concurrent local write supersedes it. These
+are observations about execution order, with no policy change inferred.
+
+### Local checks
+
+All ten modules imported in fresh interpreters. Black, isort, Flake8 at
+80 columns, mypy (100 application and evaluation files) and all five
+pre-commit checks passed on the completed Python changes. The import-only
+commit deferred unused-import lint until the annotations landed.
+The MCP gate passed 51 tests. Clean master passed 1,032 unit tests at
+94.82%. The branch passed 1,032 at 94.84%. The coverage floor is unchanged.
+
+Both Docker-backed gates remain unverified. Docker reported new Prometheus,
+Ryuk and Valkey containers in Created state. After the unit suite passed,
+the Prometheus client stalled and was stopped (137, make check exit 2).
+A read-only attempt using the existing Prometheus container also stalled.
+The integration run exited 2 with 1,032 passed, 14 deselected, 42 setup
+errors and one failed Valkey compatibility test. All 43 errors and
+failures included Docker socket read timeouts after 60 seconds. Rerun
+`make check` and `make test-integration` once Docker can start containers.

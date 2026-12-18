@@ -1,5 +1,8 @@
-"""Runtime controls are application admission switches, not a SQL\
- read-only role."""
+"""Apply deployment and runtime controls before HTTP mutations.
+
+These checks govern admission to the application. They do not change
+database permissions or authorize the downstream operation.
+"""
 
 import re
 
@@ -15,6 +18,7 @@ from app.services.feature_flags import effective
 
 
 def anonymous_open() -> bool:
+    """Check the creation switches and read-only mode before CAPTCHA setup."""
     return (
         not settings.READ_ONLY_MODE
         and effective("link_creation")
@@ -23,6 +27,13 @@ def anonymous_open() -> bool:
 
 
 def public_controls() -> dict[str, bool]:
+    """Describe locally visible feature availability for clients.
+
+    Returns:
+        Boolean controls without administrative history. Anonymous creation
+        also requires configured challenge verification. Bulk and password
+        values report their own switches independently of read-only mode.
+    """
     return {
         "anonymous_shorten_enabled": anonymous_open()
         and bool(
@@ -39,6 +50,11 @@ def public_controls() -> dict[str, bool]:
 
 
 def require_signup_enabled() -> None:
+    """Guard first-time account provisioning without blocking returning users.
+
+    Raises:
+        HTTPException: New accounts are paused (503 with a retry delay).
+    """
     if not public_controls()["signups_enabled"]:
         raise HTTPException(
             503,
@@ -51,12 +67,34 @@ def require_signup_enabled() -> None:
 
 
 class ReliabilityControls:
-    def __init__(self, app: ASGIApp):
+    """Reject paused writes before consuming their request bodies.
+
+    Route matching identifies creation handlers independently of path
+    parameters. Request state stays local to each asynchronous invocation.
+
+    Attributes:
+        app: Downstream ASGI application for admitted requests.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Retain the application that handles admitted requests."""
         self.app = app
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
+        """Apply write controls while leaving public navigation available.
+
+        A closed anonymous endpoint increments its refusal counter and replies
+        404. Other paused writes receive 503 with a retry delay. Local login,
+        warning continuation and matched unlock requests have read-only
+        exceptions. Read requests and non-HTTP scopes pass through.
+
+        Args:
+            scope: ASGI connection metadata used to identify the operation.
+            receive: Incoming messages passed through on admission.
+            send: Response channel for early refusals or downstream processing.
+        """
         if scope["type"] == "http" and scope["method"] in {
             "POST",
             "PUT",
