@@ -1,4 +1,8 @@
-"""Build the aggregate report from completed runner artifacts; no inference."""
+"""Compare completed synthetic evaluation reports.
+
+Read saved test summaries and update the generated Markdown block. No data
+is reclassified and reviewed content outside the block is preserved.
+"""
 
 import argparse
 from collections.abc import Iterable
@@ -10,21 +14,36 @@ from eval.abuse.run import markdown
 from eval.abuse.run import ROOT
 
 
-def cell(value):
+def cell(value: object) -> str:
+    """Render missing values as N/A and floats to four decimal places."""
     if value is None:
         return "N/A"
     return f"{value:.4f}" if isinstance(value, float) else str(value)
 
 
-def table_row(values):
+def table_row(values: Iterable[object]) -> str:
+    """Format an ordered sequence of cells as one Markdown table row.
+
+    Args:
+        values: Report fields consumed once, in column order.
+
+    Returns:
+        Pipe-delimited row without a trailing newline.
+    """
     return "| " + " | ".join(cell(value) for value in values) + " |"
 
 
-def update_report(path, generated):
-    (
-        "Replace only the synthetic block; preserve "
-        "reviewed public measurements."
-    )
+def update_report(path: Path, generated: str) -> None:
+    """Replace the delimited synthetic section or append it if absent.
+
+    Args:
+        path: Markdown report to read and rewrite, created if missing.
+        generated: Replacement content without boundary markers.
+
+    Raises:
+        OSError: Reading or writing the report failed.
+        ValueError: Both markers exist but the end precedes the start only.
+    """
     start, end = "<!-- synthetic-eval:start -->", "<!-- synthetic-eval:end -->"
     previous = (
         path.read_text() if path.exists() else "# Abuse evaluation results\n"
@@ -38,7 +57,17 @@ def update_report(path, generated):
         path.write_text(previous.rstrip() + "\n\n" + block + "\n")
 
 
-def main():
+def main() -> None:
+    """Compare heuristic and combined test reports for the selected provider.
+
+    Read both saved JSON files under results and update docs/eval-results.md
+    only after checking cohort and configuration agreement.
+
+    Raises:
+        ValueError: Invalid JSON or incompatible run metadata.
+        KeyError: A required report field is missing.
+        OSError: An input or output file is inaccessible.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--provider", choices=["fake", "gemini", "ollama"], default="fake"

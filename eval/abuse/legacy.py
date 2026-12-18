@@ -1,4 +1,9 @@
-"""Frozen pre-recall scorer, for paired historical comparisons only."""
+"""Reproduce historical scores for paired recall comparisons.
+
+Use the bundled suffix snapshot and the original feature rules without
+fetching pages or resolving hosts. Runtime policy selection belongs to the
+current classifier.
+"""
 
 from dataclasses import dataclass
 import ipaddress
@@ -23,6 +28,21 @@ BRANDS = {"paypal", "google", "microsoft", "apple", "amazon", "facebook"}
 
 @dataclass(frozen=True)
 class Features:
+    """Keep the historical evidence for a single URL together.
+
+    The frozen record holds a list that callers should treat as read-only.
+
+    Attributes:
+        domain: Registered domain or normalized host fallback.
+        host: Lowercase host without a trailing dot.
+        path: Parsed path or the root path when absent.
+        score: Capped aggregate of matching indicators.
+        reasons: Matched indicators in evaluation order.
+        length: Character count of the original input.
+        digits: Number of digit characters.
+        specials: Count of special characters under the legacy convention.
+    """
+
     domain: str
     host: str
     path: str
@@ -34,6 +54,17 @@ class Features:
 
 
 def analyze(url: str) -> Features:
+    """Compute the historical lexical score for one comparison row.
+
+    Args:
+        url: Original URL text from a labelled example.
+
+    Returns:
+        Deterministic features and reasons before applying a verdict policy.
+
+    Raises:
+        ValueError: The URL parser rejected the input.
+    """
     parsed = urlsplit(url)
     host = (parsed.hostname or "").lower().rstrip(".")
     path = parsed.path or "/"
@@ -44,6 +75,7 @@ def analyze(url: str) -> Features:
     weights: list[float] = []
 
     def add(reason: Reason, weight: float, matches: bool) -> None:
+        """Record evidence and its contribution together when a rule matches."""
         if matches:
             reasons.append(reason)
             weights.append(weight)

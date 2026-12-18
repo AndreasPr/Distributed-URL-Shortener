@@ -1,3 +1,9 @@
+"""Expose the standalone MCP package from a repository checkout.
+
+Make the repository root available on the module search path. Server
+registration and stdio startup belong to the application module.
+"""
+
 from pathlib import Path
 import sys
 

@@ -1,10 +1,34 @@
+"""Measure detection and blocking separately on aligned predictions.
+
+This module summarizes supplied labels, verdicts and timings. It neither
+selects examples nor calls a classifier.
+"""
+
 import math
 import statistics
 
 
 def summarize(
     labels: list[str], verdicts: list[str], latencies: list[float]
-) -> dict:
+) -> dict[str, float | int | dict[str, int] | None]:
+    """Compare detection outcomes and timings for one evaluation cohort.
+
+    Suspicious and malicious verdicts count as detections. Only malicious
+    verdicts count as blocks. Undefined ratios and empty latency summaries
+    are represented by None.
+
+    Args:
+        labels: Benign or malicious reference classes in evaluation order.
+        verdicts: Predicted verdict per example in the same order.
+        latencies: Per-example elapsed milliseconds.
+
+    Returns:
+        Confusion counts, detection ratios, block and verdict counts, median
+        latency and nearest-rank p95.
+
+    Raises:
+        ValueError: The three lists have different lengths.
+    """
     if not len(labels) == len(verdicts) == len(latencies):
         raise ValueError("Mismatched evaluation lengths")
     # Detection includes reviewable suspicious links; it is not blocking recall.
@@ -14,7 +38,8 @@ def summarize(
     tn = sum(y == "benign" and not p for y, p in zip(labels, positive))
     fn = sum(y == "malicious" and not p for y, p in zip(labels, positive))
 
-    def ratio(a: int, b: int):
+    def ratio(a: int, b: int) -> float | None:
+        """Leave rates undefined when their denominator is zero."""
         return a / b if b else None
 
     return {

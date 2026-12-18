@@ -1,4 +1,8 @@
-"""Optional bounded commit context; correlation is heuristic, not causation."""
+"""Read bounded revision context from the configured GitHub repository.
+
+This optional source returns identifiers without commit messages. Timing
+alone does not attribute link activity to a code change.
+"""
 
 from datetime import datetime
 from datetime import timedelta
@@ -10,7 +14,32 @@ from mcp_server.api import APIError
 from mcp_server.config import settings
 
 
-def get_recent_commits(window_minutes=60, path_filter=None, limit=10):
+def get_recent_commits(
+    window_minutes: int = 60, path_filter: str | None = None, limit: int = 10
+) -> dict[str, list[dict[str, str]] | str]:
+    """Request a single page of commits since a relative UTC cutoff.
+
+    Use the GitHub timeout in seconds without ambient proxies or redirects.
+    The configured credential is optional. The repository must come from
+    server settings.
+
+    Args:
+        window_minutes: Lookback capped at one hour.
+        path_filter: Compatibility argument currently ignored.
+        limit: Requested page size capped at ten.
+
+    Returns:
+        Lowercase revision identifiers matching the expected format and a
+        marker for heuristic context.
+
+    Raises:
+        APIError: Integration disabled, repository invalid, status unexpected
+            or body over the size limit.
+        httpx.HTTPError: The request failed or timed out.
+        ValueError: The response could not be decoded as JSON.
+        TypeError: Response content has an incompatible shape.
+        AttributeError: A returned row lacks mapping access.
+    """
     if not settings.MCP_GITHUB_ENABLED:
         raise APIError("github_disabled")
     repo = settings.GITHUB_REPOSITORY or ""

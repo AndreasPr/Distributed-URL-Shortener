@@ -102,3 +102,31 @@ module = [
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "eval",
+    "eval.abuse",
+    "eval.abuse.legacy",
+    "eval.abuse.loader",
+    "eval.abuse.metrics",
+    "eval.abuse.recall",
+    "eval.abuse.report",
+    "eval.abuse.run",
+    "mcp_server",
+    "mcp_server.api",
+    "mcp_server.app",
+    "mcp_server.config",
+    "mcp_server.errors",
+    "mcp_server.schemas",
+    "mcp_server.models.anomaly",
+    "mcp_server.models.commit",
+    "mcp_server.models.metrics",
+    "mcp_server.models.report",
+    "mcp_server.sources.github",
+    "mcp_server.sources.project_data",
+    "mcp_server.sources.slack",
+    "mcp_server.workflows.abuse_flagging",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
