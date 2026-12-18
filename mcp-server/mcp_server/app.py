@@ -1,4 +1,9 @@
-"""On-demand stdio tools with one audited, validated dispatch boundary."""
+"""Expose an on-demand tool catalog and audited stdio dispatch.
+
+Discovery advertises explicit descriptions and input schemas. Every tool
+call enters the same validation and audit boundary. Authorization of project
+data remains with the HTTP service.
+"""
 
 import asyncio
 from datetime import datetime
@@ -7,6 +12,7 @@ import json
 import logging
 import sys
 import time
+from typing import Any
 
 from mcp import types
 from mcp.server.lowlevel import Server
@@ -103,7 +109,14 @@ TOOLS: dict[str, tuple[type[BaseModel], str, bool, str]] = {
 
 
 @server.list_tools()
-async def list_tools():
+async def list_tools() -> list[types.Tool]:
+    """Describe available tools without invoking any source.
+
+    Returns:
+        Tools in registry order with explicit descriptions, generated input
+        schemas and access hints. No output schema is advertised. Discovery
+        includes disabled operations.
+    """
     return [
         types.Tool(
             name=name,
@@ -119,7 +132,31 @@ async def list_tools():
     ]
 
 
-def invoke(name, args):
+# Pydantic dumps different argument keys and value types for each tool.
+def invoke(name: str, args: dict[str, Any]) -> object:
+    """Execute a validated tool on a worker thread after dispatch checks.
+
+    This helper does not independently enforce the dispatch write gate. The
+    HTTP client sends an API key. The current service requires a human
+    platform administrator for moderation and activity, so even an
+    admin-scoped key can receive a denial. Optional commit lookup failure
+    makes an assessment inconclusive.
+
+    Args:
+        name: Registered operation selected by call_tool.
+        args: JSON fields from the validated input with absent options omitted.
+
+    Returns:
+        Projected API data, a review response, an activity assessment or the
+        explicitly requested integration result.
+
+    Raises:
+        APIError: An operation is unknown, unavailable or returns an invalid
+            list size.
+        ValidationError: A response fails its projection or a source rejects
+            the submitted fields.
+        httpx.HTTPError: An optional source request failed in transit.
+    """
     if name == "create_short_url":
         return Created.model_validate(
             api.request("POST", "/shorten", body=args)
@@ -190,9 +227,27 @@ def invoke(name, args):
 
 
 @server.call_tool(validate_input=False)
-async def call_tool(name: str, arguments: dict):
+async def call_tool(
+    name: str, arguments: dict[str, object]
+) -> types.CallToolResult:
     # Pydantic is the single validation boundary so invalid inputs are audited
     # and receive our sanitized structured envelope instead of SDK error text.
+    """Validate, authorize locally and audit a single MCP invocation.
+
+    Require explicit write opt-in and applicable source switches before
+    dispatching blocking work to a thread. Audit the known name, selected
+    numeric or decision fields, outcome, timestamp and elapsed milliseconds.
+    Omit URLs, short codes, bodies and exception text from the audit.
+
+    Args:
+        name: Client tool name, logged as unknown if unregistered.
+        arguments: Untrusted JSON validated against the selected input model.
+
+    Returns:
+        Structured and text versions of one envelope containing data, source
+        states and a sanitized error code. Failed sources can coexist with
+        partial data. A failed result does not imply a write was undone.
+    """
     started = time.monotonic()
     statuses = {"api": "skipped", "github": "skipped", "slack": "skipped"}
     outcome = "error"
@@ -276,13 +331,26 @@ async def call_tool(name: str, arguments: dict):
     )
 
 
-async def serve():
+async def serve() -> None:
+    """Run one MCP session over standard input and output.
+
+    The SDK manages stream lifetime. Transport and server failures propagate
+    to the process entry point.
+    """
     async with stdio_server() as (read, write):
         await server.run(read, write, server.create_initialization_options())
 
 
-def main():
+def main() -> None:
     # stdout belongs exclusively to MCP. Silence HTTP debug logs (URLs/secrets).
+    """Start the stdio server with audit output on standard error.
+
+    Reserve standard output for protocol messages and suppress routine HTTP
+    client logging. Run the asynchronous server until its session ends.
+
+    Raises:
+        RuntimeError: An event loop is already running in this thread.
+    """
     logging.basicConfig(
         stream=sys.stderr, level=logging.WARNING, format="%(message)s"
     )

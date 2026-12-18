@@ -1,6 +1,8 @@
 """Run offline fixtures, or explicitly selected live inference; never\
  fetch URLs."""
 
+# The CLI prints the module docstring. Selection and measurement live here,
+# while classifier behavior and provider transport live outside the runner.
 import argparse
 from datetime import datetime
 from datetime import timezone
@@ -13,6 +15,7 @@ import shlex
 import subprocess
 import sys
 import time
+from typing import Any
 from typing import Literal
 
 from app.abuse.classifier import Classifier
@@ -39,7 +42,33 @@ Variant = Literal["heuristics", "llm", "combined"]
 
 
 class TrackedProvider:
-    def __init__(self, name: str):
+    """Track usage and failures across sequential evaluation cohorts.
+
+    Use one tracker per run. Counters are mutable and unsynchronized. The
+    fake provider returns constant evidence without reading labels.
+
+    Attributes:
+        name: Selected adapter name.
+        limits: Shared admission budget for this run.
+        instance: Lazily constructed provider.
+        calls: Logical requests including failed calls.
+        input_tokens: Sum of reported input usage.
+        output_tokens: Sum of reported output usage.
+        input_known: Calls with input usage metadata.
+        output_known: Calls with output usage metadata.
+        errors: Failure counts by category or HTTP status.
+        model: Configured model identity or fallback label.
+    """
+
+    def __init__(self, name: str) -> None:
+        """Allocate fresh usage counters before any inference.
+
+        Args:
+            name: One of fake, gemini or ollama.
+
+        Raises:
+            KeyError: The requested adapter is unknown.
+        """
         self.name = name
         self.limits = Limits(
             settings.LLM_CONCURRENCY, settings.LLM_DAILY_BUDGET
@@ -57,6 +86,20 @@ class TrackedProvider:
     def classify_json(
         self, system_prompt: str, user_content: str, schema: type[T]
     ) -> Classification[T]:
+        """Count one logical request and accumulate reported usage on success.
+
+        Args:
+            system_prompt: Classifier instructions passed to the provider.
+            user_content: Example data prepared by the classifier.
+            schema: Required structured response model.
+
+        Returns:
+            Validated prediction and provider usage metadata.
+
+        Raises:
+            LLMError: Admission, transport or validation failed. The error is
+                counted and propagated.
+        """
         self.calls += 1
         try:
             if self.instance is None:
@@ -91,7 +134,14 @@ class TrackedProvider:
             self.output_known += 1
         return result
 
-    def snapshot(self) -> dict:
+    # Snapshot keys select either counters or a nested error histogram.
+    def snapshot(self) -> dict[str, Any]:
+        """Copy cumulative usage and error counts before or after a cohort.
+
+        Returns:
+            Logical calls, budgeted attempts, reported usage and a detached
+            error histogram suitable for subtraction.
+        """
         return {
             "llm_calls_made": self.calls,
             "llm_attempts": self.limits.used,
@@ -105,7 +155,19 @@ class TrackedProvider:
 
 def measure(
     rows: list[Example], classifier: Classifier, tracker: TrackedProvider
-) -> dict:
+) -> dict[str, float | int | dict[str, int] | None]:
+    """Time one sequential classification per example and score the cohort.
+
+    Args:
+        rows: Selected holdout, development or challenge rows.
+        classifier: Configured classifier receiving only URL text.
+        tracker: Provider used by the classifier, possibly shared with earlier
+            cohorts.
+
+    Returns:
+        Detection and timing metrics in milliseconds plus usage deltas. Missing
+        token measurements remain unknown.
+    """
     before = tracker.snapshot()
     verdicts: list[str] = []
     latencies: list[float] = []
@@ -146,7 +208,33 @@ def evaluate(
     config_path: Path = HERE / "config.json",
     injection_path: Path = HERE / "injection.csv",
     command: str = "",
-) -> dict:
+) -> dict[str, object]:
+    """Measure a host split and disjoint injection examples separately.
+
+    Use a local seed for membership and sampling. Disable classifier
+    caching. Timings, revision metadata and live inference can vary between
+    runs. The general report source digest includes evaluator code.
+
+    Args:
+        variant: Classification policy to exercise.
+        provider: Fake or explicitly selected live adapter.
+        limit: Independent row cap for each cohort, zero for all.
+        seed: Seed for grouping and selection.
+        selected_split: Development for tuning or test for final reporting.
+        data_dir: Directory of top-level labelled CSV files.
+        config_path: JSON policy and split settings.
+        injection_path: Separate challenge CSV.
+        command: Invocation text included in the report.
+
+    Returns:
+        In-memory report with separate metrics, runtime metadata, cohort sizes
+        and fingerprints. No artifacts are written here.
+
+    Raises:
+        ValueError: Invalid data, split settings, limits or host overlap.
+        KeyError: Unknown split, provider or missing configuration field.
+        OSError: A required file could not be read.
+    """
     config = json.loads(config_path.read_text())
     rows = load(list(data_dir.glob("*.csv")))
     partitions = split(rows, seed, config["dev_fraction"])
@@ -237,10 +325,23 @@ def evaluate(
     }
 
 
-def markdown(report: dict) -> str:
+# The renderer reads heterogeneous nested JSON from saved runs.
+def markdown(report: dict[str, Any]) -> str:
+    """Render a completed run without listing individual examples.
+
+    Args:
+        report: Runner output with main and challenge summaries.
+
+    Returns:
+        Markdown with usage coverage and separate injection results.
+
+    Raises:
+        KeyError: The report lacks a required field.
+    """
     result = report["metrics"]
 
-    def number(value):
+    def number(value: float | None) -> str:
+        """Format an undefined metric distinctly from a measured zero."""
         return "N/A" if value is None else f"{value:.4f}"
 
     lines = [
@@ -304,6 +405,15 @@ def markdown(report: dict) -> str:
 
 
 def main() -> None:
+    """Write JSON and Markdown for one variant, provider and split.
+
+    The general runner overwrites matching output names and prints the
+    Markdown. Use the separate recall command for write-once reports.
+
+    Raises:
+        SystemExit: Invalid options or handled evaluation input failures.
+        OSError: The output directory or report files could not be written.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--variant", choices=["heuristics", "llm", "combined"], required=True

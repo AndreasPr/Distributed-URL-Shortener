@@ -1,10 +1,13 @@
 """Prepare hashed splits, freeze dev-only policy, then evaluate once offline."""
 
+# Keep the CLI description stable. This module checks the freeze and
+# owns split membership, while the application owns the scoring rules.
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import random
+from typing import Any
 from typing import TypedDict
 
 from app.abuse.classifier import Classifier
@@ -25,16 +28,32 @@ DEFAULT = ROOT / "eval/splits"
 
 
 def row_id(row: Example) -> str:
+    """Identify an example by hashing both its URL and its reference label."""
     return fingerprint([row])
 
 
 def group(row: Example) -> str:
+    """Group sibling hosts by registered domain including private suffixes."""
     parts = extract(row.group)
     return parts.top_domain_under_public_suffix or row.group
 
 
 def partition(rows: list[Example], seed: int = 42) -> dict[str, list[Example]]:
     # Never move any previously reported test host into tuning data.
+    """Reserve historical test domains before splitting the remainder.
+
+    Args:
+        rows: Complete labelled dataset used for the previous host split.
+        seed: Shuffle seed for the remaining domains. Historical membership
+            always uses the original fixed seed.
+
+    Returns:
+        Train, development and test lists in input order. The test set includes
+        all siblings of previously held-out hosts.
+
+    Raises:
+        ValueError: Too few hosts or remaining domains for disjoint splits.
+    """
     historical = split(rows, 42, 0.7)["test"]
     test_groups = {group(row) for row in historical}
     remaining = sorted({group(row) for row in rows} - test_groups)
@@ -50,7 +69,19 @@ def partition(rows: list[Example], seed: int = 42) -> dict[str, list[Example]]:
     }
 
 
-def write_once(path: Path, data: dict) -> None:
+def write_once(path: Path, data: dict[str, object]) -> None:
+    """Create a JSON artifact without replacing earlier evidence.
+
+    Args:
+        path: New file whose parent directories may be created.
+        data: JSON fields written with sorted keys and finite numbers.
+
+    Raises:
+        FileExistsError: The target already exists.
+        OSError: Directory creation or writing failed.
+        ValueError: Encoding encountered a nonfinite number. A failed write may
+            leave a partial file.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x") as handle:
         handle.write(
@@ -59,6 +90,15 @@ def write_once(path: Path, data: dict) -> None:
 
 
 def source_hash() -> str:
+    """Fingerprint the exact scorer sources used to check a frozen policy.
+
+    Returns:
+        SHA-256 of four abuse modules and the suffix list in fixed order.
+        Evaluation code is outside this digest.
+
+    Raises:
+        OSError: A scorer input could not be read.
+    """
     files = [
         "app/abuse/features.py",
         "app/abuse/heuristics.py",
@@ -72,6 +112,18 @@ def source_hash() -> str:
 
 
 def prepare(rows: list[Example], directory: Path, seed: int) -> None:
+    """Write split identifiers and class counts without storing raw URLs.
+
+    Args:
+        rows: Full validated dataset to fingerprint and partition.
+        directory: Parent of the new manifest.json.
+        seed: Shuffle seed for train and development domains.
+
+    Raises:
+        ValueError: The data cannot form disjoint partitions.
+        FileExistsError: A manifest already exists.
+        OSError: The manifest could not be written.
+    """
     partitions = partition(rows, seed)
     manifest = {
         "version": 1,
@@ -105,6 +157,22 @@ def prepare(rows: list[Example], directory: Path, seed: int) -> None:
 def read_partition(
     rows: list[Example], directory: Path, name: str
 ) -> list[Example]:
+    """Validate the manifest before resolving one split in recorded order.
+
+    Args:
+        rows: Complete dataset used to reconstruct example identifiers.
+        directory: Location of manifest.json.
+        name: Requested train, dev or test partition.
+
+    Returns:
+        Rows matching the saved identifiers in manifest order.
+
+    Raises:
+        ValueError: Invalid JSON, changed data, overlapping domains, invalid
+            membership or leaked historical examples.
+        KeyError: A required field or requested split is missing.
+        OSError: The manifest could not be read.
+    """
     manifest = json.loads((directory / "manifest.json").read_text())
     if manifest["dataset_sha256"] != fingerprint(rows):
         raise ValueError("Dataset fingerprint changed")
@@ -125,9 +193,24 @@ def read_partition(
     return [lookup[x] for x in manifest["splits"][name]]
 
 
+# Metric names select numbers or nested JSON objects during tuning.
 def scored(
     rows: list[Example], scores: list[float], low: float, high: float
-) -> dict:
+) -> dict[str, Any]:
+    """Evaluate previously computed scores without reporting fake timings.
+
+    Args:
+        rows: Reference examples in score order.
+        scores: One lexical score per example.
+        low: Lower edge of the review region.
+        high: Lower edge of the blocking region for scores above review entry.
+
+    Returns:
+        Detection and block metrics with both latency fields unset.
+
+    Raises:
+        ValueError: Row and score counts disagree.
+    """
     verdicts = [
         "clean" if s < low else "malicious" if s >= high else "suspicious"
         for s in scores
@@ -138,11 +221,35 @@ def scored(
 
 
 class Candidate(TypedDict):
+    """Pair a development policy with its measured outcomes.
+
+    Attributes:
+        gray_low: Candidate entry point for review.
+        metrics: Development summary used for screening and tie breaking.
+    """
+
     gray_low: float
+    # Candidate JSON mixes scalar rates and nested confusion counts.
     metrics: dict
 
 
-def tune(dev: list[Example]) -> dict:
+def tune(dev: list[Example]) -> dict[str, object]:
+    """Choose a review policy and a separate block boundary on dev only.
+
+    Rank feasible candidates by detection F1, recall and review boundary.
+    Select the first tested blocking boundary without benign blocks.
+
+    Args:
+        dev: Development rows containing both classes.
+
+    Returns:
+        Chosen boundaries, candidates, weights, metrics and a development
+        fingerprint. This function writes no files.
+
+    Raises:
+        ValueError: A class is absent or no candidate meets the constraints.
+        StopIteration: Every tested blocking boundary blocks a benign row.
+    """
     if {r.label for r in dev} != {"benign", "malicious"}:
         raise ValueError("Development data must contain both labels")
     scores = [analyze(r.url).score for r in dev]
@@ -190,6 +297,18 @@ def tune(dev: list[Example]) -> dict:
 def freeze(rows: list[Example], directory: Path) -> None:
     # Only this partition is scored here; train is reserved for future
     # weight fitting.
+    """Bind the development decision to the manifest and scorer bytes.
+
+    Args:
+        rows: Complete dataset for membership checks. Only dev is scored.
+        directory: Directory containing manifest.json and receiving
+            policy.json.
+
+    Raises:
+        ValueError: Split validation or tuning failed.
+        FileExistsError: A policy already exists.
+        OSError: A required input or the output could not be accessed.
+    """
     policy = tune(read_partition(rows, directory, "dev"))
     policy["source_sha256"] = source_hash()
     policy["manifest_sha256"] = hashlib.sha256(
@@ -198,7 +317,26 @@ def freeze(rows: list[Example], directory: Path) -> None:
     write_once(directory / "policy.json", policy)
 
 
-def evaluate_test(rows: list[Example], directory: Path) -> dict:
+def evaluate_test(rows: list[Example], directory: Path) -> dict[str, object]:
+    """Compare frozen and historical decisions on the reused holdout.
+
+    Run only after tuning. The CLI guards against reusing an existing test
+    report. This function checks the freeze but does not itself enforce a
+    single invocation or write results.
+
+    Args:
+        rows: Full dataset matching the split fingerprint.
+        directory: Directory holding the manifest and frozen policy.
+
+    Returns:
+        Paired summaries, hashes and a timed combined run with the constant
+        fake provider. Historical rows are reused evidence.
+
+    Raises:
+        ValueError: Scorer, manifest or data verification failed.
+        KeyError: Required policy or manifest fields are missing.
+        OSError: A frozen input could not be read.
+    """
     policy = json.loads((directory / "policy.json").read_text())
     if policy["source_sha256"] != source_hash():
         raise ValueError("Scorer changed after policy freeze")
@@ -267,6 +405,16 @@ def evaluate_test(rows: list[Example], directory: Path) -> dict:
 
 
 def main() -> None:
+    """Run one recall phase and preserve earlier evaluation evidence.
+
+    Preparation writes manifest.json and tuning writes policy.json. Evaluate
+    the test split once, saving test-results.json and printing the result.
+
+    Raises:
+        FileExistsError: A requested output already exists.
+        ValueError: Dataset, freeze or policy validation failed.
+        OSError: A required input or result path is inaccessible.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["prepare", "tune", "test"])
     parser.add_argument(
