@@ -1,5 +1,7 @@
 """On-demand heuristic; unknown sources never become zero activity."""
 
+from typing import Any
+
 from mcp_server.config import settings
 
 

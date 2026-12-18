@@ -1,7 +1,9 @@
 """Build the aggregate report from completed runner artifacts; no inference."""
 
 import argparse
+from collections.abc import Iterable
 import json
+from pathlib import Path
 
 from eval.abuse.run import HERE
 from eval.abuse.run import markdown
