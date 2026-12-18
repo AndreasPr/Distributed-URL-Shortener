@@ -1,4 +1,9 @@
-"""Plan policy: only Free is active. No billing or implicit plan escalation."""
+"""Resolve plan limits and report consumption for an authorized workspace.
+
+Most checks inspect caller-provided counts or read current stock. Callers
+serialize additions and persist usage. Only operator plan assignment owns
+a commit here. Planned entries do not confer additional capacity.
+"""
 
 from dataclasses import asdict
 from dataclasses import dataclass
@@ -6,6 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
+from typing import Any
 from typing import Literal
 
 from fastapi import HTTPException
@@ -14,6 +20,7 @@ from pydantic import ConfigDict
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from app.api.principal import Principal
 from app.core.config import settings
@@ -30,6 +37,22 @@ from app.services.feature_flags import effective
 
 @dataclass(frozen=True)
 class Plan:
+    """Capture immutable limits and feature availability at lookup time.
+
+    Attributes:
+        daily: Link additions per creator across workspaces per UTC day.
+        total: Non-deleted links allowed in a workspace.
+        members: Combined membership and pending invitation slots.
+        api_keys: Maximum unrevoked workspace keys.
+        bulk_rows: Rows permitted in one import.
+        bulk_enabled: Whether imports are available.
+        password_enabled: Whether a password can be set or changed.
+        bio_pages: Workspace page allowance for first publication or draft.
+        bio_links: Entries permitted on a page.
+        id: Catalog identifier.
+        status: Only active entries may be assigned.
+    """
+
     daily: int
     total: int
     members: int
@@ -44,6 +67,7 @@ class Plan:
 
 
 def plans() -> dict[str, Plan]:
+    """Build a fresh catalog from configured limits and effective switches."""
     free = Plan(
         settings.FREE_DAILY_LINKS,
         settings.FREE_WORKSPACE_LINKS,
@@ -67,12 +91,27 @@ def plans() -> dict[str, Plan]:
 
 
 def resolve_plan(name: str = "free") -> Plan:
+    """Select an enforceable plan without granting planned capacity.
+
+    Args:
+        name: Stored plan identifier.
+
+    Returns:
+        The active match or Free for an unknown or planned identifier.
+    """
     table = plans()
     candidate = table.get(name, table["free"])
     return candidate if candidate.status == "active" else table["free"]
 
 
-def catalog() -> dict:
+# Heterogeneous asdict values and declaration kwargs share one catalog.
+def catalog() -> dict[str, list[dict[str, Any]]]:
+    """Describe plan values and which declared features are enforced.
+
+    Returns:
+        Serializable plan records and feature declarations. Planned limits
+        mirror Free and carry no pricing or assignment commitment.
+    """
     return {
         "plans": [asdict(plan) for plan in plans().values()],
         "declared": [
@@ -95,6 +134,14 @@ def catalog() -> dict:
 
 
 def limit_error(name: str) -> HTTPException:
+    """Build a capacity refusal for resources released by removal.
+
+    Args:
+        name: Limit identifier to expose to the client.
+
+    Returns:
+        An HTTP 402 exception with the affected Free plan limit.
+    """
     return HTTPException(
         402,
         {
@@ -109,7 +156,19 @@ def limit_error(name: str) -> HTTPException:
     )
 
 
-def enforce_daily(plan: Plan, used: int, count: int, now) -> None:
+def enforce_daily(plan: Plan, used: int, count: int, now: datetime) -> None:
+    """Check a proposed batch against the creator’s remaining UTC day.
+
+    Args:
+        plan: Effective policy for the destination workspace.
+        used: Creations already charged across workspaces today.
+        count: Additional links requested.
+        now: UTC instant used to calculate the reset delay.
+
+    Raises:
+        HTTPException: Exceeding the limit returns 429 with Retry-After in
+            seconds through the next midnight, rounded down plus one.
+    """
     if used + count > plan.daily:
         raise HTTPException(
             429,
@@ -138,6 +197,16 @@ def enforce_daily(plan: Plan, used: int, count: int, now) -> None:
 
 
 def enforce_workspace_links(plan: Plan, used: int, count: int) -> None:
+    """Check proposed additions without changing the workspace inventory.
+
+    Args:
+        plan: Effective workspace policy.
+        used: Existing non-deleted links, including archived rows.
+        count: Number of additional links requested.
+
+    Raises:
+        HTTPException: The resulting stock would exceed capacity (402).
+    """
     if used + count > plan.total:
         raise HTTPException(
             402,
@@ -152,7 +221,23 @@ def enforce_workspace_links(plan: Plan, used: int, count: int) -> None:
         )
 
 
-def stock_count(db: Session, model, workspace_id: str, *filters) -> int:
+def stock_count(
+    db: Session,
+    model: type[URL | WorkspaceMember | WorkspaceInvite | APIKey],
+    workspace_id: str,
+    *filters: ColumnElement[bool],
+) -> int:
+    """Count a single tenant’s rows under additional eligibility predicates.
+
+    Args:
+        db: Session reading current inventory without reserving capacity.
+        model: Workspace-owned resource to count.
+        workspace_id: Required tenant constraint for the query.
+        *filters: Additional SQL conditions applied together.
+
+    Returns:
+        Number of matching rows, including zero for an empty workspace.
+    """
     return int(
         db.scalar(
             select(func.count())
@@ -164,32 +249,62 @@ def stock_count(db: Session, model, workspace_id: str, *filters) -> int:
 
 
 def link_count(db: Session, workspace_id: str) -> int:
+    """Count non-deleted links, including archived and expired ones."""
     return stock_count(db, URL, workspace_id, URL.deleted_at.is_(None))
 
 
 def member_count(db: Session, workspace_id: str) -> int:
     # Pending invitations reserve slots; otherwise invites bypass the
     # addition cap.
+    """Count memberships and outstanding invitations against the same cap."""
     return stock_count(db, WorkspaceMember, workspace_id) + stock_count(
         db, WorkspaceInvite, workspace_id
     )
 
 
 def key_count(db: Session, workspace_id: str) -> int:
+    """Count unrevoked workspace keys regardless of recent use."""
     return stock_count(db, APIKey, workspace_id, APIKey.revoked_at.is_(None))
 
 
 def enforce_members(db: Session, workspace: Workspace) -> None:
+    """Check room for one more member or invitation.
+
+    Args:
+        db: Session in which the caller serializes membership changes.
+        workspace: Authorized tenant whose plan sets the limit.
+
+    Raises:
+        HTTPException: Members and invitations fill the available slots (402).
+    """
     if member_count(db, workspace.id) >= resolve_plan(workspace.plan).members:
         raise limit_error("members")
 
 
 def enforce_api_keys(db: Session, workspace: Workspace) -> None:
+    """Check capacity for one new credential without revoking existing keys.
+
+    Args:
+        db: Issuing session holding the workspace lock.
+        workspace: Tenant whose unrevoked keys consume slots.
+
+    Raises:
+        HTTPException: No key slot remains under the current plan (402).
+    """
     if key_count(db, workspace.id) >= resolve_plan(workspace.plan).api_keys:
         raise limit_error("api_keys")
 
 
 def enforce_bulk_rows(count: int, plan: Plan | None = None) -> None:
+    """Validate the size of a single import independently of daily usage.
+
+    Args:
+        count: Submitted row count before individual validation.
+        plan: Policy override, defaulting to the effective Free plan.
+
+    Raises:
+        ValueError: The batch is empty or exceeds the row limit.
+    """
     plan = plan or resolve_plan()
     if not 1 <= count <= plan.bulk_rows:
         # Preserve the existing request-validation contract (422).
@@ -197,6 +312,14 @@ def enforce_bulk_rows(count: int, plan: Plan | None = None) -> None:
 
 
 def enforce_bulk_enabled(plan: Plan | None = None) -> None:
+    """Gate both import previews and writes before row processing.
+
+    Args:
+        plan: Policy snapshot, resolved from Free when omitted.
+
+    Raises:
+        HTTPException: Imports are paused (503) with a retry delay.
+    """
     if not (plan or resolve_plan()).bulk_enabled:
         raise HTTPException(
             503,
@@ -209,6 +332,15 @@ def enforce_bulk_enabled(plan: Plan | None = None) -> None:
 
 
 def enforce_password_set(plan: Plan | None = None) -> None:
+    """Check permission to set or replace a password under the plan.
+
+    Args:
+        plan: Effective policy, defaulting to Free.
+
+    Raises:
+        HTTPException: Password setting is disabled (503). The response
+            includes a retry delay and forbids caching.
+    """
     if not (plan or resolve_plan()).password_enabled:
         raise HTTPException(
             503,
@@ -221,6 +353,20 @@ def enforce_password_set(plan: Plan | None = None) -> None:
 
 
 def set_workspace_plan(db: Session, workspace_id: str, plan_id: str) -> None:
+    """Commit an operator plan assignment and its previous value together.
+
+    The caller controls operator access. The row is locked before assignment.
+    Repeating an assignment still appends an audit entry.
+
+    Args:
+        db: Operator session committed on success.
+        workspace_id: Target tenant identifier.
+        plan_id: Exact active catalog identifier.
+
+    Raises:
+        ValueError: Unknown or planned policy, missing tenant or protected
+            workspace. The caller must release any transaction on failure.
+    """
     candidate = plans().get(plan_id)
     if candidate is None or candidate.status != "active":
         raise ValueError("Only an active plan may be assigned")
@@ -246,6 +392,8 @@ def set_workspace_plan(db: Session, workspace_id: str, plan_id: str) -> None:
 
 
 class Meter(BaseModel):
+    """Usage and limit for one resource. Usage may be unavailable."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
     name: Literal[
         "daily_links",
@@ -265,12 +413,16 @@ class Meter(BaseModel):
 
 
 class PlanView(BaseModel):
+    """A plan identifier and whether the plan is active or planned."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
     id: str
     status: Literal["active", "planned"]
 
 
 class DeclaredView(BaseModel):
+    """A feature and whether its limit is currently enforced."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str
     enforced: bool = False
@@ -278,6 +430,8 @@ class DeclaredView(BaseModel):
 
 
 class AttributionCounts(BaseModel):
+    """Link counts grouped by creation source, including unknown origins."""
+
     human: int = 0
     api: int = 0
     agent: int = 0
@@ -285,6 +439,8 @@ class AttributionCounts(BaseModel):
 
 
 class WorkspaceUsage(BaseModel):
+    """The workspace plan, usage limits and link counts by creation source."""
+
     attribution: AttributionCounts
     model_config = ConfigDict(extra="forbid", strict=True)
     plan: PlanView
@@ -296,6 +452,21 @@ class WorkspaceUsage(BaseModel):
 def workspace_usage(
     db: Session, principal: Principal, workspace: Workspace
 ) -> WorkspaceUsage:
+    """Read workspace stock and the current creator’s daily allowance.
+
+    The caller checks membership and supplies a matching workspace. These
+    separate reads reserve no capacity and do not commit. For key access,
+    the daily count belongs to the key creator across all workspaces.
+
+    Args:
+        db: Read session for current counts and the key owner lookup.
+        principal: Authorized user or credential requesting the breakdown.
+        workspace: Tenant whose plan, links and profile are measured.
+
+    Returns:
+        Usage meters, plan catalog and non-deleted link origins. Daily usage
+        is unavailable without an owner. The bulk meter resets per request.
+    """
     from app.models.trust import BioLink
     from app.models.trust import BioPage
     from app.services.api_keys import utcnow
@@ -328,7 +499,23 @@ def workspace_usage(
         + timedelta(days=1)
     ).replace(tzinfo=timezone.utc)
 
-    def meter(name, used, limit, unit, period="stock", resets_at=None):
+    def meter(
+        name: Literal[
+            "daily_links",
+            "workspace_links",
+            "members",
+            "api_keys",
+            "bulk_rows",
+            "bio_pages",
+            "bio_links",
+        ],
+        used: int | None,
+        limit: int,
+        unit: str,
+        period: Literal["UTC day", "stock", "request"] = "stock",
+        resets_at: datetime | None = None,
+    ) -> Meter:
+        """Pair a count with the unit and reset schedule used by the client."""
         return Meter(
             name=name,
             used=used,
@@ -392,6 +579,17 @@ def workspace_usage(
 
 
 def enforce_bio_limits(plan_id: str, links: int, existing: bool) -> None:
+    """Check profile creation and replacement against separate limits.
+
+    Args:
+        plan_id: Stored workspace plan, resolved with the Free fallback.
+        links: Number of entries in the replacement profile.
+        existing: Whether a page already occupies the workspace slot.
+
+    Raises:
+        HTTPException: The plan disallows a new page or the submitted list
+            exceeds the entry allowance (402).
+    """
     plan = resolve_plan(plan_id)
     if not existing and plan.bio_pages < 1:
         raise limit_error("bio_pages")

@@ -1,5 +1,8 @@
-"""Account export and repeatable retention cleanup; no provider admin\
- credentials."""
+"""Export account records and retire data across workspace boundaries.
+
+These operations require authorization by the caller. They affect local
+records and caches without administering the external identity provider.
+"""
 
 from datetime import timedelta
 import hashlib
@@ -33,10 +36,22 @@ from app.services.api_keys import utcnow
 
 
 def subject_hash(subject: str) -> str:
+    """Derive the stable digest used to recognize a purged subject."""
     return hashlib.sha256(subject.encode()).hexdigest()
 
 
-def export_user(db: Session, user_id: str) -> dict:
+def export_user(db: Session, user_id: str) -> dict[str, object]:
+    """Collect account data across the workspaces of one authorized user.
+
+    Args:
+        db: Caller-managed session used for separate reads without a commit.
+        user_id: Subject entitled to receive the export.
+
+    Returns:
+        Profile, memberships, creator-owned links and pages, key metadata
+        and click times for the selected codes. Missing profile fields are
+        null when the account row is absent.
+    """
     user = db.get(User, user_id)
     urls = list(
         db.scalars(select(URL).where(URL.created_by_user_id == user_id))
@@ -119,6 +134,18 @@ def export_user(db: Session, user_id: str) -> dict:
 def disable_user_links(
     db: Session, user_id: str, actor_id: str | None = None
 ) -> None:
+    """Stage account-wide link removal and credential revocation.
+
+    Invalidate cached codes before commit. Each call timestamps every link
+    and key again. Link audits repeat, while key audits cover only keys
+    that were still active at lookup.
+
+    Args:
+        db: Session the caller must commit or roll back with the account
+            change. A rollback cannot restore evicted cache entries.
+        user_id: Creator whose resources are disabled across tenants.
+        actor_id: Optional initiator recorded in the audit trail.
+    """
     from app.services.trust import audit
 
     for row in db.scalars(select(URL).where(URL.created_by_user_id == user_id)):
@@ -149,6 +176,24 @@ def disable_user_links(
 
 
 def purge_due(db: Session) -> int:
+    """Commit one retention pass and retire eligible local accounts.
+
+    Remove up to 500 expired anonymous links and lock up to 100 accounts
+    deleted at least 30 days ago, skipping locked rows. Unpublish and detach
+    pages with another active administrator or owner. Remove other pages,
+    purge creator data, clear audit identifiers and retain subject digests.
+
+    Daily usage ages out after 31 days. Reports and audit records use a
+    90-day cutoff. At most 100 eligible flag events are removed per pass,
+    preserving the highest event ID per flag. Reruns can drain more batches.
+
+    Args:
+        db: Operator session committed once after all cleanup. The caller
+            handles rollback on failure. Cache invalidations cannot roll back.
+
+    Returns:
+        Number of accounts selected for removal, excluding other cleanup.
+    """
     expired = (
         select(URL.id)
         .where(

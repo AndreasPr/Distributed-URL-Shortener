@@ -1,4 +1,8 @@
-"""Anonymous admission has no identity input and no local quota fallback."""
+"""Screen public link submissions against shared admission limits.
+
+Counters are global and require Redis. The caller checks availability
+and owns the subsequent link creation transaction.
+"""
 
 import time
 
@@ -42,6 +46,8 @@ for result in RESULTS:
 
 
 class Input(BaseModel):
+    """A destination and security check token for a new short link."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
     long_url: str = Field(min_length=1, max_length=2048, repr=False)
     turnstile_token: str = Field(
@@ -51,6 +57,17 @@ class Input(BaseModel):
     @field_validator("long_url")
     @classmethod
     def validate_url(cls, value: str) -> str:
+        """Normalize the destination with the standard link validation rules.
+
+        Args:
+            value: Submitted URL text.
+
+        Returns:
+            The validated URL as a string.
+
+        Raises:
+            ValueError: The destination fails link validation.
+        """
         return str(URLCreate.model_validate({"long_url": value}).long_url)
 
 
@@ -69,6 +86,17 @@ RESERVE = (
 def refuse(
     reason: str, status: int, detail: str, retry: int = 0
 ) -> HTTPException:
+    """Record one admission outcome and build the corresponding refusal.
+
+    Args:
+        reason: Fixed outcome label.
+        status: HTTP status for the caller.
+        detail: Public message without submitted values.
+        retry: Seconds to wait, or zero to omit the retry header.
+
+    Returns:
+        An HTTPException for the caller to raise.
+    """
     counter.labels(reason).inc()
     return HTTPException(
         status, detail, headers={"Retry-After": str(retry)} if retry else None
@@ -76,6 +104,18 @@ def refuse(
 
 
 def reserve(*, attempt: bool) -> None:
+    """Charge an attempt or reserve both creation windows atomically.
+
+    Redis checks every applicable window before incrementing any of them.
+    A successful reservation survives later screening or database failure.
+
+    Args:
+        attempt: Charge the attempt window instead of the creation windows.
+
+    Raises:
+        HTTPException: A full window returns 429 with a retry delay.
+            A failed or invalid counter response returns 503.
+    """
     now = int(time.time())
     windows = (
         [("attempt", 60, settings.ANON_ATTEMPTS_PER_MINUTE)]
@@ -105,6 +145,22 @@ def reserve(*, attempt: bool) -> None:
 
 
 def screen(db: Session, payload: Input) -> tuple[str, Features]:
+    """Check a validated public submission before allocating a code.
+
+    Charge the attempt before CAPTCHA and reserve creation capacity before
+    checking the destination. Refusals increment the outcome counter.
+
+    Args:
+        db: Session for denylist reads, left open without committing.
+        payload: Validated destination and challenge response.
+
+    Returns:
+        Normalized URL and heuristic features for the creation path.
+
+    Raises:
+        HTTPException: Invalid challenge (400), rejected destination (422),
+            capacity exhausted (429) or unavailable checks (503).
+    """
     url = payload.long_url
     reserve(attempt=True)
     try:

@@ -1,14 +1,25 @@
-"""Advisory preview and atomic creation. Never expose submitted cells\
- in errors."""
+"""Preview imported link rows and commit validated batches.
 
+The preview reserves neither aliases nor quota. Creation repeats validation
+and charges the verified owner. The route supplies write authorization
+and handles request-level rate limits.
+"""
+
+from collections.abc import Callable
+from collections.abc import Mapping
+from collections.abc import Sequence
 from datetime import timezone
+from typing import cast
 
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.abuse.persistence import enqueue_created
+from app.api.principal import Principal
+from app.models.identity import User
 from app.models.identity import Workspace
 from app.models.identity import WorkspaceMember
 from app.models.trust import DailyCreation
@@ -50,7 +61,19 @@ MESSAGES = {
 }
 
 
-def failure(row, code):
+def failure(row: int, code: str) -> dict[str, object]:
+    """Describe a row error without echoing submitted cells.
+
+    Args:
+        row: One-based position in the submission.
+        code: Identifier from the fixed error catalog.
+
+    Returns:
+        Invalid status with the row number and public error details.
+
+    Raises:
+        KeyError: The supplied error code has no public message.
+    """
     return {
         "row": row,
         "status": "invalid",
@@ -58,7 +81,20 @@ def failure(row, code):
     }
 
 
-def allowance(db, user, workspace_id):
+def allowance(db: Session, user: User, workspace_id: str) -> dict[str, int]:
+    """Estimate remaining capacity without reserving slots.
+
+    Args:
+        db: Session used to read membership, usage and link inventory.
+        user: Verified creator charged across workspaces for the UTC day.
+        workspace_id: Tenant whose plan and non-deleted links determine stock.
+
+    Returns:
+        Batch size limit and remaining daily and tenant slots, floored at zero.
+
+    Raises:
+        HTTPException: Missing workspace or insufficient membership (403).
+    """
     workspace = db.get(Workspace, workspace_id)
     member = db.get(WorkspaceMember, (workspace_id, user.id))
     if workspace is None or member is None or member.role == "viewer":
@@ -80,7 +116,20 @@ def allowance(db, user, workspace_id):
     }
 
 
-def validate_rows(db, rows):
+def validate_rows(
+    db: Session, rows: Sequence[Mapping[str, object]]
+) -> tuple[list[dict[str, object]], list[BulkRow | None]]:
+    """Check every destination and alias before any link is allocated.
+
+    Args:
+        db: Session for denylist and global alias checks without a commit.
+        rows: Untrusted cell mappings in submission order.
+
+    Returns:
+        Parallel lists of one-based row results and parsed records. Invalid
+        positions retain a None placeholder. Existing aliases remain reserved
+        even when their links belong to other workspaces or were deleted.
+    """
     results = []
     clean: list[BulkRow | None] = []
     seen: set[str] = set()
@@ -88,14 +137,18 @@ def validate_rows(db, rows):
     for number, raw in enumerate(rows, 1):
         alias = raw.get("alias")
         try:
-            destination = URLCreate(
+            # Pydantic parses raw URL and expiry cells here.
+            destination = cast(Callable[..., URLCreate], URLCreate)(
                 long_url=raw.get("long_url"), expires_at=raw.get("expires_at")
             )
             code = None
             if destination_denied(db, str(destination.long_url)):
                 code = "destination_denied"
             else:
-                URLCreate(long_url=destination.long_url, custom_alias=alias)
+                # URLCreate validates the untyped alias cell here.
+                cast(Callable[..., URLCreate], URLCreate)(
+                    long_url=destination.long_url, custom_alias=alias
+                )
                 if alias and alias in seen:
                     code = "alias_duplicate_in_batch"
                 elif (
@@ -135,7 +188,39 @@ def validate_rows(db, rows):
     return results, clean
 
 
-def run_bulk(db, principal, rows, *, commit=False, headers=None):
+def run_bulk(
+    db: Session,
+    principal: Principal,
+    rows: Sequence[Mapping[str, object]],
+    *,
+    commit: bool = False,
+    headers: Mapping[str, str] | None = None,
+) -> dict[str, object]:
+    """Preview a submission or charge and create its links in one transaction.
+
+    Preview reports capacity without locking the owner. Creation locks the
+    owner and rechecks capacity under the workspace lock. Tags, outbox work,
+    probation and a batch audit commit together. Counters and cache eviction
+    follow commit. Resubmitting generated aliases can create more links.
+
+    Args:
+        db: Session rolled back for invalid creation rows or write failures.
+            The caller handles cleanup after preview or early policy failure.
+        principal: Authorized writer whose user or key owner must be eligible.
+        rows: Ordered raw records, subject to the per-request size limit.
+        commit: Return a preview when false and persist valid batches when true.
+        headers: Optional hints for assigning the same origin to each link.
+
+    Returns:
+        Preview limits and row results, or just numbered created codes with
+        attribution after a successful commit.
+
+    Raises:
+        ValueError: The batch size is outside the supported range.
+        HTTPException: Disabled import, refused access or quota, invalid rows
+            (422), alias collision during insertion (409) or unexpected write
+            failure (503).
+    """
     from app.services.link_attribution import creation_attribution
 
     attribution = creation_attribution(principal, headers)
@@ -173,11 +258,15 @@ def run_bulk(db, principal, rows, *, commit=False, headers=None):
                 created_by_user_id=user.id,
                 attribution=attribution,
             )
-            row = db.scalar(
-                select(URL).where(
-                    URL.short_code == code,
-                    URL.workspace_id == principal.workspace_id,
-                )
+            # INSERT RETURNING just reserved this code in this transaction.
+            row = cast(
+                URL,
+                db.scalar(
+                    select(URL).where(
+                        URL.short_code == code,
+                        URL.workspace_id == principal.workspace_id,
+                    )
+                ),
             )
             row.title = item.title
             repo.replace_tags(

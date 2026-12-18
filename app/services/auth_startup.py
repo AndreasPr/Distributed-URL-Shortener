@@ -1,4 +1,8 @@
-"""Fail closed when the actual local-auth listener cannot be established."""
+"""Check whether passwordless development login may start.
+
+The guard inspects Uvicorn launch options and environment settings.
+It does not probe the network or authenticate individual requests.
+"""
 
 import ipaddress
 import logging
@@ -10,6 +14,16 @@ from app.core.config import settings
 
 
 def validate_local_binding() -> None:
+    """Require a known loopback listener or explicit local risk acceptance.
+
+    Other authentication modes bypass this check. Accepted local starts
+    emit a critical warning. Socket and file descriptor bindings cannot
+    establish a loopback IP through the host argument.
+
+    Raises:
+        RuntimeError: Local login in production, or an unverified binding
+            without the development opt-in.
+    """
     if settings.AUTH_MODE != "local":
         return
     if settings.ENVIRONMENT == "production":

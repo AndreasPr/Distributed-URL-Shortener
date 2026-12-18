@@ -292,3 +292,150 @@ Docker did not start the new Prometheus, Ryuk and Valkey containers.
 The full check timed out during Prometheus validation (exit 124).
 Integration ended with 1 failure and 42 errors (make exit 2), including
 Docker socket read timeouts. Neither Docker-backed gate is verified.
+
+## Group C verification
+
+The baseline is master `c3b816b`. The service inventory uses
+`scripts/style_audit.py` and its `Inventory.scan` on the same 12 files at
+both revisions. The table excludes the approved route edit and verifier.
+All public definitions count, including overrides and short helpers.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Python files | 12 | 12 |
+| Public modules missing docstrings | 2 | 0 |
+| Public classes missing docstrings | 13 | 0 |
+| Public functions missing docstrings | 60 | 0 |
+| Functions missing complete annotations | 25 | 0 |
+| Lines over 80 | 0 | 0 |
+| Broad Exception handlers | 8 | 8 |
+| Bare except handlers | 0 | 0 |
+| Application asserts | 1 | 1 |
+| Functions over 40 lines | 9 | 13 |
+| From imports | 163 | 182 |
+| Module imports | 16 | 16 |
+| Mutable defaults | 0 | 0 |
+
+The length measure includes documentation and multiline annotations.
+The existing broad handlers, assertion and control flow remain intact.
+
+### Imports and type boundaries
+
+The imports in `c63872f` and `6233e6b` precede the service documentation
+commit `bc5bb33`. All are direct imports. The two service cast imports
+arrived with their uses in `d23de99`.
+
+| File under app/services | Added imports and use |
+| --- | --- |
+| analytics_service.py | `datetime.datetime` for recorded click times |
+| bio_pages.py | `collections.abc.Callable` for the validation constructor, `Mapping` for headers, `Sequence` for joined results, `datetime.date` for counter days, `typing.Self` for the validated entry, `sqlalchemy.engine.Row` for the outer join, `sqlalchemy.orm.Session` for persistence, `app.api.principal.Principal` for the editor and `typing.cast` for constructor calls |
+| bulk_links.py | `collections.abc.Callable` for validation, `Mapping` for raw cells and headers, `Sequence` for ordered submissions, `sqlalchemy.orm.Session` for reads and writes, `app.api.principal.Principal` for the caller, `app.models.identity.User` for the quota owner and `typing.cast` for constructors and the inserted row |
+| entitlements.py | `sqlalchemy.sql.ColumnElement` for boolean stock predicates and `typing.Any` for heterogeneous values in the serialized plan and declaration dictionaries unpacked into Pydantic |
+
+The optional verdict is expressed as a union of joined row shapes.
+An explicit local result annotation allows both the null page and the
+saved editor view. No function exemptions or type ignores were added.
+
+### Casts
+
+| File and line | Expression and guarantee |
+| --- | --- |
+| bio_pages.py:547 | `cast(Callable[..., URLCreate], URLCreate)` parses destination text before the denylist check. |
+| bio_pages.py:593 | The same constructor accepts raw text when creating the link. |
+| bulk_links.py:141 | `cast(Callable[..., URLCreate], URLCreate)` invokes Pydantic on raw URL and expiry cells. |
+| bulk_links.py:149 | The same constructor validates the alias against the parsed destination. |
+| bulk_links.py:262–263 | `cast(URL, db.scalar(...))` reads the same workspace and code immediately after `URLRepository.create_with_code` returned from a successful `INSERT … RETURNING` in this transaction. |
+
+The constructor casts describe the callable that accepts unparsed input.
+They leave input values untouched and do not guarantee validation succeeds.
+Invalid cells still follow the existing validation path.
+
+### Changes outside the group
+
+The isolated route commit `2ab06a8` adds `from typing import cast` in
+`app/api/routes.py` and wraps only the result at lines 276–279 in the
+existing return type `dict[str, list[dict[str, str | int | None]]]`.
+The only call in `bulk_create` passes `commit=True`. In
+`app/services/bulk_links.py:233–237`, only `if not commit` returns the
+preview. Invalid creation requests raise HTTP 422. Success returns the
+created rows at lines 317–327. The route decorator and signature are intact.
+
+The exact mypy override in `pyproject.toml` covers the package initializer
+and eleven named modules. Tooling commit `16d03ef` adds an opt-in
+`--allow-typing-cast` check to `scripts/verify_ast_equal.py` and 12 tests
+in `tests/test_group_c_casts.py`. It recognizes a narrow set of type
+expressions and checks the wrapped expression against the original AST.
+It cannot establish database or validation guarantees on its own.
+
+### Exceptions left for Q3
+
+- TODO(Q3): Split `run_bulk` into separate preview and create functions,
+  or give it a typed result per mode, then remove the route cast.
+- No nullable database lookup was exempted. Revisit the heterogeneous
+  catalog with separate typed records when structural changes are allowed.
+
+### AST comparisons
+
+Documentation and annotation commit against the final import commit,
+using only `--ignore-docstrings --ignore-annotations`:
+
+```text
+6233e6b6c271: 12 Python files checked, 0 differences
+```
+
+Service casts against the documentation commit, then the route cast
+against the service casts, using only `--allow-typing-cast`:
+
+```text
+bc5bb330f31b: 2 Python files checked, 0 differences
+app/api/routes.py: from typing import cast
+app/api/routes.py:277: cast to dict[str, list[dict[str, str | int | None]]]
+d23de99d7c43: 1 Python files checked, 0 differences
+```
+
+Full application comparison using both ignore flags plus
+`--allow-annotation-imports --allow-typing-cast`. The first comparison
+starts after the tooling changes. The second uses a temporary copy with
+only the application diff against master, excluding the verifier and its
+new test file. Neither comparison exempts changes to route decorators.
+
+```text
+16d03ef8e3bf: 13 Python files checked, 0 differences
+c3b816b0e882: 13 Python files checked, 0 differences
+```
+
+### Ordered OpenAPI comparison
+
+Default `scripts/openapi_diff.py` output, with no operation exception:
+
+```text
+AttributionCounts: Link counts grouped by creation source, including unknown origins.
+DeclaredView: A feature and whether its limit is currently enforced.
+Input: A destination and security check token for a new short link.
+Meter: Usage and limit for one resource. Usage may be unavailable.
+PlanView: A plan identifier and whether the plan is active or planned.
+WorkspaceUsage: The workspace plan, usage limits and link counts by creation source.
+PASS: 6 schema descriptions changed, no other changes
+```
+
+All six descriptions were absent on master. The generated frontend MCP
+manifest matched byte for byte. The tracked API contract fixture is
+`mcp-server/tests/fixtures/api-contract.json`. No separate frontend
+API contract fixture was found. No fixture or API change log edits
+were needed.
+
+### Local checks
+
+Clean master passed 1,020 unit tests at 94.80%. At `2ab06a8`,
+`make check` passed 1,032 tests at 94.82% with 297 uncovered statements
+in both runs. Prometheus validated 24 rules. The combined integration run
+passed 1,075 tests at 95.05% against the unchanged 93.6% floor. The
+separately gated concurrent PostgreSQL reservation test also passed.
+MCP passed 51 tests. The focused bulk, attribution and contract run passed
+115 tests, including all 27 Group B contract checks.
+
+All 12 modules imported in separate interpreters. Black, isort, Flake8,
+mypy (100 application and evaluation files, 14 MCP files) and all five
+pre-commit checks passed on the completed changes. Intermediate commits
+deferred unused-import lint or mypy until the dependent annotations and
+casts landed. No hook configuration changed.

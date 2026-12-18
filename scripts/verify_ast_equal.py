@@ -113,6 +113,58 @@ def response_keywords(old: ast.Module, new: ast.Module) -> list[str]:
     return changes
 
 
+def cast_type(node: ast.expr) -> bool:
+    """Recognize the type grammar used by the reviewed service casts."""
+    if isinstance(node, ast.Name):
+        return node.id in {"URL", "str", "int", "bool", "float", "object"}
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return cast_type(node.left) and (
+            cast_type(node.right)
+            or isinstance(node.right, ast.Constant)
+            and node.right.value is None
+        )
+    if not isinstance(node, ast.Subscript) or not isinstance(
+        node.value, ast.Name
+    ):
+        return False
+    if node.value.id == "list":
+        return cast_type(node.slice)
+    if not isinstance(node.slice, ast.Tuple) or len(node.slice.elts) != 2:
+        return False
+    first, second = node.slice.elts
+    if node.value.id == "dict":
+        return cast_type(first) and cast_type(second)
+    return (
+        node.value.id == "Callable"
+        and isinstance(first, ast.Constant)
+        and first.value is Ellipsis
+        and isinstance(second, ast.Name)
+        and second.id == "URLCreate"
+    )
+
+
+class CastWrappers(ast.NodeTransformer):
+    """Record the type arguments before comparing the enclosed expressions."""
+
+    def __init__(self) -> None:
+        self.types: list[ast.expr] = []
+
+    def visit_Call(self, node: ast.Call) -> ast.expr:
+        """Only remove direct two-argument calls to the imported cast."""
+        if (
+            isinstance(node.func, ast.Name)
+            and node.func.id == "cast"
+            and len(node.args) == 2
+            and not node.keywords
+            and cast_type(node.args[0])
+            and not isinstance(node.args[1], ast.Starred)
+        ):
+            self.types.append(node.args[0])
+            return node.args[1]
+        self.generic_visit(node)
+        return node
+
+
 def annotation_imports(
     before: bytes, after: bytes, path: str, options: argparse.Namespace
 ) -> bool:
@@ -138,11 +190,43 @@ def annotation_imports(
             return False
         additions.append(node)
         new.body.remove(node)
+    casts = CastWrappers()
+    if getattr(options, "allow_typing_cast", False):
+        imports = [
+            n
+            for n in additions
+            if n.module == "typing" and n.names[0].name == "cast"
+        ]
+        if imports:
+            if len(imports) != 1 or any(
+                isinstance(n, ast.Name)
+                and n.id == "cast"
+                or isinstance(n, ast.arg)
+                and n.arg == "cast"
+                or isinstance(n, (ast.ClassDef, *FUNCTIONS))
+                and n.name == "cast"
+                or isinstance(n, ast.alias)
+                and (n.asname or n.name) == "cast"
+                for n in ast.walk(old)
+            ):
+                return False
+            additions.remove(imports[0])
+            casts.visit(new)
+            if not casts.types:
+                return False
+            print(f"{path}: from typing import cast")
+            for target in casts.types:
+                print(f"{path}:{target.lineno}: cast to {ast.unparse(target)}")
     if additions and not options.allow_annotation_imports:
         return False
-    if not additions and not routes:
+    if not additions and not routes and not casts.types:
         return False
-    annotations: set[str] = set()
+    annotations = {
+        n.id
+        for target in casts.types
+        for n in ast.walk(target)
+        if isinstance(n, ast.Name)
+    }
     for item in ast.walk(new):
         value = None
         if isinstance(item, ast.arg):
@@ -193,6 +277,11 @@ def main() -> int:
         action="store_true",
         help="Allow only added response_model=None on HTTP route decorators",
     )
+    parser.add_argument(
+        "--allow-typing-cast",
+        action="store_true",
+        help="Allow an added typing.cast import and checked wrappers only",
+    )
     options = parser.parse_args()
     if options.allow_annotation_imports and (
         not options.ignore_annotations or options.normalize_imports
@@ -233,7 +322,8 @@ def main() -> int:
                 if left == right:
                     continue
                 if (
-                    options.allow_annotation_imports
+                    options.allow_typing_cast
+                    or options.allow_annotation_imports
                     or options.allow_response_model_none
                 ) and annotation_imports(
                     git("show", f"{base}:{path}"),

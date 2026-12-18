@@ -1,4 +1,8 @@
-"""Bounded per-code telemetry; independent of token-bucket storage format."""
+"""Compare recent clicks and throttled requests for one short code.
+
+Click records belong to a workspace. Rejections use the globally unique
+code and expire independently of the limiter that made the decision.
+"""
 
 from datetime import datetime
 from datetime import timedelta
@@ -24,6 +28,14 @@ return count
 
 
 def record_rejection(code: str) -> None:
+    """Count a throttled request in the current Redis minute.
+
+    Each call increments the bucket and renews its expiry. Invalid codes
+    and cache failures leave the original rate-limit decision intact.
+
+    Args:
+        code: Short code from the rejected request.
+    """
     if not CODE.fullmatch(code):
         return
     minute = int(time.time()) // 60
@@ -44,9 +56,25 @@ def signals(
     window_minutes: int,
     *,
     workspace_id: str = DEFAULT_WORKSPACE_ID,
-) -> dict:
+) -> dict[str, object]:
     # Completed minute buckets give an explicit aligned interval, not a claim of
     # millisecond precision. Analytics may lag because clicks are asynchronous.
+    """Compare completed minutes with the preceding day of clicks.
+
+    The caller checks access and code ownership before reading the global
+    rejection buckets. A query failure rolls back the session. Either source
+    can fail independently, so inspect its status before interpreting zeros.
+
+    Args:
+        db: Analytics session with no unrelated writes to preserve.
+        code: Global link identifier.
+        window_minutes: Positive window ending at the current minute boundary.
+        workspace_id: Tenant used for both click queries.
+
+    Returns:
+        UTC bounds, counts, clicks per second and source availability.
+        Missing Redis buckets count as zero on a successful read.
+    """
     minute = int(time.time()) // 60
     end = datetime.fromtimestamp(minute * 60, timezone.utc).replace(tzinfo=None)
     start = end - timedelta(minutes=window_minutes)

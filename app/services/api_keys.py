@@ -1,4 +1,9 @@
-"""Only SHA-256 digests of cryptographically random keys are persisted."""
+"""Issue, authenticate and revoke credentials within workspace limits.
+
+The stored digest supports lookup and the prefix identifies a key in
+listings. The caller authorizes management actions and handles delivery
+of the one-time secret.
+"""
 
 from datetime import datetime
 from datetime import timezone
@@ -27,14 +32,18 @@ ROLE_SCOPES = {
 
 
 class KeyScopeError(ValueError):
+    """Indicate that membership cannot authorize the requested grants."""
+
     pass
 
 
 def utcnow() -> datetime:
+    """Return UTC without timezone information for database timestamps."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def hash_key(raw: str) -> str:
+    """Return the hexadecimal SHA-256 digest of a UTF-8 credential."""
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -46,6 +55,28 @@ def create_key(
     workspace_id: str = DEFAULT_WORKSPACE_ID,
     created_by_user_id: str | None = None,
 ) -> tuple[APIKey, str]:
+    """Issue a distinct key and commit its creation audit entry.
+
+    Lock the workspace before checking membership and capacity. Flush to
+    obtain the key ID, then commit before refreshing the row. A retry after
+    a failed refresh can issue another key.
+
+    Args:
+        db: Session whose pending transaction is committed on issuance.
+        name: Nonblank label of at most 100 characters before trimming.
+        scopes: Nonempty grants stored once each in sorted order.
+        workspace_id: Tenant authorized for key creation.
+        created_by_user_id: Member whose role limits grants, or None for
+            an operator-issued key without a member owner.
+
+    Returns:
+        Refreshed metadata and the only copy of the full credential.
+
+    Raises:
+        KeyScopeError: The creator lacks membership or sufficient grants.
+        ValueError: Invalid name, scopes, missing or protected workspace.
+        HTTPException: The workspace has reached its active key limit.
+    """
     if not name.strip() or len(name) > 100:
         raise ValueError("Key name must contain 1–100 characters")
     if not scopes or not set(scopes) <= SCOPES:
@@ -103,6 +134,19 @@ def create_key(
 
 
 def authenticate(db: Session, raw: str) -> APIKey | None:
+    """Check a credential against revocation and current owner permissions.
+
+    For member keys, recheck the account and role before attempting a
+    conditional last-use update. Early refusals leave the session alone.
+    The update commits even if concurrent revocation wins the race.
+
+    Args:
+        db: Session dedicated to the authentication attempt.
+        raw: Presented credential to digest for lookup and comparison.
+
+    Returns:
+        The accepted key with its workspace and scopes, or None on refusal.
+    """
     digest = hash_key(raw)
     key = db.scalar(select(APIKey).where(APIKey.key_hash == digest))
     # Always compare a fixed-length digest, including the unknown-key path.
@@ -142,7 +186,16 @@ def authenticate(db: Session, raw: str) -> APIKey | None:
 
 def list_keys(
     db: Session, *, workspace_id: str = DEFAULT_WORKSPACE_ID
-) -> list[dict]:
+) -> list[dict[str, object]]:
+    """Read active and revoked key metadata without revealing digests.
+
+    Args:
+        db: Read session left under caller control.
+        workspace_id: Tenant whose keys the caller may manage.
+
+    Returns:
+        Rows in ID order with prefixes, grants and ISO lifecycle timestamps.
+    """
     return [
         {
             "id": key.id,
@@ -172,6 +225,18 @@ def revoke_key(
     workspace_id: str = DEFAULT_WORKSPACE_ID,
     actor_id: str | None = None,
 ) -> bool:
+    """Revoke a workspace key and audit the first observed transition.
+
+    Args:
+        db: Session committed only when the loaded key was active.
+        key_id: Numeric key identifier.
+        workspace_id: Authorized tenant, also used to scope the lookup.
+        actor_id: Optional identity to record alongside the key owner.
+
+    Returns:
+        True for an existing key, including a previously revoked one.
+        A missing or foreign key returns False.
+    """
     key = db.scalar(
         select(APIKey).where(
             APIKey.id == key_id, APIKey.workspace_id == workspace_id
