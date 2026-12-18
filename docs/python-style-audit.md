@@ -725,3 +725,122 @@ statements. The denominator changed from 5,737 to 5,762 statements.
 
 The broker checks used disposable local services. Exporter checks used test
 fixtures. These results do not establish hosted delivery or collector uptime.
+
+## Group F verification
+
+Master `925e1bef2fbd` was current at branch creation. I ran the audit before
+and after and restricted its Inventory to the same eight evaluation and
+fourteen MCP modules for the following comparison.
+
+| Measure | Master | Group F |
+| --- | ---: | ---: |
+| Public modules missing docstrings | 8 | 0 |
+| Public classes missing docstrings, raw | 30 | 7 |
+| Public classes missing docstrings under the same seven exceptions | 23 | 0 |
+| Public functions missing docstrings | 43 | 0 |
+| Incomplete function annotations | 23 | 0 |
+| From imports | 106 | 112 |
+| Module imports | 39 | 39 |
+| Broad Exception handlers | 2 | 2 |
+| Functions over 40 physical lines including docstrings | 11 | 18 |
+
+Lines over 80, bare exception handlers, application asserts and mutable
+defaults remained at zero. Physical lengths include the documentation.
+No new ignore, dependency, cast or caller edit was needed.
+
+### MCP discovery and schema exceptions
+
+The in-process MCP client returned nine tools. Seven concrete input models
+in `mcp-server/mcp_server/schemas.py` have comments above their declarations
+because docstrings would alter their advertised JSON schemas. These are
+CodeInput, CreateInput, ListInput, ReviewInput, SignalsInput, SlackInput and
+EmptyInput. The audit counts each separately under provider schema exceptions.
+
+No tool advertises an output schema. Internal classes received ordinary
+docstrings. In schemas.py these are Input, Output, Created, AnalyticsResult,
+StatusResult, FlaggedResult, SourceStates and SignalsResult. The internal
+models are AnomalyMetrics, AnomalyResult, CommitSummary, ClickStats,
+RateLimitSignals, CacheStats, SlackFlagReport and AbuseFlaggingResult.
+MCPSettings is local configuration.
+
+I generated `mcp-server/tests/tools-list.json` from an isolated master
+archive. The new test in `mcp-server/tests/test_tools_list.py` passed both
+before and after the module edits. The complete client result matched byte
+for byte including order, descriptions, input schemas, null output schemas
+and access hints. Existing files in `mcp-server/tests/fixtures` were unchanged.
+The manifest generator produced the same bytes in both trees and matched
+`frontend/lib/mcp-manifest.json`.
+
+### Imports, typing and AST checks
+
+The Make targets already run mypy from the root for both packages. The root
+pyproject.toml now names all 22 modules explicitly. No CI scope changed.
+All modules passed fresh-interpreter imports. Importing the MCP modules
+did not load the API package.
+
+| File | Added imports and use |
+| --- | --- |
+| eval/abuse/recall.py | typing.Any for heterogeneous scored metrics consumed by tuning |
+| eval/abuse/report.py | collections.abc.Iterable for row cells and pathlib.Path for the report destination |
+| eval/abuse/run.py | typing.Any for nested usage snapshots and saved report inputs |
+| mcp-server/mcp_server/app.py | typing.Any for per-tool validated argument dictionaries |
+| mcp-server/mcp_server/workflows/abuse_flagging.py | typing.Any for nested signal and assessment JSON |
+
+Commit A deferred the Flake8 hook while the imports were unused. Commit B
+passed all hooks. The unchanged checker covered both packages. Ignoring
+docstrings and annotations against A, then enabling the annotation-import
+and cast options against master for the isolated Group F diff, yielded exit 0.
+
+```text
+c91af3e6b826: 22 Python files checked, 0 differences
+925e1bef2fbd: 22 Python files checked, 0 differences
+```
+
+The full-tree check against master exited 1 for exactly the two requested
+Python guard changes outside the packages.
+
+```text
+mcp-server/tests/test_tools_list.py: added
+scripts/style_audit.py: AST changed
+925e1bef2fbd: 24 Python files checked, 2 differences
+```
+
+### Evaluation and API contracts
+
+The default ordered OpenAPI comparison exited 0. The exports also matched
+byte for byte.
+
+```text
+PASS: 0 schema descriptions changed, no other changes
+```
+
+The recall policy source hash matched master. Its inputs are features.py,
+heuristics.py, classifier.py, schemas.py and suspicious_tlds.txt under
+app/abuse. The general run.py report separately hashes evaluation sources,
+so its provenance digest changes on a future run. No frozen policy, split
+or result was regenerated. The run and recall commands use module docstrings
+for argparse. I kept those texts unchanged and put scope notes in comments.
+Help output for run, recall and report matched master.
+
+### Exceptions left for Q3
+
+No nullable typing exceptions were required. Two existing broad handlers
+and long functions remain for review. The current service requires a human
+platform administrator for flagged links, reviews and activity despite the
+MCP descriptions referring to admin scope. A project API key alone cannot
+satisfy that check. Mocked tool tests establish the client contract only.
+The GitHub path_filter argument is currently ignored. Neither behavior
+changed here.
+
+### Check results
+
+All commands below exited 0. The coverage target measures app/ only.
+
+| Gate | Result |
+| --- | --- |
+| Clean master make test | 1,035 passed, 57 deselected, 94.85% |
+| make check | 1,035 passed, 57 deselected, 94.85%, 24 Prometheus rules |
+| make mcp-test | 52 passed, mypy clean on 14 sources |
+| Focused abuse evaluation and recall tests | 21 passed |
+| make test-integration | 1,078 passed, 14 deselected, 95.07% |
+| pre-commit run --all-files | Black, isort, Flake8, mypy and Gitleaks passed |
