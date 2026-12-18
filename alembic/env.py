@@ -2,6 +2,7 @@
 
 from sqlalchemy import create_engine
 from sqlalchemy import pool
+from sqlalchemy.engine import Connection
 
 from alembic import context
 from app.core.config import settings

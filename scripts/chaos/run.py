@@ -10,6 +10,8 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import FrameType
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 

@@ -3,10 +3,12 @@
  bodies or credentials."""
 
 import argparse
+from collections.abc import Callable
 import json
 import math
 import os
 import re
+from typing import Any
 import urllib.error
 from urllib.parse import urlsplit
 import urllib.request

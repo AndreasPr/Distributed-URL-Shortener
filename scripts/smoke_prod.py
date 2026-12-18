@@ -1,6 +1,7 @@
 """Bounded hosted smoke test. Credentials come only from environment,\
  never output."""
 
+from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -8,6 +9,7 @@ import os
 import re
 import sys
 import time
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 

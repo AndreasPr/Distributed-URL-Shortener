@@ -2,6 +2,7 @@
  Docker Compose."""
 
 import argparse
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
