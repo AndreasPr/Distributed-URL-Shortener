@@ -1,6 +1,6 @@
 # Python style audit
 
-Source commit `bd206eb60de1ea20e537af2b750fa7652dbce596` (2026-12-17).
+Source commit `d7da02a9fb038a0cf225a2647fdd40e902697afe` (2026-12-18).
 
 Tracked Python in app, eval, mcp-server/mcp_server and
 scripts, recursively. Counts use working files and the HEAD
@@ -15,17 +15,18 @@ resolution.
 
 | Measure | Count |
 | --- | ---: |
+| Provider schema exceptions | 12 |
 | Python files | 128 |
-| Lines over 80 | 19 |
-| Public modules missing docstrings | 22 |
-| Public classes missing docstrings | 97 |
-| Public functions missing docstrings | 321 |
-| Functions missing complete annotations | 128 |
+| Lines over 80 | 1 |
+| Public modules missing docstrings | 0 |
+| Public classes missing docstrings | 0 |
+| Public functions missing docstrings | 0 |
+| Functions missing complete annotations | 0 |
 | Broad Exception handlers | 66 |
 | Bare except handlers | 0 |
 | Application asserts | 2 |
-| Functions over 40 lines | 87 |
-| From imports | 1198 |
+| Functions over 40 lines | 124 |
+| From imports | 1244 |
 | Module imports | 217 |
 | Mutable defaults | 0 |
 
@@ -35,21 +36,21 @@ Lines from def to the final statement, including nested bodies.
 
 | File | Function | Lines |
 | --- | --- | ---: |
-| `app/services/bio_pages.py` | `save_page` | 160 |
-| `app/abuse/classifier.py` | `classify` | 141 |
-| `scripts/check_readme.py` | `check` | 126 |
+| `app/services/bio_pages.py` | `save_page` | 199 |
+| `app/abuse/classifier.py` | `classify` | 165 |
+| `scripts/chaos/run.py` | `main` | 139 |
+| `app/services/data_rights.py` | `purge_due` | 138 |
+| `app/services/bulk_links.py` | `run_bulk` | 137 |
+| `scripts/check_readme.py` | `check` | 135 |
+| `app/services/user_auth.py` | `user_principal` | 132 |
+| `app/services/url_service.py` | `shorten` | 131 |
+| `scripts/run_perf.py` | `main` | 128 |
+| `app/services/entitlements.py` | `workspace_usage` | 127 |
+| `scripts/smoke_prod.py` | `smoke` | 127 |
 | `app/repositories/url_repository.py` | `list_recent` | 125 |
-| `app/services/data_rights.py` | `purge_due` | 120 |
+| `eval/abuse/run.py` | `evaluate` | 125 |
 | `app/cli.py` | `main` | 119 |
-| `scripts/chaos/run.py` | `main` | 116 |
-| `scripts/run_perf.py` | `main` | 113 |
-| `app/middleware/rate_limiter.py` | `rate_limit_middleware` | 107 |
-| `scripts/smoke_prod.py` | `smoke` | 105 |
-| `app/middleware/hardening.py` | `install_error_handlers` | 104 |
-| `app/services/user_auth.py` | `user_principal` | 104 |
-| `app/services/url_service.py` | `shorten` | 102 |
-| `app/services/usage.py` | `usage_snapshot` | 102 |
-| `app/services/bulk_links.py` | `run_bulk` | 101 |
+| `app/services/usage.py` | `usage_snapshot` | 116 |
 
 ## Group A verification
 
@@ -367,6 +368,12 @@ in `tests/test_group_c_casts.py`. It recognizes a narrow set of type
 expressions and checks the wrapped expression against the original AST.
 It cannot establish database or validation guarantees on its own.
 
+The Group G code passed make check (1,035 passed, 94.85% coverage,
+24 Prometheus rules), make mcp-test (52 passed), pre-commit and
+make test-integration (1,078 passed, 95.07% coverage). Integration ran
+on an isolated archive of ef76e20 before the empty package documentation
+follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
+
 ### Exceptions left for Q3
 
 - TODO(Q3): Split `run_bulk` into separate preview and create functions,
@@ -511,6 +518,12 @@ No route, response schema or operation description changed. The generated
 `frontend/lib/mcp-manifest.json` matched byte for byte. The tracked
 `mcp-server/tests/fixtures/api-contract.json` and `docs/api-changes.md`
 are unchanged. No separate frontend API contract fixture was found.
+
+The Group G code passed make check (1,035 passed, 94.85% coverage,
+24 Prometheus rules), make mcp-test (52 passed), pre-commit and
+make test-integration (1,078 passed, 95.07% coverage). Integration ran
+on an isolated archive of ef76e20 before the empty package documentation
+follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
 
 ### Exceptions left for Q3
 
@@ -822,6 +835,12 @@ or result was regenerated. The run and recall commands use module docstrings
 for argparse. I kept those texts unchanged and put scope notes in comments.
 Help output for run, recall and report matched master.
 
+The Group G code passed make check (1,035 passed, 94.85% coverage,
+24 Prometheus rules), make mcp-test (52 passed), pre-commit and
+make test-integration (1,078 passed, 95.07% coverage). Integration ran
+on an isolated archive of ef76e20 before the empty package documentation
+follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
+
 ### Exceptions left for Q3
 
 No nullable typing exceptions were required. Two existing broad handlers
@@ -844,3 +863,110 @@ All commands below exited 0. The coverage target measures app/ only.
 | Focused abuse evaluation and recall tests | 21 passed |
 | make test-integration | 1,078 passed, 14 deselected, 95.07% |
 | pre-commit run --all-files | Black, isort, Flake8, mypy and Gitleaks passed |
+
+## Group G verification
+
+At master `900d284`, 29 of 31 tracked scripts and Alembic files had gaps.
+The selection included env.py, all sixteen revisions, and every Python
+script except openapi_diff.py and verify_ast_equal.py. The repository sweep
+also found the empty app/__init__.py at line 1. Its separate docstring-only
+commit is d7da02a. The generated table above retains the historical scope.
+The expanded inventory below uses the same Inventory.scan on tracked
+implementation files plus Alembic. Tests and the design reference are excluded.
+
+| Measure | G before → after | Expanded before → after |
+| --- | ---: | ---: |
+| Python files | 29 → 29 | 145 → 145 |
+| Provider schema exceptions | 0 → 0 | 12 → 12 |
+| Lines over 80 | 18 → 0 | 19 → 1 |
+| Public modules missing docstrings | 1 → 0 | 2 → 0 |
+| Public classes missing docstrings after exceptions | 6 → 0 | 6 → 0 |
+| Public functions missing docstrings | 88 → 0 | 88 → 0 |
+| Functions missing complete annotations | 75 → 0 | 75 → 0 |
+| Broad Exception handlers | 7 → 7 | 66 → 66 |
+| Bare except handlers | 0 → 0 | 0 → 0 |
+| Application asserts | 0 → 0 | 2 → 2 |
+| Functions over 40 lines | 16 → 26 | 120 → 130 |
+| From imports | 77 → 87 | 1261 → 1271 |
+| Module imports | 69 → 69 | 231 → 231 |
+| Mutable defaults | 0 → 0 | 0 → 0 |
+
+Physical function spans include documentation. No long function was
+refactored. Commit A (5cbf4cb) added only the following annotation imports.
+
+| File | Import and purpose |
+| --- | --- |
+| alembic/env.py | sqlalchemy.engine.Connection for online migration execution |
+| scripts/check_supabase_hardening.py | sqlalchemy.engine.Connection for catalog reads |
+| scripts/chaos/run.py | types.FrameType for signals and typing.Any for heterogeneous samples |
+| scripts/demo.py | collections.abc.Callable for readiness probes |
+| scripts/hosted_monitor.py | collections.abc.Callable and typing.Any for the request callback and JSON payloads |
+| scripts/run_perf.py | typing.Any for nested benchmark results |
+| scripts/smoke_prod.py | collections.abc.Callable for clock and sleep, typing.Any for forwarded options |
+
+Commit B (ef76e20) against A ignored docstrings and annotations. The
+master comparison additionally enabled --allow-annotation-imports and
+--allow-typing-cast. No casts, new ignores or checker edits were needed.
+
+```text
+5cbf4cb7d330: 29 Python files checked, 0 differences
+ef76e2004d98: 1 Python files checked, 0 differences
+900d28483c07: 30 Python files checked, 0 differences
+PASS: 0 schema descriptions changed, no other changes
+```
+
+All 31 scripts and Alembic files compiled with py_compile, avoiding
+import-time writes and Alembic context requirements. Ordered OpenAPI,
+the generated MCP manifest, monitoring YAML and README checks matched
+byte for byte. The hardening check without a DSN failed identically
+(exit 1) without contacting a hosted database. The audit exited 0 on
+both runs with changed counts. The AST self-check exited 0 with only
+the expected HEAD identifier differing.
+
+Help stdout matched byte for byte for backup, hosted_monitor, demo,
+openapi_diff and verify_ast_equal. The last three use __doc__ and retained
+their text. Demo safety details are comments. No help interface exists
+for chaos/run, check_readme, check_supabase_hardening, demo_seed,
+generate_mcp_manifest, run_perf, smoke_prod, style_audit or sync-monitoring.
+Operator scripts with side effects were not exercised against live systems.
+
+Revision 0016 lacked a module docstring. Alembic now prints its first
+paragraph in history. The only changed line was the previously empty
+description after `0015 -> 0016 (head),` which now reads
+“Allow anonymous link origins and create their system workspace.”
+Both offline SQL diffs were empty, including comments (22,505 bytes for
+head and 443 for 0015:0016). No history or SQL-comment expectation was
+found in tests, scripts, docs or CI. Heads printed 0016 (head), branches
+was empty and current on separate fresh PostgreSQL instances was empty
+before upgrade and 0016 (head) afterwards on both revisions.
+
+The Group G code passed make check (1,035 passed, 94.85% coverage,
+24 Prometheus rules), make mcp-test (52 passed), pre-commit and
+make test-integration (1,078 passed, 95.07% coverage). Integration ran
+on an isolated archive of ef76e20 before the empty package documentation
+follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
+
+### Exceptions left for Q3
+
+Strict Group G mypy dropped from 84 to 9 errors. No CI widening.
+TODO(Q3) resolve PyYAML stubs in scripts/sync-monitoring.py:10, narrow
+the optional AST expression in scripts/generate_mcp_manifest.py:38
+before reading keys and values, and address SQLAlchemy FromClause
+metadata typing in alembic/env.py:24–27. The explicit recursive isort
+check still flags scripts/chaos/run.py on both revisions. Preserve
+existing import order until a separate sorting change is authorized.
+
+## Q2 summary
+
+| Historical audit scope | Q1 | End of Q2 |
+| --- | ---: | ---: |
+| Files | 127 | 128 |
+| Missing module docstrings | 48 | 0 |
+| Missing class docstrings after exceptions | 140 | 0 |
+| Missing function docstrings | 445 | 0 |
+| Incomplete function annotations | 218 | 0 |
+
+The 12 raw class omissions preserve serialized schemas. They are
+ModelVerdict, Event, ClickEvent, URLCreatedEvent, DeadLetter, CodeInput,
+CreateInput, ListInput, ReviewInput, SignalsInput, SlackInput and EmptyInput.
+No new exception was registered.
