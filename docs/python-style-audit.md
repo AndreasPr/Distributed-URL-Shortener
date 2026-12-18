@@ -368,12 +368,6 @@ in `tests/test_group_c_casts.py`. It recognizes a narrow set of type
 expressions and checks the wrapped expression against the original AST.
 It cannot establish database or validation guarantees on its own.
 
-The Group G code passed make check (1,035 passed, 94.85% coverage,
-24 Prometheus rules), make mcp-test (52 passed), pre-commit and
-make test-integration (1,078 passed, 95.07% coverage). Integration ran
-on an isolated archive of ef76e20 before the empty package documentation
-follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
-
 ### Exceptions left for Q3
 
 - TODO(Q3): Split `run_bulk` into separate preview and create functions,
@@ -518,12 +512,6 @@ No route, response schema or operation description changed. The generated
 `frontend/lib/mcp-manifest.json` matched byte for byte. The tracked
 `mcp-server/tests/fixtures/api-contract.json` and `docs/api-changes.md`
 are unchanged. No separate frontend API contract fixture was found.
-
-The Group G code passed make check (1,035 passed, 94.85% coverage,
-24 Prometheus rules), make mcp-test (52 passed), pre-commit and
-make test-integration (1,078 passed, 95.07% coverage). Integration ran
-on an isolated archive of ef76e20 before the empty package documentation
-follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
 
 ### Exceptions left for Q3
 
@@ -834,12 +822,6 @@ so its provenance digest changes on a future run. No frozen policy, split
 or result was regenerated. The run and recall commands use module docstrings
 for argparse. I kept those texts unchanged and put scope notes in comments.
 Help output for run, recall and report matched master.
-
-The Group G code passed make check (1,035 passed, 94.85% coverage,
-24 Prometheus rules), make mcp-test (52 passed), pre-commit and
-make test-integration (1,078 passed, 95.07% coverage). Integration ran
-on an isolated archive of ef76e20 before the empty package documentation
-follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
 
 ### Exceptions left for Q3
 
