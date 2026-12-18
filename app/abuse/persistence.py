@@ -1,3 +1,10 @@
+"""Store link assessments and enforce the latest review decision.
+
+Creation stages work in the caller’s transaction. Workers and moderators
+serialize writes on the link row. Public redirects consult the verdict
+directly and never wait for inference to finish.
+"""
+
 from datetime import datetime
 from datetime import timezone
 
@@ -16,6 +23,8 @@ from app.observability.metrics import abuse_checks_total
 
 
 class LinkBlockedError(ValueError):
+    """Deny release of a destination blocked by moderation policy."""
+
     pass
 
 
@@ -26,6 +35,17 @@ def enqueue_created(
     workspace_id: str = DEFAULT_WORKSPACE_ID,
     created_by_user_id: str | None = None,
 ) -> None:
+    """Stage a new assessment event alongside its link.
+
+    Each call creates a fresh event identity and captures trace context.
+    The caller commits or rolls back both rows. Publication happens later.
+
+    Args:
+        db: Session holding the uncommitted link.
+        code: Globally reserved code for the worker to resolve.
+        workspace_id: Tenant that owns the link.
+        created_by_user_id: Human creator when known.
+    """
     event = URLCreatedEvent(short_code=code, trace_context=inject_context())
     db.add(
         AbuseOutbox(
@@ -39,12 +59,31 @@ def enqueue_created(
 
 
 class LinkWarningError(ValueError):
+    """Require acknowledgement of an unresolved suspicious verdict."""
+
     pass
 
 
 def enforce(db: Session, code: str, *, acknowledged: bool = False) -> None:
     # Query every redirect, including Redis hits and single-flight waiters.
     # Never authorize a redirect based on a stale cached verdict.
+    """Check the current verdict even when the destination was cached.
+
+    A missing assessment permits navigation while work is pending.
+    Reviewer decisions take precedence over automatic classifications.
+    This check does not commit or grant access through other link controls.
+
+    Args:
+        db: Redirect session used to refresh any previously loaded verdict.
+        code: Globally unique public link code.
+        acknowledged: Whether the caller accepts a warning for this request.
+
+    Raises:
+        LinkBlockedError: The link is blocked. Its destination cache entry
+            is invalidated before raising.
+        LinkWarningError: An outstanding warning requires acknowledgement.
+        SQLAlchemyError: The database read failed. No decision is inferred.
+    """
     row = (
         db.query(URLVerdict)
         .populate_existing()
@@ -68,6 +107,25 @@ def enforce(db: Session, code: str, *, acknowledged: bool = False) -> None:
 
 def store(db: Session, code: str, result: Assessment) -> bool:
     # Serialize with admin reviews, deletion and redirect lifecycle locks.
+    """Commit the first verdict without replacing an existing review.
+
+    Lock the link and derive ownership from its row. Duplicate deliveries
+    can repeat inference but cannot replace the stored verdict. Invalidate
+    the cache after committing a live link and count only new verdicts.
+
+    Args:
+        db: Worker session committed even for a missing or deleted link.
+        code: Public code carried by the creation event.
+        result: Validated assessment produced outside the write transaction.
+
+    Returns:
+        True only for a successful insertion. A missing, deleted or already
+        assessed link returns False.
+
+    Raises:
+        SQLAlchemyError: Persistence failed. The worker must handle rollback
+            and avoid acknowledging an uncommitted result.
+    """
     url = db.query(URL).filter_by(short_code=code).with_for_update().first()
     if url is None or url.deleted_at is not None:
         db.commit()
@@ -99,6 +157,27 @@ def review(
     *,
     workspace_id: str = DEFAULT_WORKSPACE_ID,
 ) -> bool:
+    """Commit a moderator decision and audit entry for one workspace link.
+
+    The caller verifies platform authority and validates the decision.
+    Repeated submissions replace reviewer metadata and append new audit
+    entries. A successful commit precedes destination cache invalidation.
+
+    Args:
+        db: Write session shared by both updates.
+        code: Link whose row is locked before checking its verdict.
+        decision: Validated allow or block choice.
+        reviewer: Identifier of the authorized moderator.
+        workspace_id: Tenant required on both the link and verdict.
+
+    Returns:
+        False without committing for a missing, deleted or foreign link or
+        absent verdict. The caller releases any lock on this path. Otherwise
+        True after storing the decision.
+
+    Raises:
+        SQLAlchemyError: The read or write failed. The caller owns rollback.
+    """
     url = (
         db.query(URL)
         .filter_by(short_code=code, workspace_id=workspace_id)
@@ -139,7 +218,22 @@ def flagged(
     offset: int,
     *,
     workspace_id: str | None = DEFAULT_WORKSPACE_ID,
-):
+) -> list[dict[str, object]]:
+    """Read outstanding suspicious and malicious cases in stable queue order.
+
+    Args:
+        db: Read session supplied after moderator authorization.
+        limit: Maximum rows to return.
+        offset: Number of matching rows to skip.
+        workspace_id: Tenant filter, or None for platform-wide moderation.
+
+    Returns:
+        Oldest unreviewed cases first, breaking ties by code. Deleted links
+        are omitted. Only anonymous rows carry a creation origin.
+
+    Raises:
+        SQLAlchemyError: The queue query failed.
+    """
     query = (
         db.query(URLVerdict, URL.long_url, URL.created_via)
         .join(URL, URL.short_code == URLVerdict.short_code)

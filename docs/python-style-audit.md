@@ -537,3 +537,86 @@ The integration run exited 2 with 1,032 passed, 14 deselected, 42 setup
 errors and one failed Valkey compatibility test. All 43 errors and
 failures included Docker socket read timeouts after 60 seconds. Rerun
 `make check` and `make test-integration` once Docker can start containers.
+
+## Group E1 verification
+
+I compared master `af570176f635` with `aa3438a` using the audit inventory on
+the same six abuse and four LLM modules. I kept the earlier groups' records.
+
+| Measure | Master | After |
+| --- | ---: | ---: |
+| Missing public module documentation | 4 | 0 |
+| Missing public class documentation, raw | 21 | 1 |
+| Missing public class documentation, excluding the provider schema | 20 | 0 |
+| Missing public function documentation | 25 | 0 |
+| Incomplete function annotations | 9 | 0 |
+| Functions over 40 physical lines including docstrings | 4 | 11 |
+| From imports / module imports | 77 / 16 | 77 / 16 |
+
+Lines over 80, broad Exception handlers, bare handlers, application asserts
+and mutable defaults stayed at zero. Documentation increased physical lengths.
+I left function bodies intact for Q3.
+
+### Provider schema exception
+
+`ModelVerdict` in `app/abuse/schemas.py` has a comment above the class because
+a docstring would become part of the provider JSON schema. The audit reports
+this one exception separately. No other E1 class supplies a provider schema.
+The ordered fixture in `tests/fixtures/llm/model-verdict.json` came from
+master and passed before and after the edits. I intercepted prepared HTTP
+requests offline for one synthetic classification per adapter. SHA-256
+digests matched master for the system prompt and the Gemini, Ollama and
+Claude request bodies. This does not test provider responses over the network.
+
+A deliberate schema description change requires rerunning the abuse
+evaluation. Separately, `eval/abuse/recall.py` hashes scorer source bytes.
+Documentation edits invalidate an earlier policy freeze even with identical
+executable syntax. Regenerate the freeze before a new evaluation.
+
+### Imports, casts and contracts
+
+All ten modules imported in separate fresh interpreters. No application
+imports, casts, ignores, caller edits or nullable exceptions for Q3 were
+needed. The guard commit supplied the comparison base in place of an empty
+import commit. The AST checker ignored docstrings and annotations in both
+comparisons. For master I also enabled the annotation-import and cast modes.
+
+```text
+e5ce8f6b2afe: 10 Python files checked, 0 differences
+af570176f635: 10 Python files checked, 0 differences
+```
+
+The second line isolates the application diff in a scratch checkout.
+The full tree comparison correctly exited 1 for the two approved guard edits.
+
+```text
+scripts/style_audit.py: AST changed
+tests/test_provider_schema.py: added
+af570176f635: 12 Python files checked, 2 differences
+```
+
+The ordered OpenAPI comparison in default mode exited 0.
+
+```text
+ReviewRequest: Choose whether to allow or block a flagged link.
+PASS: 1 schema descriptions changed, no other changes
+```
+
+GET /admin/flagged returns `flagged()` directly. Its existing route annotation
+and explicit `response_model=None` remain unchanged. The generated frontend
+MCP manifest matched byte for byte. The MCP API contract fixture and
+`docs/api-changes.md` are unchanged. No existing fixture needed updating.
+
+### Check results
+
+All gates below exited 0 on CPython 3.11.14.
+
+| Check | Result |
+| --- | --- |
+| Master unit tests | 1,032 passed, 94.82% |
+| make check | 1,034 passed, 94.82%, 24 Prometheus rules, Black, isort, Flake8 and mypy passed |
+| make test-integration | 1,077 passed, 14 deselected, 95.05% combined coverage |
+| make mcp-test | 51 passed |
+| Focused abuse, evaluation, provider and schema tests | 113 passed, 1 Docker case deselected |
+| Separate PostgreSQL verdict, outbox and review case | 1 passed |
+| pre-commit run --all-files | All hooks passed |

@@ -1,3 +1,10 @@
+"""Combine offline URL indicators into a bounded risk score.
+
+Domain grouping uses the bundled suffix list, including private suffixes.
+The scoring pass reads no remote content and leaves review and blocking
+decisions to callers.
+"""
+
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -41,6 +48,23 @@ WEIGHTS: dict[Reason, float] = {
 
 @dataclass(frozen=True)
 class Features:
+    """Describe the lexical evidence for one destination.
+
+    The record is frozen but its reasons list remains mutable. Consumers
+    should preserve the order because it contributes to the cache context.
+
+    Attributes:
+        domain: Registrable domain or the normalized host when unavailable.
+        host: Lowercase hostname without trailing dots.
+        path: Parsed path, defaulting to a slash.
+        score: Capped sum of matched weights on a zero-to-one scale.
+        reasons: Matched indicators in evaluation order.
+        length: Character count of the entire submitted string.
+        digits: Number of digit characters in the entire string.
+        specials: Count of non-alphanumeric characters excluding URL separators
+            colon, slash and period.
+    """
+
     domain: str
     host: str
     path: str
@@ -52,6 +76,19 @@ class Features:
 
 
 def analyze(url: str) -> Features:
+    """Compute repeatable lexical evidence without resolving the host.
+
+    Args:
+        url: Destination text. Full-string counts can reflect query content
+            even when the model receives only host and path.
+
+    Returns:
+        Parsed components, counts and an additive score for routing. A
+        match is evidence to consider, not a probability or proof of abuse.
+
+    Raises:
+        ValueError: The URL parser cannot split the supplied authority.
+    """
     parsed = urlsplit(url)
     host = (parsed.hostname or "").lower().rstrip(".")
     path = parsed.path or "/"

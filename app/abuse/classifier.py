@@ -1,3 +1,10 @@
+"""Route lexical assessments to an optional structured model check.
+
+The classifier reads runtime policy and may reuse a contextual assessment
+from Redis. It neither follows links nor writes moderation decisions.
+The worker decides when to persist a result.
+"""
+
 from collections.abc import Callable
 import hashlib
 import json
@@ -25,6 +32,21 @@ If uncertain, return suspicious with reason llm_uncertain."""
 
 
 class Classifier:
+    """Apply one classification policy to destination strings.
+
+    Heuristic mode uses local indicators. Combined mode reserves inference
+    for ambiguous scores. Model-only evaluation still extracts features,
+    and the runtime switch can force local decisions in any mode.
+
+    Attributes:
+        factory: Builds a provider only when a model call is needed.
+        variant: Policy selecting heuristic, model or combined decisions.
+        use_cache: Whether to consult and populate the assessment cache.
+        gray_low: Inclusive lower bound of the combined review range.
+        gray_high: Exclusive upper bound of that range.
+        input_limit: Maximum host and path characters before JSON escaping.
+    """
+
     def __init__(
         self,
         factory: Callable[[], LLMProvider] = get_provider,
@@ -34,7 +56,21 @@ class Classifier:
         gray_low: float | None = None,
         gray_high: float | None = None,
         input_limit: int | None = None,
-    ):
+    ) -> None:
+        """Resolve policy overrides without opening a provider connection.
+
+        Args:
+            factory: Provider constructor, replaceable for offline evaluation.
+            variant: Classification mode to use for this instance.
+            use_cache: Enable shared Redis reuse for eligible assessments.
+            gray_low: Optional lower score boundary.
+            gray_high: Optional upper score boundary.
+            input_limit: Optional character cap for model input.
+
+        Raises:
+            ValueError: Unknown mode, unordered or out-of-range boundaries,
+                or an unsupported input length.
+        """
         self.factory = factory
         self.variant, self.use_cache = variant, use_cache
         self.gray_low = (
@@ -57,6 +93,30 @@ class Classifier:
             raise ValueError("Invalid classifier policy")
 
     def classify(self, url: str) -> Assessment:
+        """Assess a destination and retain uncertainty for human review.
+
+        Compute lexical features first. Model input contains only bounded,
+        quoted host and path text. Cache keys also distinguish policy and
+        feature context. A missing or malformed entry permits a fresh check.
+        Only non-clean combined results at least as strong as the current
+        score qualify for reuse. Local decisions and hits count as saved calls.
+
+        In combined mode a model cannot clear an ambiguous link. Model-only
+        evaluation permits clean predictions. Invalid replies, timeouts and
+        budget refusals yield suspicious results without caching the failure.
+        The provider controls retries, cost and latency. Live replies can vary.
+
+        Args:
+            url: Destination already accepted by link input validation.
+
+        Returns:
+            An assessment for the worker to persist or the evaluator to score.
+
+        Raises:
+            ValueError: The URL parser rejects a malformed authority.
+            Exception: Unexpected cache callback failures can propagate beyond
+                the breaker’s handled connection, timeout and quota failures.
+        """
         features = analyze(url)
         score = features.score
         if (
