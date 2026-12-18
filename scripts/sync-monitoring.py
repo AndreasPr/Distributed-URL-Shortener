@@ -1,4 +1,9 @@
-"""Generate Kubernetes copies from canonical rules and dashboard sources."""
+"""Copy canonical monitoring assets into Kubernetes manifests.
+
+Developers run this after editing the Prometheus rules or dashboard.
+Importing this file also rewrites the rules ConfigMap and dashboard section
+on disk. No changes are applied to a cluster.
+"""
 
 from pathlib import Path
 
@@ -6,10 +11,23 @@ import yaml
 
 
 class MonitoringDumper(yaml.SafeDumper):
+    """Keep block scalar formatting local to generated monitoring YAML."""
+
     pass
 
 
-def represent_text(dumper, value):
+def represent_text(
+    dumper: MonitoringDumper, value: str
+) -> yaml.nodes.ScalarNode:
+    """Preserve multiline rules as literal blocks when emitting YAML.
+
+    Args:
+        dumper: ConfigMap serializer receiving the scalar.
+        value: Text from a manifest field or the canonical rules file.
+
+    Returns:
+        A string scalar node with literal style for multiline values.
+    """
     return dumper.represent_scalar(
         "tag:yaml.org,2002:str", value, style="|" if "\n" in value else None
     )

@@ -1,7 +1,14 @@
-"""Use application settings; never store credentials in alembic.ini."""
+"""Use application settings to run online or offline migrations.
+
+Alembic loads application metadata and uses DATABASE_URL or DB_URL. Offline
+execution renders SQL. Online execution reuses a supplied connection or
+opens a short-lived engine. Importing this module runs the selected
+migration context.
+"""
 
 from sqlalchemy import create_engine
 from sqlalchemy import pool
+from sqlalchemy.engine import Connection
 
 from alembic import context
 from app.core.config import settings
@@ -20,7 +27,16 @@ assert URLVerdict.__table__.metadata is target_metadata
 assert AbuseOutbox.__table__.metadata is target_metadata
 
 
-def migrate(connection):
+def migrate(connection: Connection) -> None:
+    """Run pending operations inside the configured Alembic transaction.
+
+    Args:
+        connection: Online connection owned by the caller. Schema comparisons
+            include types and server defaults.
+
+    Raises:
+        SQLAlchemyError: The database rejected a migration operation.
+    """
     context.configure(
         connection=connection,
         target_metadata=target_metadata,

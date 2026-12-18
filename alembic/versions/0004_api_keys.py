@@ -1,4 +1,8 @@
-"""API keys; existing URL ownership remains nullable for legacy links."""
+"""API keys; existing URL ownership remains nullable for legacy links.
+
+Deployment adds a credential store alongside the existing links. The
+migration does not issue credentials or infer link owners.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Create key storage without rewriting existing URL rows."""
     op.create_table(
         "api_keys",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -29,5 +34,6 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop the table and lose all stored key records."""
     op.drop_table("api_keys")

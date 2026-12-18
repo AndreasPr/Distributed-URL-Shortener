@@ -1,7 +1,12 @@
 """One-command local demo using only Python's standard library and\
  Docker Compose."""
 
+# The module summary is CLI help. Developers need Docker access but no
+# application credentials. DOCKER_HOST and DOCKER_CONTEXT select the daemon.
+# Startup refuses conflicting resources and ports. Teardown deletes volumes
+# only after ownership checks. Use a local daemon for this walkthrough.
 import argparse
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -24,11 +29,34 @@ API = "http://localhost:18080"
 
 
 class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    """Prevent demo probes from following short links to destinations."""
+
+    def redirect_request(
+        self,
+        req: object,
+        fp: object,
+        code: int,
+        msg: str,
+        headers: object,
+        newurl: str,
+    ) -> None:
+        """Keep the original HTTP status visible to the caller."""
         return None
 
 
 def request(url: str, key: str = "") -> tuple[int, bytes]:
+    """Inspect one HTTP response without following redirects.
+
+    Args:
+        url: Demo endpoint to probe with a three-second timeout.
+        key: Optional API credential for a protected read.
+
+    Returns:
+        Status and body bytes, including HTTP error responses.
+
+    Raises:
+        OSError: The endpoint could not be reached.
+    """
     headers = {"X-API-Key": key} if key else {}
     try:
         with build_opener(NoRedirect).open(
@@ -39,7 +67,20 @@ def request(url: str, key: str = "") -> tuple[int, bytes]:
         return exc.code, exc.read()
 
 
-def wait_for(label, check, timeout=180):
+def wait_for(
+    label: str, check: Callable[[], bool], timeout: float = 180
+) -> None:
+    """Poll a readiness condition until it succeeds or the budget expires.
+
+    Args:
+        label: Public service name for readiness messages.
+        check: Probe whose truthy result signals readiness.
+        timeout: Seconds on the monotonic clock. An in-flight probe can outlast
+            this budget.
+
+    Raises:
+        RuntimeError: No probe succeeded before the deadline.
+    """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -55,6 +96,12 @@ def wait_for(label, check, timeout=180):
 def environment() -> dict[str, str]:
     # Compose --env-file does not override exported variables. Do not inherit a
     # real DB/LLM credential or an arbitrary COMPOSE_FILE from the caller.
+    """Limit Docker subprocesses to selected host and client settings.
+
+    Returns:
+        A copy excluding unrelated application credentials and Compose file
+        overrides. Docker context selection remains available.
+    """
     allowed = {
         "PATH",
         "HOME",
@@ -71,7 +118,22 @@ def environment() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k in allowed}
 
 
-def compose(*args, capture=False):
+def compose(
+    *args: str, capture: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Run the isolated project with its private environment file.
+
+    Args:
+        *args: Compose operation and arguments for the demo stack.
+        capture: Capture text output for callers handling private results.
+
+    Returns:
+        Completed command with optional captured streams.
+
+    Raises:
+        subprocess.CalledProcessError: Compose exited unsuccessfully.
+        OSError: Docker could not be started.
+    """
     command = [
         "docker",
         "compose",
@@ -100,6 +162,17 @@ def compose(*args, capture=False):
 
 
 def resources(kind: str) -> list[str]:
+    """Find Docker resources carrying the demo project label.
+
+    Args:
+        kind: Container, network or volume resource type.
+
+    Returns:
+        Matching identifiers including stopped containers.
+
+    Raises:
+        subprocess.CalledProcessError: Docker could not list resources.
+    """
     args = ["ps", "-aq"] if kind == "container" else [kind, "ls", "-q"]
     result = subprocess.run(
         [
@@ -117,6 +190,13 @@ def resources(kind: str) -> list[str]:
 
 
 def preflight() -> None:
+    """Check Compose support, project isolation and loopback port availability.
+
+    Raises:
+        RuntimeError: Compose is unsupported, demo state exists or a port is
+            occupied.
+        subprocess.CalledProcessError: Docker inspection failed.
+    """
     version = subprocess.check_output(
         ["docker", "compose", "version", "--short"],
         text=True,
@@ -145,6 +225,14 @@ def preflight() -> None:
 
 
 def initialize() -> str:
+    """Create private demo configuration and mark the owning checkout.
+
+    Returns:
+        The generated dashboard password for one-time display.
+
+    Raises:
+        OSError: State already exists or cannot be created securely.
+    """
     STATE.mkdir(mode=0o700)
     password = secrets.token_urlsafe(24)
     values = {
@@ -163,6 +251,13 @@ def initialize() -> str:
 
 
 def verify_owner() -> None:
+    """Check state and container ownership before destructive operations.
+
+    Raises:
+        RuntimeError: The state is a symlink or checkout markers disagree.
+        OSError: The ownership marker could not be read.
+        subprocess.CalledProcessError: Docker inspection failed.
+    """
     if STATE.is_symlink() or (STATE / "owner").read_text() != str(ROOT):
         raise RuntimeError("Demo state ownership mismatch; refusing cleanup")
     for container in resources("container"):
@@ -187,6 +282,15 @@ def verify_owner() -> None:
 
 
 def worker(action: str) -> None:
+    """Change only the demo analytics consumer after checking ownership.
+
+    Args:
+        action: Worker stop or start command selected by the CLI.
+
+    Raises:
+        RuntimeError: This checkout does not own the demo.
+        subprocess.CalledProcessError: Docker failed to change worker state.
+    """
     verify_owner()
     compose("stop" if action == "worker-stop" else "start", "worker-redis")
     print(
@@ -196,6 +300,16 @@ def worker(action: str) -> None:
 
 
 def down() -> None:
+    """Delete owned demo resources, volumes and private state.
+
+    Do nothing when local state is absent. Remove state files only after
+    Compose succeeds.
+
+    Raises:
+        RuntimeError: Checkout ownership could not be established.
+        subprocess.CalledProcessError: Cleanup failed.
+        OSError: Private state could not be read or removed.
+    """
     if not STATE.exists():
         print("No demo state in this checkout; nothing removed.")
         return
@@ -211,6 +325,16 @@ def down() -> None:
 
 
 def up() -> None:
+    """Launch, migrate and seed the demo before printing credentials.
+
+    Verify redirects, asynchronous analytics and supporting services.
+    Failures leave resources available for explicit cleanup.
+
+    Raises:
+        RuntimeError: Safety checks, redirects or readiness failed.
+        subprocess.CalledProcessError: A build or container operation failed.
+        ValueError: Seed output was not valid JSON.
+    """
     preflight()
     grafana_password = initialize()
     print(
@@ -277,6 +401,14 @@ def up() -> None:
 
 
 def main() -> int:
+    """Dispatch one local demo lifecycle action.
+
+    Returns:
+        Exit code 0 on completion or 1 for handled operational failures.
+
+    Raises:
+        SystemExit: Argument parsing failed or help was requested.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action", choices=["up", "down", "worker-stop", "worker-start"]

@@ -1,4 +1,8 @@
-"""Workspace tenancy and identity; preserve global short-code uniqueness."""
+"""Workspace tenancy and identity; preserve global short-code uniqueness.
+
+Alembic creates identity records and assigns legacy rows to a default
+workspace during deployment. It does not infer individual creators.
+"""
 
 import sqlalchemy as sa
 
@@ -13,7 +17,8 @@ TENANTS = ("urls", "api_keys", "analytics", "url_verdicts", "abuse_outbox")
 ROLES = "role IN ('owner', 'admin', 'member', 'viewer')"
 
 
-def upgrade():
+def upgrade() -> None:
+    """Add tenant keys under table locks and enable PostgreSQL row security."""
     op.create_table(
         "users",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
@@ -140,7 +145,8 @@ def upgrade():
             )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Remove tenancy and identity data and disable the specified RLS guards."""
     if op.get_context().dialect.name == "postgresql":
         for table in (*TENANTS, "alembic_version"):
             op.execute(

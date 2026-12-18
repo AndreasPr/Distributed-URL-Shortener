@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Compressed pg_dump -> age. Only authenticated ciphertext leaves\
- temp storage."""
+"""Stream compressed PostgreSQL backups to age and restore locally.
+
+Scheduled backups read BACKUP_DATABASE_URL and a public recipient file.
+Remote dumps require the TLS session pooler. Operators may opt into loopback
+dumps. Restore writes to RESTORE_DATABASE_URL only on loopback after
+checking for existing user tables. No remote restore is supported.
+"""
 
 import argparse
 import os
@@ -14,6 +19,20 @@ from urllib.parse import urlsplit
 
 
 def database_env(value: str, local: bool = False) -> dict[str, str]:
+    """Validate the target before preparing a private libpq environment.
+
+    Args:
+        value: PostgreSQL connection string with a user and database.
+        local: Restrict the host to loopback instead of the supported pooler.
+
+    Returns:
+        A copy of the environment with database connection fields. Do not log
+        the result.
+
+    Raises:
+        ValueError: The scheme, host, port, TLS policy or required fields are
+            invalid.
+    """
     url = urlsplit(value)
     if url.scheme not in {"postgres", "postgresql"} or not url.hostname:
         raise ValueError("Invalid database connection configuration")
@@ -48,8 +67,27 @@ def database_env(value: str, local: bool = False) -> dict[str, str]:
 
 
 def create_backup(
-    dsn: str, recipients: Path, output: Path, local=False
+    dsn: str, recipients: Path, output: Path, local: bool = False
 ) -> None:
+    """Encrypt a read-only dump before publishing its output file.
+
+    Stream the compressed archive through a pipe. Restrict the process file
+    mask, verify the age header and size, then rename the partial file. This
+    does not perform a restore drill.
+
+    Args:
+        dsn: Source database connection string.
+        recipients: Text file of public age recipients.
+        output: New encrypted archive path with an age suffix.
+        local: Permit only loopback for a local drill.
+
+    Raises:
+        ValueError: The connection, recipients or output path failed
+            validation.
+        RuntimeError: A pipeline process failed or ciphertext checks failed.
+        subprocess.TimeoutExpired: A child exceeded its wait budget.
+        OSError: File or process setup failed.
+    """
     env = database_env(dsn, local)
     keys = [
         line.strip()
@@ -113,6 +151,23 @@ def create_backup(
 def restore_backup(dsn: str, identity: Path, source: Path) -> None:
     # Deliberately local-only: remote production restores require a
     # separate review.
+    """Decrypt completely before restoring in a single transaction.
+
+    Use a private temporary directory for plaintext. Reject non-loopback
+    targets and targets containing user tables before executing the archive.
+
+    Args:
+        dsn: Local target connection string.
+        identity: Path to the operator-held decryption identity.
+        source: Encrypted archive to verify and restore.
+
+    Raises:
+        ValueError: The target fails connection or emptiness checks.
+        subprocess.CalledProcessError: Decryption, catalog inspection or
+            restore failed.
+        subprocess.TimeoutExpired: A command exceeded its deadline.
+        OSError: A file or required executable was unavailable.
+    """
     env = database_env(dsn, local=True)
     os.umask(0o077)
     with (
@@ -172,7 +227,14 @@ def restore_backup(dsn: str, identity: Path, source: Path) -> None:
         )
 
 
-def main():
+def main() -> None:
+    """Run the selected backup operation and print a bounded status.
+
+    Return normally on success without exposing command details.
+
+    Raises:
+        SystemExit: Exit 1 on operational failure or 2 for invalid arguments.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["create", "restore"])
     parser.add_argument("--file", type=Path, required=True)

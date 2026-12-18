@@ -1,5 +1,10 @@
-"""Disposable local performance run. Never prints or persists the\
- generated API key."""
+"""Run k6 against a disposable Compose project and collect local evidence.
+
+Developers select PERF_VARIANT and may supply DATASET_SIZE, RATE and
+DURATION. The runner fixes the local API target, rejects unknown variants
+and tears down project volumes. Use a dedicated Docker context because
+project ownership is not checked.
+"""
 
 from datetime import datetime
 from datetime import timezone
@@ -8,13 +13,26 @@ import os
 from pathlib import Path
 import subprocess
 import time
+from typing import Any
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def query(expression):
+def query(expression: str) -> float | None:
+    """Read the first instant result from the local Prometheus listener.
+
+    Args:
+        expression: PromQL evaluated with a five-second HTTP timeout.
+
+    Returns:
+        Numeric sample or None when the result vector is empty.
+
+    Raises:
+        ValueError: The query failed or the response was not decodable.
+        OSError: The local request failed.
+    """
     url = "http://localhost:19090/api/v1/query?" + urlencode(
         {"query": expression}
     )
@@ -26,7 +44,19 @@ def query(expression):
     return float(result[0]["value"][1]) if result else None
 
 
-def report(summary, ratio, status):
+# k6 metric names select different nested JSON summaries.
+def report(summary: dict[str, Any], ratio: float | None, status: int) -> str:
+    """Format throughput, latency and cache evidence for one k6 run.
+
+    Args:
+        summary: Exported metric summaries including millisecond timestamps.
+        ratio: Last-minute cache hit fraction or None when unavailable.
+        status: Exit code reported by k6.
+
+    Returns:
+        Markdown with requests per second over the observed interval. Missing
+        measurements remain explicitly unavailable.
+    """
     metrics = summary["metrics"]
     latency = metrics.get("workload_latency", {})
     stamps = metrics.get("workload_timestamp", {})
@@ -61,7 +91,22 @@ def report(summary, ratio, status):
     return "\n".join(lines) + "\n"
 
 
-def main():
+def main() -> int:
+    """Build the performance stack and write a timestamped results directory.
+
+    Create a scoped key for the load process and write metadata, logs,
+    summary and Markdown beneath perf/results. Attempt volume cleanup on
+    exit.
+
+    Returns:
+        k6 exit status or a cleanup failure code after a successful run.
+
+    Raises:
+        RuntimeError: The performance API never became healthy.
+        ValueError: Invalid variant or malformed result data.
+        subprocess.CalledProcessError: A checked setup command failed.
+        OSError: A required executable or artifact could not be accessed.
+    """
     os.chdir(ROOT)
     out = (
         ROOT

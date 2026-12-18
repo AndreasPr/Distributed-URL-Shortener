@@ -1,5 +1,10 @@
-"""Disposable demo fixtures. Run inside the demo API, never on an\
- existing DB."""
+"""Populate the isolated demo database with synthetic link activity.
+
+The demo operator runs this inside the API container with DEMO_MODE and the
+application database configuration. The entry point checks the database
+name. Seeding refuses existing links or keys and writes users, keys, links,
+verdicts and click history without clearing existing tables.
+"""
 
 from datetime import datetime
 from datetime import timedelta
@@ -48,6 +53,7 @@ NAMES = (
 
 
 def fixtures() -> list[tuple[str, str]]:
+    """Return stable code and destination pairs for the local walkthrough."""
     rows = [("demo-" + name, "https://example.com/" + name) for name in NAMES]
     rows += [
         (f"demo-review-{i}", f"https://example.org/login/demo-{i}")
@@ -63,8 +69,25 @@ def fixtures() -> list[tuple[str, str]]:
     return rows
 
 
-def seed(db: Session, anchor: datetime) -> dict:
+def seed(db: Session, anchor: datetime) -> dict[str, str | int]:
     # Refuse reuse rather than deleting user data or silently issuing more keys.
+    """Insert synthetic history and issue credentials for the demo owner.
+
+    The caller must check the target database first. Persist fixture rows
+    with deterministic event IDs and relative timestamps. A failed partial
+    run may require recreating the demo before retrying.
+
+    Args:
+        db: Writable session on the isolated database.
+        anchor: Naive UTC reference instant for fixture times.
+
+    Returns:
+        Counts and plaintext credentials for immediate display only.
+
+    Raises:
+        ValueError: At least one link or API key already exists.
+        SQLAlchemyError: An insert, lookup or commit failed.
+    """
     if (
         db.scalar(select(URL.id).limit(1)) is not None
         or db.scalar(select(APIKey.id).limit(1)) is not None
@@ -130,6 +153,15 @@ def seed(db: Session, anchor: datetime) -> dict:
 
 
 def main() -> None:
+    """Check demo isolation and print the seed result for the launcher.
+
+    The JSON includes credentials. Keep its output private. A normal return
+    indicates success and uncaught failures exit nonzero.
+
+    Raises:
+        RuntimeError: Demo mode, database identity or session setup is invalid.
+        ValueError: The target already contains links or keys.
+    """
     from app.db.database import engine
     from app.db.database import SessionLocal
 

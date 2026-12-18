@@ -1,4 +1,8 @@
-"""Index workspace stock counts; no data, RLS or privilege changes."""
+"""Index workspace stock counts; no data, RLS or privilege changes.
+
+Operators should allow for write blocking during ordinary index builds.
+Existing links and key records keep their current values.
+"""
 
 from alembic import op
 
@@ -8,7 +12,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Build two workspace indexes that block writes while being built."""
     op.create_index(
         "ix_urls_workspace_deleted", "urls", ["workspace_id", "deleted_at"]
     )
@@ -19,6 +24,7 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop both indexes under DDL locks without deleting records."""
     op.drop_index("ix_api_keys_workspace_revoked", table_name="api_keys")
     op.drop_index("ix_urls_workspace_deleted", table_name="urls")

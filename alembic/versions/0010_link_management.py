@@ -1,4 +1,8 @@
-"""Add link metadata and reversible archive state without rewriting URL rows."""
+"""Add link metadata and reversible archive state without rewriting URL rows.
+
+Deployment extends the link editor storage. Existing links receive no
+generated titles or tags.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,8 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Add nullable fields under DDL locks and index the new tag table."""
     op.add_column("urls", sa.Column("title", sa.String(120), nullable=True))
     op.add_column(
         "urls", sa.Column("archived_at", sa.TIMESTAMP(), nullable=True)
@@ -47,7 +52,8 @@ def upgrade():
             )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Remove tag storage and discard archive timestamps and titles."""
     op.drop_table("link_tags")
     op.drop_column("urls", "archived_at")
     op.drop_column("urls", "title")

@@ -1,4 +1,11 @@
-"""Opt-in failure experiments against an already running, isolated local stack."""
+"""Measure redirects and click delivery during a local service outage.
+
+Operators need a read/write API_KEY and an isolated running stack. BASE_URL
+and METRICS_BASE_URL receive the key without a loopback check. CHAOS_BACKEND
+and EVENT_BUS select services to disrupt. Only worker faults with an
+explicit kind KUBE_CONTEXT are allowed on Kubernetes. Runs leave a link and
+a JSON report in chaos/results.
+"""
 
 import json
 import math
@@ -10,23 +17,53 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import FrameType
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    """Expose the first response so probes cannot visit the destination."""
+
+    def redirect_request(
+        self,
+        req: object,
+        fp: object,
+        code: int,
+        msg: str,
+        headers: object,
+        newurl: str,
+    ) -> None:
+        """Decline the follow-up request for every redirect status."""
         return None
 
 
-def http(path, method="GET", body=None, base_url=None):
+def http(
+    path: str,
+    method: str = "GET",
+    body: dict[str, str] | None = None,
+    base_url: str | None = None,
+) -> tuple[int, str]:
+    """Probe an API or metrics path without following redirects.
+
+    Args:
+        path: Path appended to the selected origin.
+        method: HTTP verb for the probe.
+        body: Optional fields to encode as JSON.
+        base_url: Trusted override for BASE_URL.
+
+    Returns:
+        Status and decoded body, or zero and empty text on transport failure.
+    """
     headers = {"X-API-Key": os.environ["API_KEY"]}
     data = None
     if body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode()
     req = Request(
-        (base_url or os.environ.get("BASE_URL", "http://127.0.0.1:8000")) + path,
+        (base_url or os.environ.get("BASE_URL", "http://127.0.0.1:8000"))
+        + path,
         data=data,
         headers=headers,
         method=method,
@@ -40,14 +77,27 @@ def http(path, method="GET", body=None, base_url=None):
         return 0, ""
 
 
-def analytics(code):
+def analytics(code: str) -> int:
+    """Read the click count for the experiment link.
+
+    Args:
+        code: Short code created during preflight.
+
+    Raises:
+        RuntimeError: The analytics endpoint did not return HTTP 200.
+    """
     status, body = http("/analytics/" + code)
     if status != 200:
         raise RuntimeError(f"Analytics HTTP {status}")
     return json.loads(body)["total_clicks"]
 
 
-def drops():
+def drops() -> float:
+    """Sum producer drop counters across the exposed label sets.
+
+    Raises:
+        RuntimeError: The metrics endpoint did not return HTTP 200.
+    """
     status, body = http("/metrics", base_url=os.environ.get("METRICS_BASE_URL"))
     if status != 200:
         raise RuntimeError(f"Metrics HTTP {status}")
@@ -62,7 +112,19 @@ def drops():
     return sum(values)
 
 
-def summarize(samples):
+# Timing samples combine phase names, status codes and numeric durations.
+def summarize(
+    samples: list[dict[str, Any]],
+) -> dict[str, dict[str, float | None]]:
+    """Group redirect timings by phase, counting only 307 as success.
+
+    Args:
+        samples: Phase, HTTP status and elapsed milliseconds per attempt.
+
+    Returns:
+        Counts, error fraction, nearest-rank p95 and maximum latency per phase.
+        Empty phases have no fraction or latency values.
+    """
     result = {}
     for phase in ("before", "during", "after"):
         rows = [row for row in samples if row["phase"] == phase]
@@ -72,13 +134,24 @@ def summarize(samples):
             "requests": len(rows),
             "successes": good,
             "error_rate": 1 - good / len(rows) if rows else None,
-            "p95_ms": latencies[math.ceil(len(rows) * 0.95) - 1] if rows else None,
+            "p95_ms": (
+                latencies[math.ceil(len(rows) * 0.95) - 1] if rows else None
+            ),
             "max_ms": max(latencies) if rows else None,
         }
     return result
 
 
-def expectations(phases):
+# Phase field names distinguish counts from nullable latency measurements.
+def expectations(phases: dict[str, dict[str, Any]]) -> bool:
+    """Check sample size, error rate and latency bounds in every phase.
+
+    Args:
+        phases: Per-phase summaries including failed attempts.
+
+    Returns:
+        False if even one phase misses a bound.
+    """
     return all(
         p["requests"] >= 10
         and p["error_rate"] < 0.01
@@ -88,7 +161,26 @@ def expectations(phases):
     )
 
 
-def event_policy(experiment, successful, delivered, dropped, stable):
+def event_policy(
+    experiment: str,
+    successful: int,
+    delivered: int,
+    dropped: float,
+    stable: bool,
+) -> bool:
+    """Check whether observed click delivery fits the injected fault.
+
+    Args:
+        experiment: Worker loss requires full recovery. Broker loss allows
+            measured drops. Other faults bypass this check.
+        successful: Redirects that returned 307.
+        delivered: Clicks visible in analytics.
+        dropped: Increase in reported drops.
+        stable: Whether the observed count settled.
+
+    Returns:
+        Whether the applicable accounting rule holds.
+    """
     if experiment == "worker_down":
         return delivered == successful and dropped == 0 and stable
     if experiment == "broker_down":
@@ -102,7 +194,26 @@ def event_policy(experiment, successful, delivered, dropped, stable):
 
 
 class Controller:
-    def __init__(self, experiment):
+    """Disrupt one service and retain enough state to attempt recovery.
+
+    Attributes:
+        experiment: Fault requested by the operator.
+        backend: Compose or kind control plane.
+        service: Compose service selected for the fault.
+        restore_needed: Whether recovery is still pending.
+        replicas: Original kind worker count after preflight.
+        base: Command prefix scoped to the profile or cluster.
+    """
+
+    def __init__(self, experiment: str) -> None:
+        """Select the control command without contacting the stack.
+
+        Args:
+            experiment: Fault that determines which service is targeted.
+
+        Raises:
+            ValueError: Unsupported backend, bus, kind fault or context.
+        """
         self.experiment = experiment
         self.backend = os.environ.get("CHAOS_BACKEND", "compose")
         bus = os.environ.get("EVENT_BUS", "redis_streams")
@@ -111,10 +222,12 @@ class Controller:
         self.service = "worker-redis" if bus == "redis_streams" else "worker"
         if experiment != "worker_down":
             self.service = (
-                "kafka" if experiment == "broker_down" and bus == "kafka" else "redis"
+                "kafka"
+                if experiment == "broker_down" and bus == "kafka"
+                else "redis"
             )
         self.restore_needed = False
-        self.replicas = None
+        self.replicas: int | None = None
         if self.backend == "kind":
             if experiment != "worker_down":
                 raise ValueError(
@@ -123,7 +236,9 @@ class Controller:
                 )
             context = os.environ.get("KUBE_CONTEXT", "")
             if not context.startswith("kind-"):
-                raise ValueError("Set KUBE_CONTEXT explicitly to a kind-* context")
+                raise ValueError(
+                    "Set KUBE_CONTEXT explicitly to a kind-* context"
+                )
             self.base = ["kubectl", "--context", context, "-n", "url-shortener"]
         elif self.backend == "compose":
             self.base = [
@@ -135,16 +250,38 @@ class Controller:
         else:
             raise ValueError("CHAOS_BACKEND must be compose or kind")
 
-    def command(self, args):
+    def command(self, args: list[str]) -> str:
+        """Run a control command with a 150-second deadline.
+
+        Args:
+            args: Arguments following the configured command prefix.
+
+        Returns:
+            Standard output as text.
+
+        Raises:
+            subprocess.CalledProcessError: The command returned nonzero.
+            subprocess.TimeoutExpired: The command exceeded the deadline.
+        """
         return subprocess.check_output(
             self.base + args, timeout=150, stderr=subprocess.PIPE, text=True
         )
 
-    def preflight(self):
+    def preflight(self) -> None:
+        """Record the original worker scale or check Compose service state.
+
+        Raises:
+            RuntimeError: The target is already down.
+        """
         if self.backend == "kind":
             self.replicas = int(
                 self.command(
-                    ["get", "deployment/worker", "-o", "jsonpath={.spec.replicas}"]
+                    [
+                        "get",
+                        "deployment/worker",
+                        "-o",
+                        "jsonpath={.spec.replicas}",
+                    ]
                 )
             )
             if self.replicas < 1:
@@ -156,49 +293,79 @@ class Controller:
             if self.service not in running:
                 raise RuntimeError(f"Expected running service: {self.service}")
 
-    def fault(self):
-        self.restore_needed = True  # recover even if the command partially fails
+    def fault(self) -> None:
+        """Mark recovery pending before scaling, pausing or stopping the
+        target.
+        """
+        self.restore_needed = (
+            True  # recover even if the command partially fails
+        )
         if self.backend == "kind":
             self.command(["scale", "deployment/worker", "--replicas=0"])
             self.command(
-                ["wait", "--for=delete", "pod", "-l", "app=worker", "--timeout=120s"]
+                [
+                    "wait",
+                    "--for=delete",
+                    "pod",
+                    "-l",
+                    "app=worker",
+                    "--timeout=120s",
+                ]
             )
         else:
             action = "pause" if self.experiment == "broker_down" else "stop"
             self.command([action, self.service])
 
-    def restore(self):
+    def restore(self) -> None:
+        """Undo a pending fault, clearing the recovery flag only on success."""
         if not self.restore_needed:
             return
         if self.backend == "kind":
-            self.command(["scale", "deployment/worker", f"--replicas={self.replicas}"])
-            self.command(["rollout", "status", "deployment/worker", "--timeout=120s"])
+            self.command(
+                ["scale", "deployment/worker", f"--replicas={self.replicas}"]
+            )
+            self.command(
+                ["rollout", "status", "deployment/worker", "--timeout=120s"]
+            )
         else:
             action = "unpause" if self.experiment == "broker_down" else "start"
             self.command([action, self.service])
         self.restore_needed = False
 
 
-def main(experiment):
+def main(experiment: str) -> int:
+    """Probe a fresh link before, during and after an injected outage.
+
+    Args:
+        experiment: Fault to apply after checking service and link health.
+
+    Returns:
+        Zero for a passing report or one for failure. Recovery is attempted
+        even after a partial fault.
+    """
     out = Path("chaos/results")
     out.mkdir(parents=True, exist_ok=True)
     path = out / (
-        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + f"-{experiment}.json"
+        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        + f"-{experiment}.json"
     )
     result = {
         "experiment": experiment,
         "passed": False,
-        "expectations": "each phase >=10 samples, success >99%, p95<1000ms, max<2500ms",
+        "expectations": "each phase >=10 samples, success >99%, "
+        "p95<1000ms, max<2500ms",
         "event_bus": os.environ.get("EVENT_BUS", "redis_streams"),
         "backend": os.environ.get("CHAOS_BACKEND", "compose"),
     }
+    # Each sample mixes a phase label with numeric observations.
     samples = []
     stop = threading.Event()
     phase = ["before"]
     thread = None
     controller = None
 
-    def interrupted(signum, frame):
+    def interrupted(signum: int, frame: FrameType | None) -> None:
+        """Turn an interrupt into an exception so cleanup can run."""
         raise RuntimeError("Interrupted; restoring service")
 
     signal.signal(signal.SIGTERM, interrupted)
@@ -218,12 +385,15 @@ def main(experiment):
             raise RuntimeError(f"Shorten HTTP {status}")
         code = json.loads(body)["short_code"]
         if analytics(code) != 0:
-            raise RuntimeError("Fresh link already has clicks; isolate this run")
+            raise RuntimeError(
+                "Fresh link already has clicks; isolate this run"
+            )
         result["stage"] = "read API drop counter (metrics endpoint)"
         baseline_drops = drops()
         result["short_code"] = code
 
-        def load():
+        def load() -> None:
+            """Collect phase-tagged redirect samples until shutdown."""
             while not stop.is_set():
                 started = time.monotonic()
                 label = phase[0]
@@ -241,7 +411,8 @@ def main(experiment):
         thread = threading.Thread(target=load, daemon=True)
         thread.start()
         time.sleep(20)
-        # Control commands may take time; transitions remain in the during phase.
+        # Control commands may take time;
+        # transitions remain in the during phase.
         phase[0] = "during"
         result["stage"] = "inject fault"
         controller.fault()
@@ -257,7 +428,8 @@ def main(experiment):
         phases = summarize(samples)
         result["phases"] = phases
         successful = sum(row["status"] == 307 for row in samples)
-        # Fixed observation window allows pending batches/retries and late duplicates.
+        # Fixed observation window allows pending batches/retries
+        # and late duplicates.
         result["stage"] = "observe analytics recovery"
         observed = []
         for _ in range(30):
@@ -273,13 +445,16 @@ def main(experiment):
         )
         stable = len(set(observed[-5:])) == 1
         healthy = http("/health")[0] == 200
-        policy_ok = event_policy(experiment, successful, delivered, lost_metric, stable)
+        policy_ok = event_policy(
+            experiment, successful, delivered, lost_metric, stable
+        )
         result["policy_ok"] = policy_ok
         result["recovered_health"] = healthy
         result["stage"] = "evaluate expectations"
         result["passed"] = expectations(phases) and policy_ok and healthy
     except Exception as error:
-        # Exception messages from HTTP/subprocess can contain credentials: type only.
+        # Exception messages from HTTP/subprocess can contain credentials:
+        # type only.
         result["failure_type"] = type(error).__name__
     finally:
         stop.set()
@@ -293,7 +468,9 @@ def main(experiment):
                 result["passed"] = False
         result["samples"] = samples
         path.write_text(json.dumps(result, indent=2) + "\n")
-    print(f'{"PASS" if result["passed"] else "FAIL"}: {experiment}; result={path}')
+    print(
+        f'{"PASS" if result["passed"] else "FAIL"}: {experiment}; result={path}'
+    )
     return 0 if result["passed"] else 1
 
 

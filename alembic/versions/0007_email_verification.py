@@ -1,4 +1,8 @@
-"""Persist per-user email-check attempts across API replicas."""
+"""Persist per-user email-check attempts across API replicas.
+
+Deployment makes the last email check available across processes. It does
+not contact the identity service or verify existing accounts.
+"""
 
 import sqlalchemy as sa
 
@@ -10,11 +14,13 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Lock users briefly to add a nullable check timestamp without backfill."""
     op.add_column(
         "users", sa.Column("email_verification_checked_at", sa.TIMESTAMP())
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Drop the column and discard the recorded check times."""
     op.drop_column("users", "email_verification_checked_at")

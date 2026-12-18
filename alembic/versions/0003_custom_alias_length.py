@@ -1,4 +1,8 @@
-"""Allow aliases up to 32 characters in both sides of the analytics FK."""
+"""Allow aliases up to 32 characters in both sides of the analytics FK.
+
+Operators widen both code columns together. A rollback checks existing
+values before narrowing either side of the relationship.
+"""
 
 import sqlalchemy as sa
 
@@ -10,7 +14,12 @@ branch_labels = None
 depends_on = None
 
 
-def resize(length):
+def resize(length: int) -> None:
+    """Resize both short-code columns while the foreign key is detached.
+
+    Args:
+        length: Target character capacity selected by the migration.
+    """
     with op.batch_alter_table("analytics") as batch:
         batch.drop_constraint("fk_analytics_short_code", type_="foreignkey")
     with op.batch_alter_table("urls") as batch:
@@ -36,12 +45,14 @@ def resize(length):
         )
 
 
-def upgrade():
+def upgrade() -> None:
+    """Rebuild the foreign key around both column changes under table locks."""
     resize(32)
 
 
-def downgrade():
+def downgrade() -> None:
     # Never silently truncate aliases or break their mappings on downgrade.
+    """Refuse long codes with RuntimeError before narrowing both columns."""
     for name in ("urls", "analytics"):
         table = sa.table(name, sa.column("short_code", sa.String()))
         count = op.get_bind().scalar(

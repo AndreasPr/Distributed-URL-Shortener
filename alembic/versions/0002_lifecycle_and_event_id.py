@@ -1,4 +1,8 @@
-"""Prepare URL lifecycle/ownership and event deduplication storage."""
+"""Prepare URL lifecycle/ownership and event deduplication storage.
+
+During deployment Alembic adds nullable fields to existing rows. It assigns
+neither historical owners nor synthetic event IDs.
+"""
 
 import sqlalchemy as sa
 
@@ -10,10 +14,11 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
     # 0001 already has the unique short_code constraint (and its PG index)
     # and the (short_code, clicked_at DESC) analytics index. Do not
     # duplicate them.
+    """Add lifecycle fields and build the unique event index under DDL locks."""
     op.add_column(
         "urls", sa.Column("expires_at", sa.TIMESTAMP(), nullable=True)
     )
@@ -34,7 +39,8 @@ def upgrade():
     )
 
 
-def downgrade():
+def downgrade() -> None:
+    """Remove the index and discard event, owner and lifecycle values."""
     op.drop_index("uq_analytics_event_id", table_name="analytics")
     op.drop_column("analytics", "event_id")
     op.drop_column("urls", "created_by")
