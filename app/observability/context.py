@@ -1,5 +1,6 @@
 """W3C trace context only: never forward baggage, headers or credentials."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 import json
 

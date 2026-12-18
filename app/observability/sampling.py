@@ -1,13 +1,19 @@
 """Head sampling cannot recover failed unsampled requests: emit error\
  summaries."""
 
+from collections.abc import Sequence
+
 from opentelemetry import trace
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF
 from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 from opentelemetry.sdk.trace.sampling import ParentBased
 from opentelemetry.sdk.trace.sampling import Sampler
+from opentelemetry.sdk.trace.sampling import SamplingResult
 from opentelemetry.sdk.trace.sampling import TraceIdRatioBased
+from opentelemetry.trace import Link
 from opentelemetry.trace import SpanKind
+from opentelemetry.trace import TraceState
+from opentelemetry.util.types import Attributes
 
 
 class RequestSampler(Sampler):

@@ -1,5 +1,6 @@
 """Bounded, payload-free exporter diagnostics; never log response bodies."""
 
+from collections.abc import Callable
 import logging
 import os
 import threading

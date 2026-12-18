@@ -1,5 +1,7 @@
+from collections.abc import Iterator
 from contextlib import contextmanager
 
+from fastapi import FastAPI
 from fastapi import HTTPException
 from prometheus_client import Counter
 from prometheus_client import Gauge
