@@ -620,3 +620,108 @@ All gates below exited 0 on CPython 3.11.14.
 | Focused abuse, evaluation, provider and schema tests | 113 passed, 1 Docker case deselected |
 | Separate PostgreSQL verdict, outbox and review case | 1 passed |
 | pre-commit run --all-files | All hooks passed |
+
+## Group E2 verification
+
+The inventory covers seven event modules, four worker modules and eight
+observability modules. There is no observability initializer. The baseline
+uses master `29f33a43ae1c`. The application comparison ends at `ab609ef`.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Missing public module docstrings | 6 | 0 |
+| Missing public class docstrings, raw | 17 | 4 |
+| Missing public class docstrings under the same four exceptions | 13 | 0 |
+| Missing public function docstrings | 94 | 0 |
+| Incomplete function annotations | 19 | 0 |
+| From imports | 203 | 212 |
+| Module imports | 26 | 26 |
+| Broad Exception handlers | 12 | 12 |
+| Functions over 40 physical lines including documentation | 7 | 11 |
+| Lines over 80 | 1 | 1 |
+
+Bare handlers, application assertions and mutable defaults stayed at zero.
+The long line is the existing analytics timestamp gauge update with E501
+suppression. Physical function lengths grew with documentation. Q3 retains
+the existing handler and long-function review. No nullable exceptions,
+new ignores, casts or caller edits were needed.
+
+### Annotation imports and verification
+
+Commit `538607d` adds nine annotation-only bindings in app/observability.
+
+| File | Imports and use |
+| --- | --- |
+| context.py | collections.abc.Iterator for the event span context manager |
+| export_health.py | collections.abc.Callable for the injectable clock |
+| metrics.py | collections.abc.Iterator for latency timing and fastapi.FastAPI for registration |
+| sampling.py | collections.abc.Sequence and opentelemetry.trace.Link for related spans, opentelemetry.trace.TraceState for vendor context, opentelemetry.util.types.Attributes for creation attributes and opentelemetry.sdk.trace.sampling.SamplingResult for the SDK decision |
+
+The import-only commit deferred the Flake8 hook until the names were used.
+All hooks ran on the completed tree. Each module imported in its own fresh
+interpreter with thread starts and socket connections guarded. Neither
+telemetry provider was initialized on import.
+
+The unchanged AST checker ignored docstrings and annotations. The second
+comparison enabled annotation imports and typing casts against master in a
+scratch checkout containing only the application changes.
+
+```text
+538607d960cc: 19 Python files checked, 0 differences
+29f33a43ae1c: 19 Python files checked, 0 differences
+```
+
+Both exited 0. With the approved audit list and new test included, the
+full-tree comparison exited 1 and identified just those two differences.
+
+```text
+scripts/style_audit.py: AST changed
+tests/test_event_schemas.py: added
+29f33a43ae1c: 21 Python files checked, 2 differences
+```
+
+### Wire and telemetry contracts
+
+No E2 model appears in OpenAPI. The default ordered comparison exited 0.
+
+```text
+PASS: 0 schema descriptions changed, no other changes
+```
+
+The hidden /metrics handler with a separate listener still has no response
+model or field and remains excluded from OpenAPI. No newly typed helper
+supplies an inferred route response model.
+
+In app/events/models.py, Event is the shared envelope. ClickEvent,
+URLCreatedEvent and DeadLetter are concrete broker messages. Each uses a
+comment because a class docstring changes Pydantic's generated schema.
+The publisher sends JSON instances. The schema guard also covers Event
+itself without assuming it is published separately. The master fixture
+tests/fixtures/event-schemas.json passed tests/test_event_schemas.py before
+and after editing the models. With fixed IDs and timestamps, all four
+model_dump_json samples matched master byte for byte.
+
+Prometheus exports matched byte for byte after retaining HELP and TYPE
+lines (62 HELP entries) plus registry names and declared label names in
+registration order. Live sample values were excluded. The cardinality test
+passed with the existing 2,000 ceiling. The implementation counts 48
+templates plus the fallback, despite an older comment including the
+fallback in 48. The formula reserves 1,992 series.
+
+### Results on CPython 3.11.14
+
+Each command in this table exited 0. The clean master archive replaces an
+initial baseline run that overlapped edits. Both unit runs missed 297
+statements. The denominator changed from 5,737 to 5,762 statements.
+
+| Check | Result |
+| --- | --- |
+| Clean master make test | 1,034 passed, 57 deselected, 94.82% |
+| make check | 1,035 passed, 57 deselected, 94.85%, 24 Prometheus rules |
+| make test-integration including Redis Streams | 1,078 passed, 14 deselected, 95.07% |
+| Separate slow tests/integration/test_kafka.py with --run-integration | 1 passed |
+| make mcp-test | 51 passed |
+| pre-commit run --all-files | Black, isort, Flake8, mypy and Gitleaks passed |
+
+The broker checks used disposable local services. Exporter checks used test
+fixtures. These results do not establish hosted delivery or collector uptime.
