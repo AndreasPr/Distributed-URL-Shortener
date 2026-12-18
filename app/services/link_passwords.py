@@ -9,6 +9,8 @@ against an old password from its replacement. Only a digest is used\
  in Redis keys.
 """
 
+from collections.abc import Callable
+from collections.abc import Iterator
 from contextlib import contextmanager
 import hashlib
 import hmac
