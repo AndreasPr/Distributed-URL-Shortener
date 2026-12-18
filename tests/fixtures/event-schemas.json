@@ -1,0 +1,185 @@
+{
+  "Event": {
+    "properties": {
+      "event_id": {
+        "format": "uuid",
+        "title": "Event Id",
+        "type": "string"
+      },
+      "event_type": {
+        "title": "Event Type",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": 1,
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "trace_context": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Trace Context",
+        "type": "object"
+      }
+    },
+    "required": [
+      "event_type"
+    ],
+    "title": "Event",
+    "type": "object"
+  },
+  "ClickEvent": {
+    "properties": {
+      "event_id": {
+        "format": "uuid",
+        "title": "Event Id",
+        "type": "string"
+      },
+      "event_type": {
+        "const": "url.clicked",
+        "default": "url.clicked",
+        "title": "Event Type",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": 1,
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "trace_context": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Trace Context",
+        "type": "object"
+      },
+      "short_code": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "title": "Short Code",
+        "type": "string"
+      }
+    },
+    "required": [
+      "short_code"
+    ],
+    "title": "ClickEvent",
+    "type": "object"
+  },
+  "URLCreatedEvent": {
+    "properties": {
+      "event_id": {
+        "format": "uuid",
+        "title": "Event Id",
+        "type": "string"
+      },
+      "event_type": {
+        "const": "url.created",
+        "default": "url.created",
+        "title": "Event Type",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": 1,
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "trace_context": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Trace Context",
+        "type": "object"
+      },
+      "short_code": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "title": "Short Code",
+        "type": "string"
+      }
+    },
+    "required": [
+      "short_code"
+    ],
+    "title": "URLCreatedEvent",
+    "type": "object"
+  },
+  "DeadLetter": {
+    "properties": {
+      "event_id": {
+        "format": "uuid",
+        "title": "Event Id",
+        "type": "string"
+      },
+      "event_type": {
+        "const": "event.failed",
+        "default": "event.failed",
+        "title": "Event Type",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": 1,
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "trace_context": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Trace Context",
+        "type": "object"
+      },
+      "source_topic": {
+        "title": "Source Topic",
+        "type": "string"
+      },
+      "payload_base64": {
+        "title": "Payload Base64",
+        "type": "string"
+      },
+      "error": {
+        "title": "Error",
+        "type": "string"
+      },
+      "attempts": {
+        "default": 3,
+        "title": "Attempts",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "source_topic",
+      "payload_base64",
+      "error"
+    ],
+    "title": "DeadLetter",
+    "type": "object"
+  }
+}
