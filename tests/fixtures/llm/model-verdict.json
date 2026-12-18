@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "verdict": {
+      "enum": [
+        "clean",
+        "suspicious",
+        "malicious"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "reasons": {
+      "items": {
+        "enum": [
+          "public_report",
+          "homoglyph",
+          "random_label",
+          "base64_query",
+          "ip_literal",
+          "punycode",
+          "mixed_script",
+          "deep_subdomains",
+          "suspicious_tld",
+          "long_url",
+          "many_digits",
+          "many_specials",
+          "brand_subdomain",
+          "shortener_chain",
+          "credential_path",
+          "llm_uncertain",
+          "llm_invalid_output",
+          "llm_unavailable"
+        ],
+        "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Reasons",
+      "type": "array"
+    }
+  },
+  "required": [
+    "verdict",
+    "confidence",
+    "reasons"
+  ],
+  "title": "ModelVerdict",
+  "type": "object"
+}

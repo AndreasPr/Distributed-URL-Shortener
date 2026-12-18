@@ -8,7 +8,10 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCOPE = ("app", "eval", "mcp-server/mcp_server", "scripts")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+# A class docstring would change the schema sent to model providers.
+PROVIDER_SCHEMAS = {("app/abuse/schemas.py", "ModelVerdict")}
 METRICS = (
+    "Provider schema exceptions",
     "Python files",
     "Lines over 80",
     "Public modules missing docstrings",
@@ -98,7 +101,14 @@ class Inventory(ast.NodeVisitor):
                 and not getattr(node, "name", "").startswith("_")
                 and not ast.get_docstring(node)
             ):
-                self.counts[f"Public {kind} missing docstrings"] += 1
+                if (
+                    isinstance(node, ast.ClassDef)
+                    and not definitions
+                    and (self.path, node.name) in PROVIDER_SCHEMAS
+                ):
+                    self.counts["Provider schema exceptions"] += 1
+                else:
+                    self.counts[f"Public {kind} missing docstrings"] += 1
         if isinstance(node, FUNCTIONS):
             self.function(
                 node,
