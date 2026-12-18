@@ -1,5 +1,8 @@
-"""Relay committed creation events, classify offline, commit before\
- acknowledging."""
+"""Relay creation records and persist the first abuse verdict for a link.
+
+The outbox can publish more than once. A committed verdict guards against
+duplicate effects, while classification itself may repeat.
+"""
 
 import base64
 from datetime import timezone
@@ -38,9 +41,30 @@ logger = logging.getLogger(__name__)
 
 
 class AbuseWorker:
+    """Run one outbox relay and consumer on a dedicated thread or process.
+
+    Keep all database and bus operations on that loop. Another thread may
+    signal shutdown through stop.
+
+    Attributes:
+        bus: Creation stream and dead-letter adapter.
+        db: Session used for relay, lookup and verdict transactions.
+        classifier: Evaluates destinations outside the lookup transaction.
+        stop: Cooperative exit signal.
+        last_success: Monotonic time of the last complete iteration.
+        lag_value: Estimated outstanding broker records or NaN.
+    """
+
     def __init__(
         self, bus: EventBus, db: Session, classifier: Classifier | None = None
-    ):
+    ) -> None:
+        """Choose the configured classifier without opening a subscription.
+
+        Args:
+            bus: Adapter owned by the loop.
+            db: Session closed on exit.
+            classifier: Override for the default heuristic or combined policy.
+        """
         self.bus, self.db = bus, db
         self.classifier = (
             classifier
@@ -58,6 +82,16 @@ class AbuseWorker:
         self.lag_value = float("nan")
 
     def relay(self) -> None:
+        """Publish up to ten unlocked outbox rows in creation order.
+
+        Skip locked rows and keep the original UUID across retries. Delete
+        published rows in one commit. A send or commit failure rolls back
+        those deletions and propagates, so earlier sends can repeat.
+
+        Raises:
+            ValueError: An outbox event ID cannot be decoded as a UUID.
+            SQLAlchemyError: Selecting, deleting or committing rows failed.
+        """
         rows = (
             self.db.query(AbuseOutbox)
             .order_by(AbuseOutbox.created_at)
@@ -88,6 +122,21 @@ class AbuseWorker:
             raise
 
     def process(self, message: Delivery) -> None:
+        """Resolve one creation before acknowledging its receipt.
+
+        Send invalid envelopes straight to the dead-letter topic. For a live
+        link without a verdict, release the read transaction before
+        inference and let the store commit the result. Missing, deleted and
+        previously assessed links need no inference. A failed
+        acknowledgement can replay completed work.
+
+        Args:
+            message: Raw creation delivery with broker receipt.
+
+        Raises:
+            SQLAlchemyError: Link lookup or persistence failed. Classifier and
+                broker failures also propagate to the retry loop.
+        """
         with event_span(
             "abuse.process",
             wire_context(message.payload),
@@ -142,6 +191,12 @@ class AbuseWorker:
                 raise
 
     def metrics(self) -> None:
+        """Publish separate database and broker backlog estimates.
+
+        Roll back the outbox count transaction before querying the broker.
+        Missing unread data yields NaN unless the adapter reports
+        uncommitted offsets.
+        """
         abuse_queue_size.labels("outbox").set(
             self.db.query(AbuseOutbox).count()
         )
@@ -155,6 +210,13 @@ class AbuseWorker:
         abuse_queue_size.labels("broker").set(backlog)
 
     def run(self) -> None:
+        """Alternate maintenance and publishing with one pending delivery.
+
+        Retry the pending record before polling another. Roll back loop
+        failures and wait one interruptible second. Run retention at most
+        hourly after success. Exit closes the session and bus without
+        advancing unfinished work. Subscription errors escape to the caller.
+        """
         pending: Delivery | None = None
         last_metrics = float("-inf")
         last_purge = float("-inf")
@@ -192,6 +254,14 @@ class AbuseWorker:
 
 
 def main() -> None:
+    """Serve standalone abuse metrics and handle termination signals.
+
+    SIGTERM and SIGINT signal the loop to stop. Flag refresh and tracing
+    shut down after the worker exits.
+
+    Raises:
+        RuntimeError: No database session factory is available.
+    """
     from app.services.feature_flags import snapshot as flag_snapshot
 
     if SessionLocal is None:

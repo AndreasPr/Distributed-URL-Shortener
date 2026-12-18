@@ -1,4 +1,8 @@
-"""Bounded best-effort click telemetry; no broker work on redirect threads."""
+"""Buffer click telemetry without waiting for a broker on redirects.
+
+The daemon retries in memory. Queue overflow, process loss or exhausted
+retries can discard clicks before durable delivery.
+"""
 
 from collections.abc import Callable
 import logging
@@ -24,6 +28,22 @@ logger = logging.getLogger(__name__)
 
 
 class BackgroundPublisher:
+    """Move broker work off request threads through a process-local queue.
+
+    Concurrent callers can enqueue. Serialize start and close in the owning
+    lifecycle. There is no durable spool.
+
+    Attributes:
+        attempts: Maximum sends per click.
+        retry_delay: Seconds between failed attempts.
+        factory: Builds the shared publishing adapter on the daemon.
+        queue: Waiting click envelopes.
+        stop: Shutdown signal that interrupts retry waits.
+        thread: Current daemon if started.
+        lock: Nonblocking guard for warning frequency.
+        last_log: Monotonic time of the last drop warning.
+    """
+
     def __init__(
         self,
         factory: Callable[[], EventBus] = create_event_bus,
@@ -31,6 +51,17 @@ class BackgroundPublisher:
         attempts: int = settings.EVENT_PUBLISH_ATTEMPTS,
         retry_delay: float = settings.EVENT_RETRY_BACKOFF,
     ) -> None:
+        """Allocate the queue without connecting to a broker.
+
+        Args:
+            factory: Adapter constructor called on demand.
+            capacity: Queue slots. Nonpositive values mean unbounded capacity.
+            attempts: Send budget including the initial attempt.
+            retry_delay: Fixed wait in seconds.
+
+        Raises:
+            ValueError: No attempt is allowed or the delay is negative.
+        """
         if attempts < 1 or retry_delay < 0:
             raise ValueError(
                 "Publish attempts must be positive; delay nonnegative"
@@ -45,6 +76,7 @@ class BackgroundPublisher:
         self.last_log = float("-inf")
 
     def dropped(self) -> None:
+        """Count drops without blocking on the warning guard."""
         events_dropped_total.inc()
         # Do not wait behind another redirect's logger or background broker
         # call.
@@ -61,6 +93,7 @@ class BackgroundPublisher:
                 self.lock.release()
 
     def start(self) -> None:
+        """Launch the publisher unless its existing thread is still alive."""
         if self.thread is not None and self.thread.is_alive():
             return
         self.stop.clear()
@@ -70,6 +103,13 @@ class BackgroundPublisher:
         self.thread.start()
 
     def enqueue(self, short_code: str) -> None:
+        """Offer one click without blocking on queue capacity.
+
+        Args:
+            short_code: Redirect identifier captured with current trace
+                context. Invalid codes, shutdown and full queues count as
+                drops.
+        """
         try:
             if self.stop.is_set():
                 self.dropped()
@@ -83,6 +123,11 @@ class BackgroundPublisher:
             self.dropped()
 
     def _run(self) -> None:
+        """Drain queued clicks using the same event ID for every send attempt.
+
+        Broker failures mark the span and count a drop after retries run
+        out. Shutdown interrupts a retry wait. Close the adapter on exit.
+        """
         bus = None
         try:
             while not self.stop.is_set() or not self.queue.empty():
@@ -126,6 +171,12 @@ class BackgroundPublisher:
                 bus.close()
 
     def close(self, timeout: float = 2.0) -> None:
+        """Signal shutdown and discard queued leftovers after the join.
+
+        Args:
+            timeout: Seconds to wait for the daemon. In-flight broker calls can
+                outlive this wait.
+        """
         self.stop.set()
         if self.thread is not None:
             self.thread.join(timeout)

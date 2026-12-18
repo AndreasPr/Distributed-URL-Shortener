@@ -1,4 +1,8 @@
-"""OTLP/HTTP export and shared privacy controls for every process."""
+"""Wire tracing and HTTP export into each service process.
+
+Initialization installs global instrumentation. Importing this module alone
+starts no exporter. Span filtering and sampling live in separate modules.
+"""
 
 import logging
 from threading import Thread
@@ -32,11 +36,23 @@ _provider: TracerProvider | None = None
 _check_started = False
 
 
-def _redact_redis_arguments(span: trace.Span, instance, args, kwargs) -> None:
+def _redact_redis_arguments(
+    span: trace.Span,
+    instance: object,
+    args: list[object],
+    kwargs: dict[str, object],
+) -> None:
+    """Replace the Redis statement attribute before export."""
     span.set_attribute("db.statement", "[arguments redacted]")
 
 
 def _redact_http_url(span: trace.Span, request: PreparedRequest) -> None:
+    """Retain scheme and host while replacing the full request address.
+
+    Args:
+        span: Client span updated in place.
+        request: Prepared outbound request whose address is parsed.
+    """
     parsed = urlsplit(request.url or "")
     span.set_attribute("http.url", "[redacted]")
     span.set_attribute("url.scheme", parsed.scheme)
@@ -44,13 +60,27 @@ def _redact_http_url(span: trace.Span, request: PreparedRequest) -> None:
         span.set_attribute("url.host", parsed.hostname)
 
 
-def _response_hook(span, scope, message) -> None:
+def _response_hook(
+    span: trace.Span, scope: dict[str, object], message: dict[str, object]
+) -> None:
+    """Log only the HTTP status when a response starts.
+
+    Args:
+        span: Instrumentation span, unused by this hook.
+        scope: ASGI connection metadata omitted from logs.
+        message: Outbound event inspected for the response status.
+    """
     if message.get("type") == "http.response.start":
         logger.info("HTTP response status=%s", message.get("status"))
 
 
 def instrument_app(app: FastAPI) -> None:
     # Must run before Starlette constructs the middleware stack, not in startup.
+    """Install HTTP instrumentation before the middleware stack is built.
+
+    Args:
+        app: FastAPI service whose health probes are excluded.
+    """
     FastAPIInstrumentor.instrument_app(
         app,
         client_response_hook=_response_hook,
@@ -58,7 +88,20 @@ def instrument_app(app: FastAPI) -> None:
     )
 
 
-def init_tracing(service_name: str = "api"):
+def init_tracing(service_name: str = "api") -> trace.Tracer:
+    """Initialize the process provider from the startup thread.
+
+    Start a diagnostic daemon once without waiting for its result. Disabled
+    SDKs skip exporter setup. Otherwise batch sanitized spans with a
+    five-second HTTP timeout. Only the production API starts cloud metrics.
+    The first initialized provider owns subsequent calls.
+
+    Args:
+        service_name: Resource identity used for this process.
+
+    Returns:
+        A tracer from the current OpenTelemetry provider.
+    """
     global _provider, _check_started
     if _provider is None:
         install_export_throttle()
@@ -100,11 +143,13 @@ def init_tracing(service_name: str = "api"):
 
 
 def shutdown_tracing() -> None:
+    """Stop cloud metrics and allow five seconds for trace flushing."""
     shutdown_cloud_metrics()
     if _provider is not None:
         _provider.force_flush(timeout_millis=5000)
         _provider.shutdown()
 
 
-def get_tracer():
+def get_tracer() -> trace.Tracer:
+    """Retrieve this module’s tracer without initializing exporters."""
     return trace.get_tracer(__name__)

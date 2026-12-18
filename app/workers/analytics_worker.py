@@ -1,4 +1,9 @@
-"""At-least-once delivery; database event IDs make click effects idempotent."""
+"""Persist click batches before advancing group progress.
+
+A stable event ID makes repeated inserts safe. Delivery can repeat after a
+successful commit and the worker cannot recover clicks lost before
+publication.
+"""
 
 import base64
 import logging
@@ -40,6 +45,25 @@ logger = logging.getLogger(__name__)
 
 
 class AnalyticsWorker:
+    """Process one subscription and one database session on a single thread.
+
+    Set stop from another thread to request a final flush. Broker
+    confirmation follows the entire batch, including any dead-letter sends.
+
+    Attributes:
+        bus: Consumer and dead-letter publisher.
+        db: Session shared by the batch savepoints.
+        repository: Inserts clicks by event ID.
+        batch_size: Poll and buffer capacity in records.
+        flush_interval: Maximum target batch age in seconds.
+        backoff: Initial retry delay in seconds.
+        buffer: Ordered deliveries awaiting confirmation.
+        stop: Cooperative shutdown signal.
+        last_success: Monotonic time of the last completed loop.
+        lag_value: Estimated outstanding records or NaN.
+        last_flush: Monotonic reference for the current flush window.
+    """
+
     def __init__(
         self,
         bus: EventBus,
@@ -49,6 +73,17 @@ class AnalyticsWorker:
         flush_interval: float = settings.EVENT_FLUSH_INTERVAL,
         backoff: float = settings.EVENT_RETRY_BACKOFF,
     ) -> None:
+        """Prepare an empty batch without subscribing.
+
+        Args:
+            bus: Adapter closed when the run loop exits.
+            db: Dedicated consumer session.
+            repository: Optional click persistence implementation.
+            batch_size: Maximum records per batch.
+            flush_interval: Seconds from first buffered delivery to a due
+                flush.
+            backoff: Seconds before retrying the first failed attempt.
+        """
         self.bus, self.db = bus, db
         self.repository = repository or AnalyticsRepository()
         self.batch_size, self.flush_interval = batch_size, flush_interval
@@ -60,6 +95,20 @@ class AnalyticsWorker:
         self.last_flush = time.monotonic()
 
     def flush(self) -> None:
+        """Commit healthy rows and publish poison records before batch ack.
+
+        A savepoint isolates each insert. Non-integrity DBAPI failures abort
+        the transaction immediately. Other row failures get three attempts
+        with exponential waits before diversion. A failed send or ack
+        retains the buffer, so dead letters can repeat after replay. The
+        processed counter counts staged successes, including deduplicated
+        deliveries.
+
+        Raises:
+            DBAPIError: Infrastructure failed or commit could not complete.
+                Broker exceptions propagate after commit without undoing
+                inserts.
+        """
         if not self.buffer:
             return
         dead_letters: list[DeadLetter] = []
@@ -136,6 +185,7 @@ class AnalyticsWorker:
         self.last_flush = time.monotonic()
 
     def _flush_due(self) -> None:
+        """Flush when the batch reaches capacity or its time window expires."""
         if self.buffer and (
             len(self.buffer) >= self.batch_size
             or time.monotonic() - self.last_flush >= self.flush_interval
@@ -143,6 +193,14 @@ class AnalyticsWorker:
             self.flush()
 
     def run(self) -> None:
+        """Poll only for free buffer slots and retry failed iterations.
+
+        Check the deadline before and after polling. Record broker lag and
+        retained dead-letter size periodically. Loop failures wait up to
+        five seconds between attempts. On exit try a final flush before
+        closing the session and adapter. Subscription and final flush
+        failures propagate.
+        """
         failures = 0
         last_lag = float("-inf")
         try:
@@ -212,6 +270,15 @@ class AnalyticsWorker:
 
 
 def main() -> None:
+    """Run the standalone analytics consumer on the main thread.
+
+    Start tracing, the metrics listener and flag refresh. SIGINT and SIGTERM
+    request a cooperative stop. Stop refreshing flags and shut down tracing
+    when the consumer exits.
+
+    Raises:
+        RuntimeError: No database session factory is configured.
+    """
     from app.services.feature_flags import snapshot as flag_snapshot
 
     if SessionLocal is None:

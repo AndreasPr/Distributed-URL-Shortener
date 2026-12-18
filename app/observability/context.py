@@ -1,4 +1,9 @@
-"""W3C trace context only: never forward baggage, headers or credentials."""
+"""Carry W3C traceparent across broker boundaries.
+
+Only trace identity crosses through these helpers. Baggage and arbitrary
+headers stay outside the carrier, and event payload validation belongs to
+consumers.
+"""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -14,6 +19,7 @@ propagator = TraceContextTextMapPropagator()
 
 
 def inject_context() -> dict[str, str]:
+    """Return the active traceparent when propagation supplies one."""
     carrier: dict[str, str] = {}
     propagator.inject(carrier)
     return {
@@ -22,13 +28,37 @@ def inject_context() -> dict[str, str]:
 
 
 def extract_context(carrier: dict[str, str]) -> Context:
+    """Extract the event parent independently of any preceding delivery.
+
+    Args:
+        carrier: Envelope mapping from which only traceparent is used.
+
+    Returns:
+        A fresh context with the extracted parent when valid.
+    """
     return propagator.extract(
         {"traceparent": carrier.get("traceparent", "")}, context=Context()
     )
 
 
 @contextmanager
-def event_span(name: str, carrier: dict[str, str], kind: trace.SpanKind):
+def event_span(
+    name: str, carrier: dict[str, str], kind: trace.SpanKind
+) -> Iterator[trace.Span]:
+    """Scope broker work to the parent encoded by this event.
+
+    Link consumer work to a valid parent as well as continuing its trace.
+    Missing or invalid parents start independent traces. Callers own error
+    status because automatic exception recording is disabled.
+
+    Args:
+        name: Operation name without message contents.
+        carrier: Trace fields from this delivery.
+        kind: Producer or consumer role.
+
+    Yields:
+        The current span, ended on context exit.
+    """
     context = extract_context(carrier)
     parent = trace.get_current_span(context).get_span_context()
     links = (
@@ -51,6 +81,15 @@ def event_span(name: str, carrier: dict[str, str], kind: trace.SpanKind):
 
 
 def wire_context(payload: bytes) -> dict[str, str]:
+    """Read traceparent before full envelope validation.
+
+    Args:
+        payload: Raw JSON from a broker delivery.
+
+    Returns:
+        A string traceparent, possibly empty for a missing field, or an empty
+        mapping for malformed JSON or incompatible field types.
+    """
     try:
         document = json.loads(payload)
         carrier = document.get("trace_context", {})

@@ -1,3 +1,9 @@
+"""Register process-local Prometheus counters, gauges and histograms.
+
+Registration happens at import. Application setup chooses scrape visibility
+while worker entry points own their separate listeners.
+"""
+
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -38,12 +44,23 @@ analytics_events_processed_total = Counter(
 )
 
 
-def configure_metrics(app) -> None:
+def configure_metrics(app: FastAPI) -> None:
+    """Instrument requests and choose whether the API exposes a scrape.
+
+    Args:
+        app: FastAPI instance configured before startup. A dedicated metrics
+            port leaves a hidden 404 handler on the application port.
+    """
     instrumentator.instrument(app)
     if settings.METRICS_PORT:
 
         @app.get("/metrics", include_in_schema=False)
-        def internal_metrics_only():
+        def internal_metrics_only() -> None:
+            """Reject scrapes on the API port with a separate listener.
+
+            Raises:
+                HTTPException: Always returns a 404 to this caller.
+            """
             raise HTTPException(404, "Not found")
 
     else:
@@ -51,24 +68,40 @@ def configure_metrics(app) -> None:
 
 
 def record_redirect() -> None:
+    """Increment the redirect counter without attaching the short code."""
     redirect_requests_total.inc()
 
 
 def record_cache_hit() -> None:
+    """Count a lookup served from the redirect cache."""
     cache_hits_total.inc()
 
 
 def record_cache_miss() -> None:
+    """Count a redirect cache lookup that missed."""
     cache_misses_total.inc()
 
 
 @contextmanager
-def track_shorten_latency():
+def track_shorten_latency() -> Iterator[None]:
+    """Observe elapsed shortening time even when the operation raises.
+
+    Yields:
+        Control to the measured block. The histogram records seconds on exit.
+    """
     with shorten_request_duration_seconds.time():
         yield
 
 
 def record_analytics_events_processed(count: int) -> None:
+    """Add successful click processing attempts after acknowledgement.
+
+    Args:
+        count: Nonnegative number of processed records, including replays.
+
+    Raises:
+        ValueError: A negative increment was supplied.
+    """
     analytics_events_processed_total.inc(count)
 
 
@@ -79,6 +112,7 @@ cache_errors_total = Counter(
 
 
 def record_cache_error() -> None:
+    """Count a Redis connection failure or circuit rejection."""
     cache_errors_total.inc()
 
 

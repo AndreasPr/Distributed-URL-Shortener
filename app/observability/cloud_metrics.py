@@ -1,5 +1,9 @@
-"""Small explicit OTLP metric set. Never forward the entire Prometheus\
- registry."""
+"""Export a bounded subset of service metrics over OTLP.
+
+The API records request duration and counts by route template and status
+class. Selected Prometheus observations bridge existing counters without
+forwarding arbitrary labels or the entire registry.
+"""
 
 from collections.abc import Iterable
 import time
@@ -45,6 +49,14 @@ _request_latency = None
 
 def counter_value(sample_name: str) -> Iterable[Observation]:
     # Collapse any internal labels, including auth reason, to a single series.
+    """Collapse matching Prometheus samples into one unlabeled observation.
+
+    Args:
+        sample_name: Exact registered counter sample name.
+
+    Yields:
+        A single sum, zero when no sample matches.
+    """
     total = sum(
         sample.value
         for family in REGISTRY.collect()
@@ -54,7 +66,15 @@ def counter_value(sample_name: str) -> Iterable[Observation]:
     yield Observation(total)
 
 
-def worker_lag(options=None) -> Iterable[Observation]:
+def worker_lag(options: object = None) -> Iterable[Observation]:
+    """Restrict exported backlog measurements to the two hosted consumers.
+
+    Args:
+        options: Collection context supplied by the SDK and unused here.
+
+    Yields:
+        Lag observations labelled only by the allowed worker name.
+    """
     for family in REGISTRY.collect():
         for sample in family.samples:
             if sample.name == "hosted_worker_lag" and sample.labels.get(
@@ -68,7 +88,15 @@ def worker_lag(options=None) -> Iterable[Observation]:
                 )
 
 
-def pool_usage(options=None) -> Iterable[Observation]:
+def pool_usage(options: object = None) -> Iterable[Observation]:
+    """Observe queue pool occupancy without checking out a connection.
+
+    Args:
+        options: Unused SDK callback context.
+
+    Yields:
+        Used and idle connection counts when a queue pool is available.
+    """
     from sqlalchemy.pool import QueuePool
 
     from app.db.database import engine
@@ -79,6 +107,16 @@ def pool_usage(options=None) -> Iterable[Observation]:
 
 
 def init_cloud_metrics(resource: Resource, endpoint: str) -> None:
+    """Install the process meter and periodic HTTP exporter once.
+
+    Skip setup for a disabled SDK or existing provider. The reader exports
+    every minute with a five-second timeout. Requests update local
+    instruments without waiting for the collector.
+
+    Args:
+        resource: Service and deployment identity shared with tracing.
+        endpoint: OTLP base address before the metrics suffix.
+    """
     global _provider, _request_count, _request_latency
     if sdk_disabled() or _provider is not None:
         return
@@ -106,7 +144,18 @@ def init_cloud_metrics(resource: Resource, endpoint: str) -> None:
     )
     for source, name in COUNTERS.items():
 
-        def callback(options, source=source):
+        def callback(
+            options: object, source: str = source
+        ) -> Iterable[Observation]:
+            """Read the counter bound when this instrument was registered.
+
+            Args:
+                options: SDK collection context.
+                source: Prometheus sample name captured for this iteration.
+
+            Returns:
+                Observations for one cloud counter.
+            """
             return counter_value(source)
 
         meter.create_observable_counter(name, callbacks=[callback])
@@ -122,17 +171,31 @@ def init_cloud_metrics(resource: Resource, endpoint: str) -> None:
 
 
 def shutdown_cloud_metrics() -> None:
+    """Give the existing meter provider a one-second shutdown budget."""
     if _provider is not None:
         _provider.shutdown(timeout_millis=1000)
 
 
 class CloudRequestMetrics:
-    (
-        "Outside exception middleware: include failures, "
-        "never raw paths/headers."
-    )
+    """Measure HTTP outcomes even when routing or handling fails.
 
-    def __init__(self, app: ASGIApp, routes: tuple[str, ...]):
+    Keep timing and status local to each ASGI invocation. The budget allows
+    48 templates plus other, five status classes, four finite boundaries and
+    32 fixed series. That yields 1,992 series under the 2,000 ceiling.
+
+    Attributes:
+        app: Inner ASGI application.
+        routes: Bounded set of templates permitted as labels.
+        patterns: Compiled matchers for failures before route selection.
+    """
+
+    def __init__(self, app: ASGIApp, routes: tuple[str, ...]) -> None:
+        """Bound the label set and compile pre-routing matchers once.
+
+        Args:
+            app: Downstream ASGI callable.
+            routes: Registered templates in matching order.
+        """
         self.app = app
         self.routes = frozenset(sorted(set(routes))[:MAX_ROUTES])
         self.patterns = [
@@ -144,6 +207,17 @@ class CloudRequestMetrics:
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
+        """Record elapsed seconds and final status class on HTTP exit.
+
+        Treat missing response starts as 500. Exclude health checks and
+        scrapes. Emit a separate error summary for status codes of 400 or
+        higher. Downstream exceptions propagate after accounting.
+
+        Args:
+            scope: ASGI connection metadata, never exported as raw paths.
+            receive: Downstream request channel.
+            send: Outbound channel wrapped to observe response start.
+        """
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -151,6 +225,7 @@ class CloudRequestMetrics:
         status = 500
 
         async def capture(message: Message) -> None:
+            """Capture the status and forward the original ASGI message."""
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
