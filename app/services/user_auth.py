@@ -1,4 +1,9 @@
-"""Verified identities acquire authority only through stored memberships."""
+"""Provision local accounts and resolve workspace authority after login.
+
+The caller verifies the signed identity. Stored memberships determine
+roles and the trusted email state controls platform access. External
+identity administration remains with the provider.
+"""
 
 from datetime import datetime
 from datetime import timedelta
@@ -29,7 +34,20 @@ DEMO_USERS = {
 }
 
 
-def insert_once(db: Session, model: Any, values: dict[str, Any]) -> bool:
+def insert_once(
+    db: Session, model: type[User | Workspace], values: dict[str, str | bool]
+) -> bool:
+    """Attempt an identity or workspace insert without replacing a conflict.
+
+    Args:
+        db: PostgreSQL or SQLite session whose caller owns the transaction.
+        model: Account or workspace table with a returning identifier.
+        values: Initial column values for the proposed row.
+
+    Returns:
+        True if the statement returned a new ID. A uniqueness conflict
+        returns False without updating the existing row.
+    """
     insert = (
         pg_insert
         if db.get_bind().dialect.name == "postgresql"
@@ -48,11 +66,39 @@ def insert_once(db: Session, model: Any, values: dict[str, Any]) -> bool:
 
 def user_principal(
     db: Session,
+    # Verified provider claims retain arbitrary nested extension fields.
     claims: dict[str, Any],
     workspace: str | None = None,
     *,
     token: str | None = None,
 ) -> Principal:
+    """Resolve a verified subject to a stored workspace membership.
+
+    First login stages a personal workspace and owner membership with the
+    account. Commit login state and any email check reservation before the
+    network call. Increment the signup counter only for a new committed
+    account. A trusted reply is committed separately. A failed membership
+    selection cannot undo provisioning or reset the hourly check interval.
+
+    Args:
+        db: Request session used for provisioning and membership selection.
+        claims: Verified claims containing a canonical subject. Role hints
+            do not grant workspace authority.
+        workspace: Requested membership, otherwise prefer the personal
+            workspace and break ties by workspace identifier.
+        token: Optional bearer credential for hosted email confirmation.
+
+    Returns:
+        Human principal with the stored role and verified email state.
+        Platform access also requires an address on the configured list.
+
+    Raises:
+        InvalidToken: Anonymous session, disabled or purged identity, or
+            missing membership for the requested workspace.
+        HTTPException: Provisioning a new account is paused (503).
+        SQLAlchemyError: A database operation failed. The caller handles
+            cleanup of any transaction still open.
+    """
     if claims.get("is_anonymous") is True:
         raise InvalidToken("anonymous_session")
     subject = claims["sub"]
@@ -154,6 +200,14 @@ def user_principal(
 
 def seed_demo_users(db: Session) -> None:
     # The demo's seeded links and API keys already belong to this workspace.
+    """Ensure local owner and viewer accounts exist in the legacy workspace.
+
+    Only newly inserted users receive membership rows. Reruns mark the
+    accounts verified without repairing or changing existing memberships.
+
+    Args:
+        db: Local setup session committed once after processing both users.
+    """
     insert_once(
         db,
         Workspace,

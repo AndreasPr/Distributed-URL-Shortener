@@ -1,3 +1,10 @@
+"""Create, resolve and maintain workspace links.
+
+Management operations use tenant and ownership filters. Public resolution
+uses a globally unique code and checks current database policy even after
+a destination cache hit. Request authorization stays with the caller.
+"""
+
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import timezone
@@ -40,7 +47,13 @@ tracer = trace.get_tracer(__name__)
 
 
 def _record_url_origin(span: trace.Span, url: str) -> None:
-    """Never attach credentials, paths, queries, or fragments to spans."""
+    """Attach only the parsed scheme and available host to a trace.
+
+    Args:
+        span: Active operation span.
+        url: Destination whose path and query must remain private. Parsing
+            errors leave the span unchanged.
+    """
     try:
         parsed = urlsplit(url)
         host = parsed.hostname
@@ -65,6 +78,13 @@ class LinkExpiredError(ValueError):
 
 @dataclass(frozen=True)
 class Destination:
+    """Share an immutable lookup result across overlapping requests.
+
+    Attributes:
+        long_url: Destination text or None for a known missing link.
+        expires_at: Optional naive UTC deadline, checked again at resolution.
+    """
+
     long_url: str | None
     expires_at: datetime | None = None
 
@@ -74,7 +94,17 @@ NEGATIVE_TTL = 30
 LOCK_WAIT_SECONDS = 0.2
 
 
-def _decode_cache(raw) -> Destination | None:
+def _decode_cache(raw: object) -> Destination | None:
+    """Distinguish a cache miss from a still-valid negative entry.
+
+    Args:
+        raw: Cache response, accepted only as text or bytes.
+
+    Returns:
+        A destination for a supported entry, including a counted negative
+        hit for a live missing marker. Legacy, malformed and stale negative
+        entries return None so the caller can reload them.
+    """
     if not isinstance(raw, (str, bytes)):
         return None
     try:
@@ -101,7 +131,22 @@ def _decode_cache(raw) -> Destination | None:
 
 
 class URLService:
-    def __init__(self, generator: CodeGenerator | None = None):
+    """Coordinate link transactions and globally keyed redirect lookups.
+
+    Overlapping reads share in-flight results within a process. Every request
+    supplies its own session and checks the current lifecycle separately.
+
+    Attributes:
+        repo: Link repository with the configured candidate generator.
+        CACHE_TTL: Base positive cache lifetime in seconds before adjustment.
+    """
+
+    def __init__(self, generator: CodeGenerator | None = None) -> None:
+        """Prepare a repository without binding it to a request session.
+
+        Args:
+            generator: Candidate source for links without custom aliases.
+        """
         self.repo = URLRepository(generator)
         self.CACHE_TTL = 86400
 
@@ -119,7 +164,36 @@ class URLService:
         attribution: Attribution = Attribution(),
         anonymous_screen: Features | None = None,
     ) -> str:
-        """Create a short URL and return the code."""
+        """Reserve a code and commit the link with its pending review work.
+
+        The caller authorizes creation and reserves applicable quota. Password
+        setup stages an audit event. Anonymous links require screening and
+        identified creators may receive an initial probation verdict. The commit
+        includes pending session work. Creation metrics and cache invalidation
+        follow it, so retrying after commit can create a second link.
+
+        Args:
+            db: Write session the caller must roll back on pre-commit failure.
+            long_url: Validated destination to store.
+            custom_alias: Globally unique code requested by the creator.
+            expires_at: Optional aware deadline converted to naive UTC.
+            created_by: Caller identifier used for ownership and audit.
+            workspace_id: Tenant receiving the link.
+            created_by_user_id: Human creator or key owner when known.
+            password: Optional text to hash before reserving a code.
+            attribution: Creation channel and optional display label.
+            anonymous_screen: Screening result for anonymous writes.
+
+        Returns:
+            The committed short code.
+
+        Raises:
+            AliasTakenError: The requested alias is unavailable.
+            CodeGenerationExhausted: No candidate could be reserved.
+            ValueError: Invalid password or missing or unacceptable screening.
+            HTTPException: Password setup is paused or hashing slots are full.
+            SQLAlchemyError: The database could not complete the write.
+        """
         from app.services.link_passwords import hash_password
         from app.services.link_passwords import require_enabled
 
@@ -216,10 +290,30 @@ class URLService:
         acknowledged: bool = False,
         password_verified: bool = False,
     ) -> str | None:
-        (
-            "Coalesce overlapping requests without retaining "
-            "an in-process cache."
-        )
+        """Release a destination after checking current restrictions.
+
+        A shared lookup can supply the destination but cannot authorize release.
+        Each request checks lifecycle, denylist and moderation separately.
+        A click is attempted after access checks and before the final expiry
+        check. Publication failure is logged without cancelling the redirect.
+
+        Args:
+            db: Read session managed by the caller, including on cache hits.
+            code: Globally unique public identifier.
+            acknowledged: Visitor accepted a warning on an unprotected link.
+            password_verified: Caller already verified the protected link.
+
+        Returns:
+            Destination text or None for a missing, deleted or archived link.
+
+        Raises:
+            LinkExpiredError: The expiry deadline has passed.
+            LinkBlockedError: Destination policy or moderation blocks access.
+            LinkWarningError: The visitor must acknowledge an unprotected link.
+            LinkPasswordRequired: A protected link needs verification.
+            LinkReviewRequired: A verified protected link still needs review.
+            SQLAlchemyError: A required database check failed.
+        """
         with tracer.start_as_current_span("url.resolve") as span:
             destination = loads.run(code, lambda: self._load(db, code))
             if destination.long_url is None:
@@ -256,6 +350,17 @@ class URLService:
             return destination.long_url
 
     def _cached_destination(self, db: Session, code: str) -> Destination | None:
+        """Check database lifecycle before reusing a positive cache entry.
+
+        Args:
+            db: Session for current visibility and expiry.
+            code: Global cache key and database lookup code.
+
+        Returns:
+            None to reload, a missing marker for a negative hit or hidden row,
+            or cached text paired with the database deadline. Hidden positive
+            entries are evicted.
+        """
         entry = _decode_cache(get_cache(code))
         if entry is None or entry.long_url is None:
             return entry
@@ -271,6 +376,22 @@ class URLService:
         return Destination(entry.long_url, lifecycle[1])
 
     def _load(self, db: Session, code: str) -> Destination:
+        """Load one code and publish cache entries only while holding its lease.
+
+        Wait briefly for another loader to populate Redis. A timeout or missing
+        Redis connection falls back to the database. Only the lease holder
+        caches misses or eligible destinations and releases its lease on exit.
+
+        Args:
+            db: Caller’s read session for lifecycle and destination queries.
+            code: Global code shared by the cache and repository.
+
+        Returns:
+            A destination or missing marker subject to caller access checks.
+
+        Raises:
+            SQLAlchemyError: The database lookup failed.
+        """
         cached = self._cached_destination(db, code)
         if cached is not None:
             return cached
@@ -355,6 +476,14 @@ class URLService:
 
     @staticmethod
     def _check_expiry(expires_at: datetime | None) -> None:
+        """Refuse release at or after the link deadline.
+
+        Args:
+            expires_at: Naive UTC deadline or None for an indefinite link.
+
+        Raises:
+            LinkExpiredError: The current UTC time has reached the deadline.
+        """
         if expires_at is not None and expires_at <= datetime.now(
             timezone.utc
         ).replace(tzinfo=None):
@@ -369,6 +498,19 @@ class URLService:
         user_id: str | None = None,
         api_key_id: int | None = None,
     ) -> bool:
+        """Commit a soft deletion before evicting the code from shared lookups.
+
+        Args:
+            db: Write session committed only on a successful transition.
+            code: Link to retire.
+            workspace_id: Authorized workspace for the deletion.
+            user_id: Optional creator restriction for a user request.
+            api_key_id: Optional issuing key restriction for a key request.
+
+        Returns:
+            True on deletion. Missing, previously deleted or out-of-scope links
+            return False without a commit.
+        """
         if not self.repo.soft_delete(
             db,
             code,
@@ -385,6 +527,28 @@ class URLService:
     def update(
         self, db: Session, code: str, patch: URLPatch, principal: Principal
     ) -> bool:
+        """Apply the submitted fields under a workspace-scoped edit lock.
+
+        Managers may edit across the tenant. Other callers are restricted by
+        creator or key. Password removal works while setting is paused.
+        Password edits clear the old counter before commit, which a rollback
+        cannot undo. Commit metadata and audit events together before eviction.
+
+        Args:
+            db: Write session whose caller handles rollback on errors.
+            code: Link selected for editing.
+            patch: Validated changes. Omitted fields retain their stored values.
+            principal: Caller already authorized to edit within the workspace.
+
+        Returns:
+            False if no editable row matches, otherwise True after commit.
+
+        Raises:
+            HTTPException: Password setup is disabled, hashing capacity is
+                exhausted or the previous counter cannot be cleared.
+            ValueError: The supplied password fails validation.
+            SQLAlchemyError: The locked read or write fails.
+        """
         from app.services.trust import audit
 
         row = self.repo.get_for_edit(
@@ -476,7 +640,12 @@ class URLService:
         return True
 
     def _record_click(self, short_code: str) -> None:
-        """Publish a click event best-effort without blocking redirects."""
+        """Attempt click publication without propagating publisher failures.
+
+        Args:
+            short_code: Resolved code to include in the event. Repeated calls
+                represent separate click attempts.
+        """
         try:
             publish_click_event(short_code)
         except Exception:
@@ -495,8 +664,23 @@ class URLService:
         status: str = "active",
         offset: int = 0,
         created_via: str | None = None,
-    ):
-        """List recent URLs with click counts for dashboard views."""
+    ) -> list[dict[str, str | int | bool | list[str] | None]]:
+        """Read a workspace page with click counts and tags for the dashboard.
+
+        Args:
+            db: Caller-managed session for aggregate and tag reads.
+            limit: Maximum results in the page.
+            workspace_id: Tenant the caller is authorized to read.
+            q: Optional literal substring of code, title or destination.
+            tag: Optional normalized label to match exactly.
+            status: Archive filter independent of the expiry deadline.
+            offset: Number of matching links to skip.
+            created_via: Origin filter. Unknown selects absent attribution.
+
+        Returns:
+            Undeleted rows ordered newest first, including password presence
+            without the stored hash.
+        """
         return self.repo.list_recent(
             db,
             limit=limit,

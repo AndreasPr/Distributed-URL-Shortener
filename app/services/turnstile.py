@@ -1,5 +1,8 @@
-"""Server-side CAPTCHA validation; never log tokens or provider\
- response bodies."""
+"""Verify a browser challenge for a specific public action.
+
+The provider must confirm both the expected action and an allowed host.
+Callers handle rate limiting and persist accepted submissions.
+"""
 
 import json
 
@@ -10,6 +13,19 @@ from app.core.config import settings
 
 
 def verify_captcha(token: str, action: str) -> None:
+    """Require a successful provider check before a public write.
+
+    The request disables redirects and bounds response size and socket
+    timeouts. No database changes or retries occur here.
+
+    Args:
+        token: Challenge response submitted by the browser.
+        action: Exact action expected by the endpoint.
+
+    Raises:
+        HTTPException: Missing configuration, request failure or unreadable
+            response (503). Rejection or mismatched host or action yields 400.
+    """
     if not settings.TURNSTILE_SECRET_KEY or not settings.TURNSTILE_HOSTNAMES:
         raise HTTPException(503, "Report security check is not configured")
     try:

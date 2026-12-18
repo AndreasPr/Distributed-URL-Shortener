@@ -1,4 +1,9 @@
-"""Read-only, best-effort measurements. Unknown provider usage is never zero."""
+"""Measure deployment resource use for platform administrators.
+
+Database and Redis measurements are independent. Daily model usage is
+local to the current process. Provider billing and enforcement remain
+outside this snapshot.
+"""
 
 from datetime import datetime
 from datetime import timezone
@@ -30,6 +35,23 @@ def require_usage_admin(
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ) -> Principal:
+    """Authorize a human administrator or an eligible monitoring key.
+
+    The authentication dependency establishes identity and membership.
+    For keys, recheck both scope sets and the active verified creator’s
+    platform grant. This exception applies only to the usage read.
+
+    Args:
+        request: Request passed to the human platform permission check.
+        principal: Authenticated session or key.
+        db: Session for key and creator reads without a commit.
+
+    Returns:
+        The original principal with unchanged workspace and permissions.
+
+    Raises:
+        HTTPException: Missing platform authority or ineligible key (403).
+    """
     if principal.auth_method == "user":
         return require_platform_admin(request, principal)
     key = db.get(APIKey, principal.api_key_id)
@@ -56,8 +78,26 @@ def require_usage_admin(
 
 
 def measurement(
-    name: str, used, limit: int, unit: str, *, estimated=False
-) -> dict:
+    name: str,
+    used: float | None,
+    limit: int,
+    unit: str,
+    *,
+    estimated: bool = False,
+) -> dict[str, str | int | float | bool | None]:
+    """Express one resource reading relative to a configured limit.
+
+    Args:
+        name: Stable resource identifier.
+        used: Observed quantity or None when unavailable.
+        limit: Positive capacity in the same units, otherwise unspecified.
+        unit: Label for both usage and capacity.
+        estimated: Whether the quantity is extrapolated.
+
+    Returns:
+        Reading and availability with percentage rounded to two decimals
+        when both a measurement and a positive limit exist.
+    """
     return {
         "name": name,
         "used": used,
@@ -73,7 +113,21 @@ def measurement(
     }
 
 
-def usage_snapshot(db: Session) -> dict:
+def usage_snapshot(db: Session) -> dict[str, object]:
+    """Collect a best-effort platform snapshot for an authorized caller.
+
+    Count non-deleted links outside the anonymous workspace. Read database
+    size only on PostgreSQL. A query error rolls back the session and keeps
+    any completed measurements. Redis failures leave its readings unknown.
+    The model counter is read under its process lock for the current UTC day.
+
+    Args:
+        db: Dedicated read session with no unrelated writes to preserve.
+
+    Returns:
+        UTC observation time, resource readings and limitations. Daily Redis
+        commands extrapolate the current rate over a full day.
+    """
     db_size = links = largest_workspace = None
     try:
         if db.get_bind().dialect.name == "postgresql":

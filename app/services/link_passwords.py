@@ -1,12 +1,8 @@
-"""Bounded standard-library hashing and fail-closed, atomic Redis\
- admission.
+"""Bound password hashing work and coordinate unlock attempts.
 
-No passwords or password hashes enter Redis. Counters expire after\
- 24 idle hours.
-The counter generation changes with the stored hash, isolating\
- in-flight attempts
-against an old password from its replacement. Only a digest is used\
- in Redis keys.
+A per-process semaphore limits concurrent scrypt operations. Redis
+coordinates admission and failures across processes using a digest of
+the code and password generation. The caller owns database changes.
 """
 
 from collections.abc import Callable
@@ -33,7 +29,20 @@ unlock_attempts = Counter(
 HEADERS = {"Cache-Control": "no-store"}
 
 
-def error(status: int, code: str, message: str, retry: int | None = None):
+def error(
+    status: int, code: str, message: str, retry: int | None = None
+) -> HTTPException:
+    """Build a non-cacheable unlock error for the request layer.
+
+    Args:
+        status: HTTP response status.
+        code: Stable category for the client.
+        message: Public explanation.
+        retry: Optional delay in seconds before the next attempt.
+
+    Returns:
+        An HTTPException carrying the response headers and public detail.
+    """
     headers = dict(HEADERS)
     if retry is not None:
         headers["Retry-After"] = str(retry)
@@ -42,19 +51,37 @@ def error(status: int, code: str, message: str, retry: int | None = None):
     )
 
 
-def unavailable():
+def unavailable() -> HTTPException:
+    """Build the temporary refusal used when unlock work cannot proceed."""
     return error(
         503, "unlock_unavailable", "Unlock is temporarily unavailable.", 1
     )
 
 
 def require_enabled() -> None:
+    """Check whether the caller may set or replace a link password.
+
+    Raises:
+        HTTPException: Setting passwords is paused (503). Unlocking and
+            removal do not require this check.
+    """
     from app.services.entitlements import enforce_password_set
 
     enforce_password_set()
 
 
 def validate_password(value: str) -> str:
+    """Check character and encoded byte limits without normalizing input.
+
+    Args:
+        value: Proposed password or unlock attempt.
+
+    Returns:
+        The exact string to pass to the derivation function.
+
+    Raises:
+        ValueError: Invalid text, unsupported length or UTF-8 encoding failure.
+    """
     try:
         valid = (
             isinstance(value, str)
@@ -71,7 +98,15 @@ def validate_password(value: str) -> str:
 
 
 @contextmanager
-def verification_slot():
+def verification_slot() -> Iterator[None]:
+    """Reserve process capacity for one memory-intensive derivation.
+
+    Yields:
+        Control while holding one slot, released even on failure.
+
+    Raises:
+        HTTPException: All slots are occupied (503). Callers never queue.
+    """
     if not slots.acquire(blocking=False):
         raise unavailable()
     try:
@@ -81,6 +116,15 @@ def verification_slot():
 
 
 def _derive(password: str, salt: bytes) -> bytes:
+    """Derive the comparison bytes using the fixed scrypt parameters.
+
+    Args:
+        password: Validated text encoded as UTF-8.
+        salt: Per-record salt or the dummy value used during verification.
+
+    Returns:
+        A 32-byte digest.
+    """
     return hashlib.scrypt(
         password.encode("utf-8"),
         salt=salt,
@@ -93,6 +137,18 @@ def _derive(password: str, salt: bytes) -> bytes:
 
 
 def hash_password(password: str) -> str:
+    """Prepare a salted password record for storage by the caller.
+
+    Args:
+        password: Proposed text for a new or replacement password.
+
+    Returns:
+        A versioned scrypt record. Each invocation draws a fresh salt.
+
+    Raises:
+        ValueError: Invalid input or rejected derivation parameters.
+        HTTPException: No hashing slot is available.
+    """
     validate_password(password)
     with verification_slot():
         salt = secrets.token_bytes(16)
@@ -101,6 +157,22 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, encoded: str | None) -> bool:
+    """Check a candidate using a bounded derivation and digest comparison.
+
+    Missing and malformed records still incur the derivation cost for a
+    valid candidate. The caller manages admission and failure counters.
+
+    Args:
+        password: Submitted text to check.
+        encoded: Stored record, or None for a dummy verification.
+
+    Returns:
+        True only when a supported record matches the candidate.
+
+    Raises:
+        ValueError: Invalid input or rejected derivation parameters.
+        HTTPException: Verification capacity is exhausted.
+    """
     validate_password(password)
     # Dummy and malformed hashes use the identical KDF cost and compare path.
     salt, expected, valid = bytes(16), bytes(32), False
@@ -149,11 +221,32 @@ return delay
 
 
 class Attempts:
-    def __init__(self, clock=time.time):
+    """Coordinate unlock admission independently of database transactions.
+
+    Atomic scripts share a global minute budget and isolate failures by
+    password generation. Replacing a password separates subsequent failures
+    from attempts already in flight. Failure counters expire after 24 idle
+    hours. Redis unavailability denies admission.
+
+    Attributes:
+        clock: Callable returning Unix time in seconds for the shared windows.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        """Use wall-clock seconds so replicas compare the same deadlines."""
         self.clock = clock
 
     @staticmethod
     def key(code: str, generation: str | None) -> str:
+        """Separate failure counts by password generation using a digest.
+
+        Args:
+            code: Public short code.
+            generation: Current password record or None for an absent record.
+
+        Returns:
+            A namespaced digest identifying this generation.
+        """
         return (
             "unlock:v1:"
             + hashlib.sha256(
@@ -162,7 +255,18 @@ class Attempts:
         )
 
     @staticmethod
-    def _run(operation):
+    def _run(operation: Callable[[], cache.T]) -> cache.T:
+        """Run a synchronous counter operation through the Redis breaker.
+
+        Args:
+            operation: Callback for admission, delay or counter deletion.
+
+        Returns:
+            The Redis result, preserving zero as a successful response.
+
+        Raises:
+            HTTPException: The callback fails or the breaker yields no result.
+        """
         try:
             result = cache.read_cache(operation)
         except Exception:
@@ -172,6 +276,16 @@ class Attempts:
         return result
 
     def admit(self, code: str, generation: str | None) -> None:
+        """Check a generation lock before charging the global minute bucket.
+
+        Args:
+            code: Link being unlocked.
+            generation: Password record used for this attempt, if present.
+
+        Raises:
+            HTTPException: Lockout or global limit (429 with retry seconds),
+                or unavailable Redis state (503).
+        """
         now = self.clock()
         result = self._run(
             lambda: cache.redis_client.eval(
@@ -192,6 +306,19 @@ class Attempts:
             )
 
     def failed(self, code: str, generation: str | None) -> int:
+        """Count one failure and renew the generation’s idle expiry.
+
+        Args:
+            code: Link whose verification failed.
+            generation: Password record observed before verification.
+
+        Returns:
+            New delay in seconds at a failure boundary or zero otherwise.
+            Delays grow exponentially up to the configured maximum.
+
+        Raises:
+            HTTPException: Failure accounting is unavailable (503).
+        """
         return int(
             self._run(
                 lambda: cache.redis_client.eval(
@@ -207,6 +334,15 @@ class Attempts:
         )
 
     def clear(self, code: str, generation: str | None) -> None:
+        """Remove one generation’s failures without refunding global capacity.
+
+        Args:
+            code: Link successfully unlocked or edited.
+            generation: Record whose counter may already be absent.
+
+        Raises:
+            HTTPException: Redis cannot confirm the deletion (503).
+        """
         self._run(lambda: cache.redis_client.delete(self.key(code, generation)))
 
 

@@ -57,3 +57,14 @@ module = [
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "app.services.feature_flags", "app.services.jwt_auth",
+    "app.services.link_attribution", "app.services.link_passwords",
+    "app.services.reliability", "app.services.trust",
+    "app.services.turnstile", "app.services.url_service",
+    "app.services.usage", "app.services.user_auth",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
