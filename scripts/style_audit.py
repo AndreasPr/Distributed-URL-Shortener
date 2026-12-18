@@ -8,13 +8,20 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCOPE = ("app", "eval", "mcp-server/mcp_server", "scripts")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-# Class descriptions change generated provider and broker schemas.
+# Class descriptions change generated provider, broker and MCP schemas.
 PROVIDER_SCHEMAS = {
     ("app/abuse/schemas.py", "ModelVerdict"),
     ("app/events/models.py", "Event"),
     ("app/events/models.py", "ClickEvent"),
     ("app/events/models.py", "URLCreatedEvent"),
     ("app/events/models.py", "DeadLetter"),
+    ("mcp-server/mcp_server/schemas.py", "CodeInput"),
+    ("mcp-server/mcp_server/schemas.py", "CreateInput"),
+    ("mcp-server/mcp_server/schemas.py", "ListInput"),
+    ("mcp-server/mcp_server/schemas.py", "ReviewInput"),
+    ("mcp-server/mcp_server/schemas.py", "SignalsInput"),
+    ("mcp-server/mcp_server/schemas.py", "SlackInput"),
+    ("mcp-server/mcp_server/schemas.py", "EmptyInput"),
 }
 METRICS = (
     "Provider schema exceptions",
