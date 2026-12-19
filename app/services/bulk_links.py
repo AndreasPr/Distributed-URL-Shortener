@@ -241,7 +241,8 @@ def run_bulk(
         consume_creations(db, user, principal.workspace_id, len(rows))
         repo = URLRepository()
         for number, item in enumerate(clean, 1):
-            assert item is not None
+            if item is None:
+                raise RuntimeError("Validated bulk row has no link data")
             code = repo.create_with_code(
                 db,
                 str(item.long_url),

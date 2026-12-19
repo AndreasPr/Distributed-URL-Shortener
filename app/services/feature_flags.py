@@ -370,7 +370,7 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
 
     Raises:
         HTTPException: Unknown control (404).
-        AssertionError: Initialization did not yield a lockable row.
+        RuntimeError: Initialization did not yield a lockable row.
         SQLAlchemyError: Persistence failed and the transaction was rolled back.
     """
     if name not in REGISTRY:
@@ -391,7 +391,8 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
             .where(FeatureFlag.name == name)
             .with_for_update()
         )
-        assert row is not None
+        if row is None:
+            raise RuntimeError("Feature flag missing after initialization")
         changed = row.enabled != change.enabled
         if changed:
             now = datetime.now(timezone.utc).replace(tzinfo=None)

@@ -448,3 +448,27 @@ def test_disabled_creation_does_not_change_reads_or_edit(
             == 200
         )
         assert client.post("/URLS/BULK", json={}).status_code != 200
+
+
+def test_missing_validated_data_rolls_back(
+    bulk_client, db_session, monkeypatch
+):
+    from fastapi import HTTPException
+
+    from app.services import bulk_links
+
+    _, _, principal = bulk_client
+    before = counts(db_session)
+    monkeypatch.setattr(
+        bulk_links,
+        "validate_rows",
+        lambda *_: ([{"status": "valid"}], [None]),
+    )
+    with pytest.raises(HTTPException) as caught:
+        bulk_links.run_bulk(db_session, principal, rows(1), commit=True)
+    assert caught.value.status_code == 503
+    assert caught.value.detail["code"] == "bulk_failed"
+    cause = caught.value.__context__
+    assert isinstance(cause, RuntimeError)
+    assert str(cause) == "Validated bulk row has no link data"
+    assert counts(db_session) == before

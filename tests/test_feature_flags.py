@@ -489,3 +489,11 @@ def test_registry_rejects_invalid_definitions():
     ]:
         with pytest.raises(ValueError, match="Invalid feature-flag registry"):
             flags.registry(definitions)
+
+
+def test_missing_initialized_flag_rolls_back(db_session, monkeypatch):
+    monkeypatch.setattr(db_session, "scalar", lambda statement: None)
+    change = flags.FlagChange(enabled=False, reason="Incident response")
+    with pytest.raises(RuntimeError, match="missing after initialization"):
+        flags.set_flag(db_session, "llm", change, str(uuid4()))
+    assert not db_session.in_transaction()
