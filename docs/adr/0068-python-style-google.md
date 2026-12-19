@@ -22,6 +22,23 @@ unbreakable content. Leave the audit manual.
 | Keep mypy instead of Pyrefly. | Preserve the locked type checker and existing blocking checks. |
 | Tests do not require docstrings. | Descriptive test names and assertions describe the scenario. |
 
+### Broad exception boundaries
+
+Catch `Exception` or `BaseException` only at a documented boundary where
+narrowing would break a specific guarantee. Examples include fail-open
+infrastructure, rollback and redaction, worker loops and supervisors,
+redacted script output, and single-flight propagation to waiting callers.
+Register every new broad handler and its reason in the
+[exception decision table](../python-style-audit.md#q3a-exception-decisions)
+in the same change. The Q3a baseline is 67 handlers, including one
+`BaseException` handler that re-raises after notifying waiters.
+
+Never swallow failures silently. Propagate them, return a documented failure,
+or record a safe diagnostic. Never log raw exception text or tracebacks when
+they could expose secrets. Four best-effort failures increment the local
+`suppressed_errors_total` counter using fixed sites `redirect_limits`,
+`activity_signals`, `bio_views` and `redis_usage`.
+
 ## Consequences
 
 Format before commit with `make fmt`. Keep the formatter-only revision
