@@ -79,10 +79,9 @@ differences against the corrected imports at `2b30ea5`. Against master,
 the four differing modules contained six additional type imports. The
 annotation-only check found no other changes in Group A.
 
-TODO(Q3): In `app/services/url_service.py`, handle a missing row explicitly
-after insertion or provide a repository variant with a non-null contract.
-The cast in `043c81a` records the existing assumption and adds no runtime
-check.
+Resolved in Q3a. URLService now raises RuntimeError if the newly inserted
+password-protected link cannot be reloaded before its hash is stored.
+The caller remains responsible for rollback.
 
 ### OpenAPI
 
@@ -931,12 +930,10 @@ follow-up. Black and Flake8 passed on all 31 scripts and Alembic files.
 ### Exceptions left for Q3
 
 Strict Group G mypy dropped from 84 to 9 errors. No CI widening.
-TODO(Q3) resolve PyYAML stubs in scripts/sync-monitoring.py:10, narrow
-the optional AST expression in scripts/generate_mcp_manifest.py:38
-before reading keys and values, and address SQLAlchemy FromClause
-metadata typing in alembic/env.py:24–27. The explicit recursive isort
-check still flags scripts/chaos/run.py on both revisions. Preserve
-existing import order until a separate sorting change is authorized.
+Q3a follow-up. The manifest registry is now checked before accessing AST
+fields. A single cast covers the four concrete SQLAlchemy tables. Recursive
+isort now covers the chaos runner. The remaining strict-check issue is
+the missing PyYAML stubs for scripts/sync-monitoring.py.
 
 ## Q2 summary
 
@@ -1007,13 +1004,13 @@ local counter sites. No cloud labels or alert rules changed.
 | `app/services/bio_pages.py` | 344 | A lost view must not break a public profile response. `bio_views` | KEEP | Yes | `tests/test_suppressed_errors.py` |
 | `app/services/bio_pages.py` | 368 | Distinguish unavailable view data from genuine zero counts. | KEEP | Yes | `tests/test_bio_pages.py` |
 | `app/services/bio_pages.py` | 647 | Release transaction locks on any failed page mutation. | KEEP | Contract | `tests/test_bio_pages.py` |
-| `app/services/bulk_links.py` | 301 | Roll back the whole import and hide failed row contents. | KEEP | Contract | `tests/test_bulk_links.py` |
+| `app/services/bulk_links.py` | 302 | Roll back the whole import and hide failed row contents. | KEEP | Contract | `tests/test_bulk_links.py` |
 | `app/services/feature_flags.py` | 252 | Keep the last good snapshot after a failed refresh. | KEEP | Yes | `tests/test_feature_flags.py` |
 | `app/services/feature_flags.py` | 288 | Retain environment defaults if the refresh thread cannot start. | KEEP | Yes | `tests/test_feature_flags.py` |
 | `app/services/feature_flags.py` | 306 | Do not let thread cleanup interrupt application shutdown. | KEEP | Yes | `tests/test_feature_flags.py` |
-| `app/services/feature_flags.py` | 414 | Keep the override and its audit event atomic on any failure. | KEEP | Contract | `tests/test_feature_flags.py` |
+| `app/services/feature_flags.py` | 415 | Keep the override and its audit event atomic on any failure. | KEEP | Contract | `tests/test_feature_flags.py` |
 | `app/services/link_passwords.py` | 272 | Deny unlock when the attempt store cannot enforce limits. | KEEP | Contract | `tests/test_link_passwords.py` |
-| `app/services/url_service.py` | 651 | A lost click must not prevent a redirect. | KEEP | Yes | `tests/test_url_service.py` |
+| `app/services/url_service.py` | 650 | A lost click must not prevent a redirect. | KEEP | Yes | `tests/test_url_service.py` |
 | `app/services/usage.py` | 163 | Return partial usage if database introspection fails. | KEEP | Yes | `tests/test_free_tier_reliability.py` |
 | `app/services/usage.py` | 169 | Retain database usage if Redis statistics are unavailable. `redis_usage` | KEEP | Yes | `tests/test_suppressed_errors.py` |
 | `app/workers/abuse_worker.py` | 120 | Roll back outbox state so failed publication remains retryable. | KEEP | Contract | `tests/test_abuse.py` |
@@ -1029,9 +1026,32 @@ local counter sites. No cloud labels or alert rules changed.
 | `mcp-server/mcp_server/app.py` | 211 | Missing GitHub context must not imply a clean verdict. | KEEP | Yes | `mcp-server/tests/test_abuse_flagging.py` |
 | `mcp-server/mcp_server/app.py` | 302 | Preserve the tool error envelope without leaking source data. | KEEP | Contract | `mcp-server/tests/test_protocol.py` |
 | `scripts/backup.py` | 262 | Avoid printing database connection or encryption details. | KEEP | Contract | `tests/test_free_tier_reliability.py` |
-| `scripts/chaos/run.py` | 455 | Record only the failure type in the experiment report. | KEEP | Contract | `tests/test_chaos.py` |
-| `scripts/chaos/run.py` | 466 | Record recovery failure without losing experiment evidence. | KEEP | Contract | `tests/test_chaos.py` |
+| `scripts/chaos/run.py` | 459 | Record only the failure type in the experiment report. | KEEP | Contract | `tests/test_chaos.py` |
+| `scripts/chaos/run.py` | 470 | Record recovery failure without losing experiment evidence. | KEEP | Contract | `tests/test_chaos.py` |
 | `scripts/check_supabase_hardening.py` | 94 | Avoid exposing the private catalog connection on failure. | KEEP | Contract | `tests/test_deploy_pipeline.py` |
 | `scripts/hosted_monitor.py` | 268 | Keep monitor credentials out of scheduled job output. | KEEP | Contract | `tests/test_free_tier_reliability.py` |
 | `scripts/smoke_prod.py` | 242 | Preserve cleanup and redact malformed upstream responses. | KEEP | Contract | `tests/test_deploy_pipeline.py` |
 | `scripts/smoke_prod.py` | 304 | Keep unexpected verification details out of CI logs. | KEEP | Contract | `tests/test_deploy_pipeline.py` |
+
+### Local metric contract
+
+Comparing the default registry after importing app.observability.metrics
+in fresh interpreters showed one added family. Its four pre-bound counter
+children start at zero. With the default Python client configuration each
+also exposes a creation timestamp under the same family. Neither is in
+the cloud export.
+
+```diff
++# HELP suppressed_errors_total Best-effort operations that failed without interrupting a request
++# TYPE suppressed_errors_total counter
++suppressed_errors_total{site="redirect_limits"} 0.0
++suppressed_errors_total{site="activity_signals"} 0.0
++suppressed_errors_total{site="bio_views"} 0.0
++suppressed_errors_total{site="redis_usage"} 0.0
+```
+
+The new tests check the labels, handler outcomes, increments and redaction.
+The activity-signal test also compares every registered counter and captures
+logs. Existing error translations, rollback and re-raise boundaries retain
+their handling. Adding unrestricted tracebacks could disclose request or
+connection details. No handler gained traceback logging.
