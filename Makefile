@@ -36,7 +36,7 @@ lint-black:
 	$(PYTHON) -m black --check $(STYLE_PATHS)
 
 lint-isort:
-	$(PYTHON) -m isort --check-only $(STYLE_PATHS)
+	$(PYTHON) -m isort --check-only $(subst scripts/*.py,scripts/,$(STYLE_PATHS))
 
 lint-flake8:
 	$(PYTHON) -m flake8 $(STYLE_PATHS)

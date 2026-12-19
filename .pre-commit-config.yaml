@@ -12,7 +12,7 @@ repos:
         name: isort (check)
         entry: make lint-isort
         language: system
-        files: ^((app|eval|mcp-server/mcp_server|alembic|tests)/.*|scripts/[^/]+)\.py$
+        files: ^(app|eval|mcp-server/mcp_server|alembic|tests|scripts)/.*\.py$
         pass_filenames: false
       - id: flake8
         name: flake8
