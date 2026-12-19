@@ -118,3 +118,23 @@ def test_resolve_returns_none_when_code_missing(monkeypatch):
     assert set_cache_mock.call_args.kwargs["ttl"] == 30
     publish_mock.assert_not_called()
     db.commit.assert_not_called()
+
+
+def test_password_insert_missing_row_stops_before_publish(monkeypatch):
+    service = URLService()
+    service.repo = MagicMock()
+    service.repo.get_for_edit.return_value = None
+    db = MagicMock()
+    enqueue = MagicMock()
+    monkeypatch.setattr(url_service_module, "enqueue_created", enqueue)
+    monkeypatch.setattr(
+        "app.services.link_passwords.require_enabled", lambda: None
+    )
+    monkeypatch.setattr(
+        "app.services.link_passwords.hash_password", lambda _: b"x"
+    )
+    with pytest.raises(RuntimeError, match="link missing after insertion"):
+        service.shorten(db, "https://example.test", password="example")
+    service.repo.create_with_code.assert_called_once()
+    db.commit.assert_not_called()
+    enqueue.assert_not_called()
