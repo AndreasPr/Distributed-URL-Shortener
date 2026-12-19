@@ -43,6 +43,7 @@ lint-flake8:
 
 typecheck:
 	$(PYTHON) -m mypy app/ eval/
+	$(PYTHON) -m mypy --disallow-untyped-defs --disallow-incomplete-defs scripts/ alembic/
 
 check: lint typecheck test prometheus-check
 

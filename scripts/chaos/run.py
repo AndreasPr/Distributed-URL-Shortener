@@ -1,7 +1,7 @@
 """Measure redirects and click delivery during a local service outage.
 
-Operators need a read/write API_KEY and an isolated running stack. BASE_URL
-and METRICS_BASE_URL receive the key without a loopback check. CHAOS_BACKEND
+Operators need a read/write API_KEY and an isolated running stack. Only the API
+receives the key. Both HTTP origins default to loopback. CHAOS_BACKEND
 and EVENT_BUS select services to disrupt. Only worker faults with an
 explicit kind KUBE_CONTEXT are allowed on Kubernetes. Runs leave a link and
 a JSON report in chaos/results.
@@ -9,11 +9,14 @@ a JSON report in chaos/results.
 
 from datetime import datetime
 from datetime import timezone
+import ipaddress
 import json
 import math
 import os
 from pathlib import Path
+import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -22,9 +25,97 @@ from types import FrameType
 from typing import Any
 from urllib.error import HTTPError
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import build_opener
 from urllib.request import HTTPRedirectHandler
+from urllib.request import ProxyHandler
 from urllib.request import Request
+
+DEFAULT_API = "http://127.0.0.1:8000"
+
+
+def _origin(value: str) -> str:
+    """Accept only a credential-free HTTP origin that is safe to display."""
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.port == 0
+        or parsed.path not in {"", "/"}
+        or not re.fullmatch(r"[a-zA-Z0-9.\[\]:_-]+", parsed.netloc)
+        or value.rstrip("/") != f"{parsed.scheme}://{parsed.netloc}"
+    ):
+        raise ValueError("Invalid HTTP origin")
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def _check_addresses(origin: str, allow_remote: bool = False) -> None:
+    """Reject empty DNS answers or even one non-loopback address by default."""
+    host = urlsplit(origin).hostname
+    if not host:
+        raise ValueError("Missing host")
+    answers = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    if not answers or (
+        not allow_remote
+        and not all(
+            ipaddress.ip_address(answer[4][0]).is_loopback for answer in answers
+        )
+    ):
+        raise ValueError("Loopback required")
+
+
+def _check_origins(allow_remote: bool) -> None:
+    """Warn before DNS or control commands, excluding credentials and paths."""
+    api = _origin(os.environ.get("BASE_URL", DEFAULT_API))
+    metrics = _origin(os.environ.get("METRICS_BASE_URL", api))
+    if allow_remote:
+        print(
+            f"WARNING: remote HTTP allowed. API={api} metrics={metrics}",
+            file=sys.stderr,
+            flush=True,
+        )
+    _check_addresses(api, allow_remote)
+    _check_addresses(metrics, allow_remote)
+
+
+def _local_docker(endpoint: str) -> bool:
+    """Accept absolute Unix sockets and local Windows named pipes only."""
+    return bool(
+        re.fullmatch(r"unix:///[^/\s].*|npipe:////[.]/pipe/[^/\s]+", endpoint)
+    )
+
+
+def _check_control(controller: "Controller") -> None:
+    """Validate the selected control plane before any service operation."""
+    if controller.backend == "kind":
+        server = controller.command(
+            [
+                "config",
+                "view",
+                "--minify",
+                "-o",
+                "jsonpath={.clusters[0].cluster.server}",
+            ]
+        ).strip()
+        _check_addresses(_origin(server))
+        return
+    override = os.environ.get("DOCKER_HOST")
+    if override and not _local_docker(override):
+        raise ValueError("Remote Docker override")
+    endpoint = subprocess.check_output(
+        [
+            "docker",
+            "context",
+            "inspect",
+            "--format",
+            "{{.Endpoints.docker.Host}}",
+        ],
+        timeout=10,
+        stderr=subprocess.PIPE,
+        text=True,
+    ).strip()
+    if not _local_docker(endpoint):
+        raise ValueError("Remote Docker context")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -55,25 +146,30 @@ def http(
         path: Path appended to the selected origin.
         method: HTTP verb for the probe.
         body: Optional fields to encode as JSON.
-        base_url: Trusted override for BASE_URL.
+        base_url: Unauthenticated metrics origin override.
 
     Returns:
         Status and decoded body, or zero and empty text on transport failure.
     """
-    headers = {"X-API-Key": os.environ["API_KEY"]}
+    api = _origin(os.environ.get("BASE_URL", DEFAULT_API))
+    origin = api if base_url is None else _origin(base_url)
+    headers = {}
+    if origin == api and path != "/metrics" and base_url is None:
+        headers["X-API-Key"] = os.environ["API_KEY"]
     data = None
     if body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode()
     req = Request(
-        (base_url or os.environ.get("BASE_URL", "http://127.0.0.1:8000"))
-        + path,
+        origin + path,
         data=data,
         headers=headers,
         method=method,
     )
     try:
-        with build_opener(NoRedirect).open(req, timeout=2) as response:
+        with build_opener(ProxyHandler({}), NoRedirect).open(
+            req, timeout=2
+        ) as response:
             return response.status, response.read().decode()
     except HTTPError as error:
         return error.code, error.read().decode()
@@ -337,18 +433,18 @@ class Controller:
         self.restore_needed = False
 
 
-def main(experiment: str) -> int:
+def main(experiment: str, *, allow_remote: bool = False) -> int:
     """Probe a fresh link before, during and after an injected outage.
 
     Args:
         experiment: Fault to apply after checking service and link health.
+        allow_remote: Permit remote HTTP origins only.
 
     Returns:
         Zero for a passing report or one for failure. Recovery is attempted
         even after a partial fault.
     """
     out = Path("chaos/results")
-    out.mkdir(parents=True, exist_ok=True)
     path = out / (
         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         + f"-{experiment}.json"
@@ -372,13 +468,20 @@ def main(experiment: str) -> int:
         """Turn an interrupt into an exception so cleanup can run."""
         raise RuntimeError("Interrupted; restoring service")
 
-    signal.signal(signal.SIGTERM, interrupted)
-    signal.signal(signal.SIGINT, interrupted)
+    refusal = "Invalid, remote or unresolved HTTP origin"
     try:
+        _check_origins(allow_remote)
+        refusal = ""
+        out.mkdir(parents=True, exist_ok=True)
+        signal.signal(signal.SIGTERM, interrupted)
+        signal.signal(signal.SIGINT, interrupted)
         if not os.environ.get("API_KEY"):
             raise ValueError("Set API_KEY to a read/write key")
         result["stage"] = "preflight (API_KEY, services, health)"
+        refusal = "Cannot verify a local Docker or kind target"
         controller = Controller(experiment)
+        _check_control(controller)
+        refusal = ""
         controller.preflight()
         if http("/health")[0] != 200:
             raise RuntimeError("API must initially be healthy")
@@ -459,6 +562,8 @@ def main(experiment: str) -> int:
     except Exception as error:
         # Exception messages from HTTP/subprocess can contain credentials:
         # type only.
+        if refusal:
+            print(f"FAIL: {refusal}", file=sys.stderr)
         result["failure_type"] = type(error).__name__
     finally:
         stop.set()
@@ -471,12 +576,34 @@ def main(experiment: str) -> int:
                 result["recovery_error"] = type(error).__name__
                 result["passed"] = False
         result["samples"] = samples
-        path.write_text(json.dumps(result, indent=2) + "\n")
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, indent=2) + "\n")
+        except OSError:
+            print("FAIL: cannot write chaos report", file=sys.stderr)
+            result["passed"] = False
     print(
         f'{"PASS" if result["passed"] else "FAIL"}: {experiment}; result={path}'
     )
     return 0 if result["passed"] else 1
 
 
+def _cli(args: list[str]) -> int:
+    """Accept one known fault and an optional HTTP-only override."""
+    args = args.copy()
+    remote = "--allow-remote" in args
+    if remote:
+        args.remove("--allow-remote")
+    if len(args) != 1 or args[0] not in {
+        "worker_down",
+        "redis_down",
+        "broker_down",
+    }:
+        raise SystemExit(
+            "FAIL: expected an experiment and optional --allow-remote"
+        )
+    return main(args[0], allow_remote=remote)
+
+
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1]))
+    raise SystemExit(_cli(sys.argv[1:]))
