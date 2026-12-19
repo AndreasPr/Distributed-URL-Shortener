@@ -118,6 +118,7 @@ class AbuseWorker:
                 self.db.delete(row)
             self.db.commit()
         except Exception:
+            # Roll back outbox state so failed publication remains retryable.
             self.db.rollback()
             raise
 
@@ -186,6 +187,7 @@ class AbuseWorker:
                 self.bus.ack([message])
                 logger.info("Abuse event processed")
             except Exception:
+                # Discard partial verdicts before propagating processing errors.
                 self.db.rollback()
                 trace.get_current_span().set_status(trace.StatusCode.ERROR)
                 raise
@@ -241,6 +243,7 @@ class AbuseWorker:
                         last_metrics = time.monotonic()
                     self.last_success = time.monotonic()
                 except Exception as exc:
+                    # Keep failed events unacknowledged.
                     self.db.rollback()
                     logger.warning(
                         "Abuse processing unavailable (%s); retaining event",

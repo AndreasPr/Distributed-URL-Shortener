@@ -28,7 +28,7 @@ from starlette.types import Send
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
 
-# At most 48 route values including "other", five status classes, no
+# 48 templates plus "other" give 49 route values, five status classes, no
 # method label.
 MAX_ROUTES = 48
 BOUNDS = (0.025, 0.1, 0.5, 2.0)

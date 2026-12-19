@@ -100,3 +100,11 @@ See [verification output](tracing-verification.md) for checks actually performed
 
 Hosted sampling, error summaries, metric export and privacy limits are detailed in
 [OpenTelemetry](OPENTELEMETRY.md#hosted-cloud-export). No hosted log shipping is implemented.
+
+## Local fallback counters
+
+`suppressed_errors_total{site}` counts failures that leave the primary
+operation available. Four children start at zero. They cover redirect
+limiting (`redirect_limits`), rejection recording (`activity_signals`),
+profile view increments (`bio_views`) and Redis usage sampling
+(`redis_usage`). Only the local Prometheus registry exposes them.

@@ -7,20 +7,24 @@ explicit kind KUBE_CONTEXT are allowed on Kubernetes. Runs leave a link and
 a JSON report in chaos/results.
 """
 
+from datetime import datetime
+from datetime import timezone
 import json
 import math
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timezone
-from pathlib import Path
 from types import FrameType
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.error import HTTPError
+from urllib.error import URLError
+from urllib.request import build_opener
+from urllib.request import HTTPRedirectHandler
+from urllib.request import Request
 
 
 class NoRedirect(HTTPRedirectHandler):

@@ -21,6 +21,7 @@ try:
 
     redis: ModuleType | None = redis_package
 except Exception:  # pragma: no cover - defensive
+    # Keep the fallback client usable if Redis initialization fails.
     redis = None
 
 from app.cache.circuit_breaker import CircuitBreaker
@@ -71,6 +72,7 @@ def _create_client() -> Any:
             retry=Retry(NoBackoff(), 0),
         )
     except Exception:
+        # Keep startup available when constructing the Redis client fails.
         logger.exception("Failed to create Redis client; using NullRedis")
         return _NullRedis()
 
@@ -145,6 +147,7 @@ def read_cache(operation: Callable[[], T]) -> T | None:
         breaker.failure(generation, immediate=settings.APP_ROLE == "all")
         return None
     except Exception as exc:
+        # Release half-open probes even for unexpected client errors.
         if is_quota_error(exc):
             record_cache_error()
             redis_degraded_total.inc()
@@ -232,6 +235,7 @@ def set_cache(
                 )
             )
     except Exception:
+        # A cache fill failure must not discard a resolved redirect.
         logger.exception("Failed to set cache")
 
 
@@ -245,6 +249,7 @@ def invalidate_cache(code: str) -> None:
     try:
         read_cache(lambda: redis_client.delete(code, "url-lock:" + code))
     except Exception:
+        # Keep committed link changes independent of cache invalidation.
         logger.exception("Failed to invalidate cache")
 
 
@@ -257,6 +262,7 @@ def delete_cache(key: str) -> None:
     try:
         read_cache(lambda: redis_client.delete(key))
     except Exception:
+        # Eviction errors must not turn cache misses into request failures.
         logger.exception("Failed to evict cache")
 
 

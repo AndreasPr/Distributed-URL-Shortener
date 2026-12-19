@@ -102,6 +102,7 @@ class Supervisor:
                 self.prepare()
                 break
             except Exception as exc:
+                # Retry migration startup without terminating the supervisor.
                 logger.error(
                     "Hosted migration unavailable (%s)", type(exc).__name__
                 )
@@ -146,6 +147,7 @@ class Supervisor:
                         worker.stop.set()
                 worker.run()
             except Exception as exc:
+                # Restart a crashed consumer independently of redirect traffic.
                 logger.warning(
                     "Hosted consumer stopped (%s, %s)", name, type(exc).__name__
                 )
@@ -263,6 +265,7 @@ def hosted_supervisor() -> Supervisor:
                 else AbuseWorker(bus, db)
             )
         except Exception:
+            # Release both resources if worker construction fails.
             db.close()
             bus.close()
             raise

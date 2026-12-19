@@ -270,6 +270,7 @@ class Attempts:
         try:
             result = cache.read_cache(operation)
         except Exception:
+            # Deny unlock when the attempt store cannot enforce limits.
             raise unavailable() from None
         if result is None:
             raise unavailable()

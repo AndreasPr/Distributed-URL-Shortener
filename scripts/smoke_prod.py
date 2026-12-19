@@ -240,6 +240,7 @@ def smoke(
                 )
             )
     except Exception as exc:
+        # Preserve cleanup and redact malformed upstream responses.
         problem = (
             exc
             if isinstance(exc, Failure)
@@ -301,6 +302,7 @@ def main() -> int:
         print("FAIL: " + str(exc))
         return 1
     except Exception:
+        # Keep unexpected verification details out of CI logs.
         print(
             (
                 "FAIL: unexpected configuration/verification "

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.cache import redis_client as cache
 from app.models.analytics import Analytics
 from app.models.identity import DEFAULT_WORKSPACE_ID
+from app.observability.metrics import activity_signals_errors
 
 CODE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 # Dedicated minute counters expire after the maximum supported window
@@ -47,7 +48,7 @@ def record_rejection(code: str) -> None:
         )
     except Exception:
         # Telemetry must never change the limiter's response.
-        pass
+        activity_signals_errors.inc()
 
 
 def signals(
@@ -104,6 +105,7 @@ def signals(
             or 0
         )
     except Exception:
+        # Expose missing analytics separately from missing rejections.
         db.rollback()
         status["analytics"] = "failed"
     keys = [
@@ -116,6 +118,7 @@ def signals(
             raise ConnectionError
         rejections = sum(int(value or 0) for value in counts)
     except Exception:
+        # Keep other activity signals when Redis counters fail.
         rejections = None
         status["rate_limits"] = "failed"
     return {

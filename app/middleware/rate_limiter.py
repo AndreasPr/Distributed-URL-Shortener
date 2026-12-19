@@ -24,6 +24,7 @@ from starlette.routing import Match
 
 from app.cache import redis_client as cache
 from app.core.config import settings
+from app.observability.metrics import redirect_limits_errors
 from app.services.activity_signals import record_rejection
 
 TOKEN_BUCKET_LUA = (
@@ -268,6 +269,7 @@ def limit_principal(
             refill,
         )
     except Exception as exc:
+        # Deny writes when the principal bucket cannot be evaluated.
         raise HTTPException(
             503, "Write rate limiter unavailable", headers={"Retry-After": "1"}
         ) from exc
@@ -338,6 +340,7 @@ async def rate_limit_middleware(
                 settings.AUTH_IP_RATE_REFILL,
             )
         except Exception:
+            # Preserve the auth limiter's retryable failure response.
             return JSONResponse(
                 {"detail": "Authentication rate limiter unavailable"},
                 status_code=503,
@@ -365,7 +368,7 @@ async def rate_limit_middleware(
             )
         except Exception:
             # Redirect availability wins over limiting during Redis outages.
-            pass
+            redirect_limits_errors.inc()
         else:
             headers = result.headers()
             if not result.allowed:

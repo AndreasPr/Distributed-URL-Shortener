@@ -142,6 +142,7 @@ def main() -> None:
             with SessionLocal() as db:
                 set_disabled(db, args.handle, args.action == "disable")
         except Exception:
+            # Keep database details out of operator bio errors.
             parser.error(
                 "Bio operation failed; verify handle and database availability"
             )
@@ -158,6 +159,7 @@ def main() -> None:
         except ValueError as exc:
             parser.error(str(exc))
         except Exception:
+            # Keep database details out of plan command errors.
             parser.error("Plan change failed; check database availability")
         print(json.dumps({"plan": "free", "changed": True}))
         return

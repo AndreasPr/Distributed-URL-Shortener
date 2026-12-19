@@ -250,6 +250,7 @@ class Snapshot:
                         self.values = values
                 return True
             except Exception:
+                # Keep the last good snapshot after a failed refresh.
                 self.next_refresh = (
                     self.clock() + settings.FLAGS_CACHE_TTL_SECONDS
                 )
@@ -285,6 +286,7 @@ class Snapshot:
             )
             self._thread.start()
         except Exception:
+            # Retain environment defaults if the refresh thread cannot start.
             logger.warning(
                 "Feature flag refresher could not start; "
                 "environment or snapshot retained"
@@ -302,6 +304,7 @@ class Snapshot:
                 # Pool acquisition (5s), connect (5s), statement (<=2s), margin.
                 self._thread.join(timeout=13)
         except Exception:
+            # Do not let thread cleanup interrupt application shutdown.
             logger.warning("Feature flag refresher shutdown incomplete")
 
 
@@ -367,7 +370,7 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
 
     Raises:
         HTTPException: Unknown control (404).
-        AssertionError: Initialization did not yield a lockable row.
+        RuntimeError: Initialization did not yield a lockable row.
         SQLAlchemyError: Persistence failed and the transaction was rolled back.
     """
     if name not in REGISTRY:
@@ -388,7 +391,8 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
             .where(FeatureFlag.name == name)
             .with_for_update()
         )
-        assert row is not None
+        if row is None:
+            raise RuntimeError("Feature flag missing after initialization")
         changed = row.enabled != change.enabled
         if changed:
             now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -409,6 +413,7 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
             )
         db.commit()
     except Exception:
+        # Keep the override and its audit event atomic on any failure.
         db.rollback()
         raise
     snapshot.publish(name, change.enabled)

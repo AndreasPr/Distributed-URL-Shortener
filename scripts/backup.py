@@ -260,6 +260,7 @@ def main() -> None:
             )
         print("PASS: " + args.action + " completed")
     except Exception as exc:
+        # Avoid printing database connection or encryption details.
         # subprocess exceptions may contain DSNs/SQL; print only class,
         # never details.
         print(

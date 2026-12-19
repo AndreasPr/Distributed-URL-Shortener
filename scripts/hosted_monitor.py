@@ -266,6 +266,7 @@ def main() -> None:
                 )
             )
     except Exception as exc:
+        # Keep monitor credentials out of scheduled job output.
         print(
             "FAIL: monitor ("
             + type(exc).__name__

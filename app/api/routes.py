@@ -196,6 +196,7 @@ def anonymous_create(
     except HTTPException:
         raise
     except Exception:
+        # Keep failed screening closed and count the redacted refusal.
         db.rollback()
         raise anonymous.refuse(
             "error", 503, "Temporarily unavailable", 30
@@ -310,6 +311,7 @@ def analytics(
             status_code=404, detail="Analytics not found"
         ) from exc
     except Exception as exc:
+        # Keep the analytics 503 contract on unexpected read failures.
         logger.exception("Failed to load analytics")
         raise HTTPException(
             status_code=503, detail="Analytics unavailable"
@@ -372,6 +374,7 @@ def list_urls(
             created_via=created_via,
         )
     except Exception as exc:
+        # Keep listing failures distinct from an empty workspace.
         logger.exception("Failed to list URLs")
         raise HTTPException(
             status_code=503, detail="URL listing unavailable"
@@ -389,6 +392,7 @@ def get_health_db() -> Iterator[Session | None]:
     try:
         db = next(sessions)
     except Exception:
+        # Report degraded health even if session acquisition fails.
         logger.exception("Database session unavailable for health check")
         db = None
     try:
@@ -422,6 +426,7 @@ def health(
             raise RuntimeError("Database session unavailable")
         db.execute(text("SELECT 1"))
     except Exception:
+        # Expose database failure without losing other health checks.
         logger.exception("Database health check failed")
         db_status = "unreachable"
 
@@ -429,6 +434,7 @@ def health(
         redis_ok = bool(read_cache(redis_client.ping))
         redis_status = "reachable" if redis_ok else "unreachable"
     except Exception:
+        # Keep the health payload available on a failed Redis probe.
         redis_status = "unreachable"
 
     overall_status = (
@@ -543,6 +549,7 @@ def redis_health() -> dict[str, str | int]:
             "dbsize": size,
         }
     except Exception:
+        # Map unexpected Redis probe failures to the existing 503.
         logger.exception("Redis health check failed")
         raise HTTPException(status_code=503, detail="Redis unavailable")
 
@@ -1000,6 +1007,7 @@ def get_flags(
     try:
         return admin_view(db)
     except Exception:
+        # Roll back failed flag reads without disclosing storage details.
         db.rollback()
         raise HTTPException(
             503,
@@ -1042,6 +1050,7 @@ def patch_flag(
     except HTTPException:
         raise
     except Exception:
+        # Keep override failures private and clear the transaction.
         db.rollback()
         raise HTTPException(
             503,
@@ -1096,6 +1105,7 @@ def public_bio(
         pipe.expire(key, 120)
         count = pipe.execute()[0]
     except Exception:
+        # A failed global bio cap must not block profile reads.
         count = 0
     if count > 120:
         raise HTTPException(
@@ -1110,6 +1120,7 @@ def public_bio(
             headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
         )
     except Exception:
+        # Avoid exposing failed public profile queries to visitors.
         db.rollback()
         return JSONResponse(
             {"detail": "Bio unavailable"},

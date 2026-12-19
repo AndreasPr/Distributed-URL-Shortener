@@ -11,7 +11,6 @@ from datetime import timezone
 import json
 import logging
 import time
-from typing import cast
 from urllib.parse import urlsplit
 
 from opentelemetry import trace
@@ -31,7 +30,6 @@ from app.cache.singleflight import SingleFlight
 from app.kafka.producer import publish_click_event
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import DEFAULT_WORKSPACE_ID
-from app.models.url import URL
 from app.observability.metrics import cache_fallback_total
 from app.observability.metrics import cache_lock_wait_total
 from app.observability.metrics import links_created_total
@@ -190,6 +188,7 @@ class URLService:
         Raises:
             AliasTakenError: The requested alias is unavailable.
             CodeGenerationExhausted: No candidate could be reserved.
+            RuntimeError: The inserted password link cannot be reloaded.
             ValueError: Invalid password or missing or unacceptable screening.
             HTTPException: Password setup is paused or hashing slots are full.
             SQLAlchemyError: The database could not complete the write.
@@ -224,13 +223,13 @@ class URLService:
                 if encoded is not None:
                     from app.services.trust import audit
 
-                    # The row was inserted a few lines above, so it exists.
-                    row = cast(
-                        URL,
-                        self.repo.get_for_edit(
-                            db, code, workspace_id=workspace_id
-                        ),
+                    row = self.repo.get_for_edit(
+                        db, code, workspace_id=workspace_id
                     )
+                    if row is None:
+                        raise RuntimeError(
+                            "Password-protected link missing after insertion"
+                        )
                     row.password_hash = encoded
                     row.password_set_at = datetime.now(timezone.utc).replace(
                         tzinfo=None
@@ -649,6 +648,7 @@ class URLService:
         try:
             publish_click_event(short_code)
         except Exception:
+            # A lost click must not prevent a redirect.
             logger.exception(
                 "Failed to record click for short_code=%s", short_code
             )
