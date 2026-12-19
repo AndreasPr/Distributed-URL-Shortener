@@ -554,3 +554,19 @@ def test_invalid_sdk_header_warning_does_not_echo_credentials(
     parse_env_headers("malformed-private-credential")
     assert "malformed-private-credential" not in caplog.text
     assert "OTLP export failed" in caplog.text
+
+
+def test_all_registered_templates_fit_before_sorted_truncation():
+    from app.main import app
+
+    registration = next(
+        item
+        for item in app.user_middleware
+        if item.cls is cm.CloudRequestMetrics
+    )
+    templates = set(registration.kwargs["routes"])
+    assert len(templates) <= cm.MAX_ROUTES, (
+        "Redesign the series budget before adding routes. "
+        f"Would drop {sorted(templates)[cm.MAX_ROUTES:]}"
+    )
+    assert templates == {r.path for r in app.routes}
