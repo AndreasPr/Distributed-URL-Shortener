@@ -6,8 +6,11 @@ opens a short-lived engine. Importing this module runs the selected
 migration context.
 """
 
+from typing import cast
+
 from sqlalchemy import create_engine
 from sqlalchemy import pool
+from sqlalchemy import Table
 from sqlalchemy.engine import Connection
 
 from alembic import context
@@ -19,12 +22,10 @@ from app.models.url import Base
 from app.models.url_verdict import AbuseOutbox
 from app.models.url_verdict import URLVerdict
 
-# Import both models to populate the shared metadata.
 target_metadata = Base.metadata
-assert Analytics.__table__.metadata is target_metadata
-assert APIKey.__table__.metadata is target_metadata
-assert URLVerdict.__table__.metadata is target_metadata
-assert AbuseOutbox.__table__.metadata is target_metadata
+for model in (Analytics, APIKey, URLVerdict, AbuseOutbox):
+    # These declarative models map concrete tables, never selectable joins.
+    assert cast(Table, model.__table__).metadata is target_metadata
 
 
 def migrate(connection: Connection) -> None:

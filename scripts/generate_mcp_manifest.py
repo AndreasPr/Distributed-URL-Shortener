@@ -34,8 +34,12 @@ def manifest() -> list[dict[str, str | bool]]:
         and isinstance(n.target, ast.Name)
         and n.target.id == "TOOLS"
     )
+    if not isinstance(declaration.value, ast.Dict):
+        raise ValueError("TOOLS must be a dictionary literal")
     tools = []
     for key, value in zip(declaration.value.keys, declaration.value.values):
+        if key is None or not isinstance(value, ast.Tuple):
+            raise ValueError("TOOLS requires explicit keys and tuple entries")
         name = ast.literal_eval(key)
         description, writes, source = [
             ast.literal_eval(n) for n in value.elts[1:]
