@@ -1,4 +1,33 @@
-# Chaos tooling verification — 2026-10-28
+# Chaos guard verification
+
+The Python runner checks both HTTP origins before contacting the stack.
+Use bare HTTP or HTTPS origins without credentials, paths or queries.
+`BASE_URL` defaults to the local API on port 8000. `METRICS_BASE_URL`
+defaults to that same origin. An empty DNS answer, a resolver failure or
+any address outside 127.0.0.0/8 and ::1 blocks the default run. Mixed
+local and remote results also fail. These are preflight checks. Use a
+trusted resolver and keep the selected contexts stable during the run.
+
+Only the Python entry point accepts `--allow-remote`, before or after the
+experiment name. It warns on stderr with both origins before DNS lookup.
+It still requires valid, resolvable origins. Remote API access can send
+`API_KEY`, create a persistent link and generate clicks. Choose only an
+isolated environment you control. Metrics probes never send the API key
+or Authorization, even on the same origin. HTTP probes ignore ambient
+proxy settings and do not follow redirects.
+
+The flag never relaxes control-plane checks. Compose requires a local Unix
+socket or local Windows named pipe, including any DOCKER_HOST override.
+SSH and TCP endpoints are refused even on loopback. Kubernetes requires
+the existing kind- context prefix and a loopback API server in the selected
+context. Only worker_down is supported on kind. A refused run exits nonzero
+and keeps the existing failure report format without printing credentials.
+
+Run `.venv/bin/python -m pytest tests/test_chaos.py` for mocked guard checks.
+These cover DNS, redaction, HTTP headers, Docker inspection and kubectl
+configuration. No live fault or recovery was exercised in this verification.
+
+## Chaos tooling verification — 2026-10-28
 
 No live service was stopped, paused or scaled during this implementation verification.
 Compose and kind disruption results remain TBD. The optional db_slow experiment is deferred.
