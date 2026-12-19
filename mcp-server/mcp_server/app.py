@@ -209,6 +209,7 @@ def invoke(name: str, args: dict[str, Any]) -> object:
                     )
                     assessment["sources_status"]["github"] = "ok"
                 except Exception:
+                    # Missing GitHub context must not imply a clean verdict.
                     assessment["related_commits"] = None
                     assessment["flagged"] = None
                     assessment["reason"] = "incomplete_sources"
@@ -299,6 +300,7 @@ async def call_tool(
     except api.APIError as exc:
         error = exc.code
     except Exception:
+        # Preserve the tool error envelope without leaking source data.
         # No str(exc), stack traces, bodies or credentials.
         error = "source_failure"
     finally:

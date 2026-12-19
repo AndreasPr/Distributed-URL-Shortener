@@ -28,6 +28,7 @@ from app.models.api_key import APIKey
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import User
 from app.models.url import URL
+from app.observability.metrics import redis_usage_errors
 
 
 def require_usage_admin(
@@ -160,12 +161,14 @@ def usage_snapshot(db: Session) -> dict[str, object]:
             db.scalar(select(func.max(grouped.c.count))) or 0
         )
     except Exception:
+        # Return partial usage if database introspection fails.
         db.rollback()
     info = None
     try:
         info = read_cache(lambda: redis_client.info())
     except Exception:
-        pass
+        # Retain database usage if Redis statistics are unavailable.
+        redis_usage_errors.inc()
     redis_memory = command_rate = None
     if isinstance(info, dict):
         for name, value in info.items():

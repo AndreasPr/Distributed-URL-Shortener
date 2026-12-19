@@ -123,6 +123,7 @@ app.add_middleware(
 try:
     configure_metrics(app)
 except Exception:
+    # Metrics setup must not prevent API startup.
     logging.getLogger().exception("configure_metrics failed")
 
 
@@ -141,6 +142,7 @@ async def _on_startup() -> None:
     try:
         init_tracing(service_name="api")
     except Exception as exc:  # pragma: no cover - defensive
+        # Tracing setup must not block startup or expose credentials.
         logging.getLogger().warning(
             "Tracing initialization failed (%s)", type(exc).__name__
         )
@@ -148,6 +150,7 @@ async def _on_startup() -> None:
     try:
         configure_logging_with_tracing()
     except Exception:
+        # Keep startup independent of trace log enrichment.
         logging.getLogger().exception("configure_logging_with_tracing failed")
 
     if settings.METRICS_PORT:

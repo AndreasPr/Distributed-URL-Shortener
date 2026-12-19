@@ -78,6 +78,7 @@ def public_limit(request: Request) -> None:
             request.scope["route"].path, "ip:" + client_ip(request), 10, 1 / 60
         )
     except Exception:
+        # Fail closed when public rate limits cannot be checked.
         raise HTTPException(503, "Rate limiter unavailable") from None
     if not result.allowed:
         raise HTTPException(

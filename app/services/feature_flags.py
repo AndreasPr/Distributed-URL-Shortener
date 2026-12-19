@@ -250,6 +250,7 @@ class Snapshot:
                         self.values = values
                 return True
             except Exception:
+                # Keep the last good snapshot after a failed refresh.
                 self.next_refresh = (
                     self.clock() + settings.FLAGS_CACHE_TTL_SECONDS
                 )
@@ -285,6 +286,7 @@ class Snapshot:
             )
             self._thread.start()
         except Exception:
+            # Retain environment defaults if the refresh thread cannot start.
             logger.warning(
                 "Feature flag refresher could not start; "
                 "environment or snapshot retained"
@@ -302,6 +304,7 @@ class Snapshot:
                 # Pool acquisition (5s), connect (5s), statement (<=2s), margin.
                 self._thread.join(timeout=13)
         except Exception:
+            # Do not let thread cleanup interrupt application shutdown.
             logger.warning("Feature flag refresher shutdown incomplete")
 
 
@@ -409,6 +412,7 @@ def set_flag(db: Session, name: str, change: FlagChange, actor: str) -> bool:
             )
         db.commit()
     except Exception:
+        # Keep the override and its audit event atomic on any failure.
         db.rollback()
         raise
     snapshot.publish(name, change.enabled)

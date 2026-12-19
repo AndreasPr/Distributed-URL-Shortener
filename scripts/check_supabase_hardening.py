@@ -92,6 +92,7 @@ def main() -> int:
             )
         return int(bool(problems))
     except Exception:
+        # Avoid exposing the private catalog connection on failure.
         print(
             "FAIL: catalog audit unavailable; check connection/access privately"
         )

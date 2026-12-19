@@ -748,6 +748,7 @@ async def put_bio(
     except HTTPException:
         raise
     except Exception:
+        # Hide workspace lookup failures behind the bio 503.
         db.rollback()
         raise HTTPException(
             503, "Bio unavailable", headers={"Cache-Control": "no-store"}
@@ -764,6 +765,7 @@ async def put_bio(
     except HTTPException:
         raise
     except Exception:
+        # Preserve generic write failures and discard partial changes.
         db.rollback()
         raise HTTPException(
             503, "Bio unavailable", headers={"Cache-Control": "no-store"}

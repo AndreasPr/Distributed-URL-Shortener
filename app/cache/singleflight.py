@@ -69,6 +69,7 @@ class SingleFlight(Generic[T]):
             future.set_result(result)
             return result
         except BaseException as exc:
+            # Wake waiters even on cancellation and re-raise the same failure.
             future.set_exception(exc)
             raise
         finally:

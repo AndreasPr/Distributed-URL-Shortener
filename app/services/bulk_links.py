@@ -299,6 +299,7 @@ def run_bulk(
         db.rollback()
         raise
     except Exception:
+        # Roll back the whole import and hide failed row contents.
         db.rollback()
         raise HTTPException(
             503,

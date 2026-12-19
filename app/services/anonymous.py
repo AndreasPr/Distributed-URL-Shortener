@@ -132,6 +132,7 @@ def reserve(*, attempt: bool) -> None:
         if not 0 <= blocked <= len(keys):
             raise ValueError
     except Exception:
+        # Refuse creation if the global reservation cannot be verified.
         raise refuse(
             "store_unavailable", 503, "Temporarily unavailable", 30
         ) from None

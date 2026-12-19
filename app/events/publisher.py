@@ -154,12 +154,14 @@ class BackgroundPublisher:
                                 logger.info("Click event published")
                                 break
                             except Exception:
+                                # Retry within the delivery budget.
                                 if (
                                     attempt + 1 == self.attempts
                                     or self.stop.wait(self.retry_delay)
                                 ):
                                     raise
                     except Exception:
+                        # Count lost events and keep publishing.
                         trace.get_current_span().set_status(
                             trace.StatusCode.ERROR
                         )

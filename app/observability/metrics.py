@@ -234,3 +234,14 @@ signups_total = Counter(
     "signups_total", "Committed first-login user provisioning"
 )
 links_created_total = Counter("links_created_total", "Committed link creations")
+
+# Bind children once so failure paths do no label lookup or formatting.
+_suppressed_errors = Counter(
+    "suppressed_errors_total",
+    "Best-effort operations that failed without interrupting a request",
+    ["site"],
+)
+redirect_limits_errors = _suppressed_errors.labels("redirect_limits")
+activity_signals_errors = _suppressed_errors.labels("activity_signals")
+bio_views_errors = _suppressed_errors.labels("bio_views")
+redis_usage_errors = _suppressed_errors.labels("redis_usage")

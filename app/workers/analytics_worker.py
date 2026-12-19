@@ -130,6 +130,7 @@ class AnalyticsWorker:
                             processed += 1
                             break
                         except Exception as exc:
+                            # Report failed clicks without payloads.
                             trace.get_current_span().set_status(
                                 trace.StatusCode.ERROR
                             )
@@ -162,9 +163,11 @@ class AnalyticsWorker:
             try:
                 self.db.commit()
             except Exception:
+                # Count failed commits before propagating the batch failure.
                 events_failed_total.inc()
                 raise
         except Exception:
+            # Discard a failed batch before the worker retries it.
             self.db.rollback()
             raise
         # Kafka commits advance over earlier messages: acknowledge the entire
@@ -250,6 +253,7 @@ class AnalyticsWorker:
                         last_lag = time.monotonic()
                     self.last_success = time.monotonic()
                 except Exception as exc:
+                    # Keep unacknowledged work available for recovery.
                     failures += 1
                     logger.warning(
                         (

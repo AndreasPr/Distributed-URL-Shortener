@@ -649,6 +649,7 @@ class URLService:
         try:
             publish_click_event(short_code)
         except Exception:
+            # A lost click must not prevent a redirect.
             logger.exception(
                 "Failed to record click for short_code=%s", short_code
             )

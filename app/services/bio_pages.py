@@ -36,6 +36,7 @@ from app.models.trust import BioLink
 from app.models.trust import BioPage
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
+from app.observability.metrics import bio_views_errors
 from app.observability.metrics import links_created_total
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.url_repository import URLRepository
@@ -341,7 +342,8 @@ def count_view(page_id: str) -> None:
         pipe.expire(key, 90 * 86400)
         pipe.execute()
     except Exception:
-        pass  # Approximate counters must never affect the public response.
+        # A lost view must not break a public profile response.
+        bio_views_errors.inc()
 
 
 def daily_views(page_id: str) -> list[dict[str, str | int | None]]:
@@ -364,6 +366,7 @@ def daily_views(page_id: str) -> list[dict[str, str | int | None]]:
             for day, value in zip(days, values)
         ]
     except Exception:
+        # Distinguish unavailable view data from genuine zero counts.
         return [{"date": day.isoformat(), "views": None} for day in days]
 
 
@@ -642,6 +645,7 @@ def save_page(
         db.rollback()
         raise HTTPException(409, "Handle unavailable") from None
     except Exception:
+        # Release transaction locks on any failed page mutation.
         db.rollback()
         raise
     links_created_total.inc(created_count)

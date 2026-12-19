@@ -952,3 +952,86 @@ The 12 raw class omissions preserve serialized schemas. They are
 ModelVerdict, Event, ClickEvent, URLCreatedEvent, DeadLetter, CodeInput,
 CreateInput, ListInput, ReviewInput, SignalsInput, SlackInput and EmptyInput.
 No new exception was registered.
+
+## Q3a exception decisions
+
+The baseline contained 66 Exception handlers and one BaseException handler
+(single-flight propagation). All 67 stay. The line column points to the
+handler after Q3a. The risk column marks availability or degraded results
+that could be lost by narrowing. Other boundaries preserve cleanup,
+redaction or error contracts. Retained redacted responses and process exits
+do not gain traceback logging. The chaos runner is report-only.
+
+Test names identify related suites, not proof of every possible failure.
+The four new injections in tests/test_suppressed_errors.py cover the named
+local counter sites. No cloud labels or alert rules changed.
+
+| File | Line | Protected operation and rationale | Decision | Availability risk | Related test |
+| --- | ---: | --- | --- | --- | --- |
+| `app/api/routes.py` | 198 | Keep failed screening closed and count the redacted refusal. | KEEP | Contract | `tests/test_anonymous.py` |
+| `app/api/routes.py` | 313 | Keep the analytics 503 contract on unexpected read failures. | KEEP | Yes | `tests/test_routes.py` |
+| `app/api/routes.py` | 376 | Keep listing failures distinct from an empty workspace. | KEEP | Yes | `tests/test_routes.py` |
+| `app/api/routes.py` | 394 | Report degraded health even if session acquisition fails. | KEEP | Yes | `tests/test_health_route.py` |
+| `app/api/routes.py` | 428 | Expose database failure without losing other health checks. | KEEP | Yes | `tests/test_health_route.py` |
+| `app/api/routes.py` | 436 | Keep the health payload available on a failed Redis probe. | KEEP | Yes | `tests/test_health_route.py` |
+| `app/api/routes.py` | 551 | Map unexpected Redis probe failures to the existing 503. | KEEP | Yes | `tests/test_health_route.py` |
+| `app/api/routes.py` | 1009 | Roll back failed flag reads without disclosing storage details. | KEEP | Contract | `tests/test_feature_flags.py` |
+| `app/api/routes.py` | 1052 | Keep override failures private and clear the transaction. | KEEP | Contract | `tests/test_feature_flags.py` |
+| `app/api/routes.py` | 1107 | A failed global bio cap must not block profile reads. | KEEP | Yes | `tests/test_bio_pages.py` |
+| `app/api/routes.py` | 1122 | Avoid exposing failed public profile queries to visitors. | KEEP | Yes | `tests/test_bio_pages.py` |
+| `app/api/trust.py` | 80 | Fail closed when public rate limits cannot be checked. | KEEP | Contract | `tests/test_trust_controls.py` |
+| `app/api/workspaces.py` | 750 | Hide workspace lookup failures behind the bio 503. | KEEP | Contract | `tests/test_bio_pages.py` |
+| `app/api/workspaces.py` | 767 | Preserve generic write failures and discard partial changes. | KEEP | Contract | `tests/test_bio_pages.py` |
+| `app/cache/redis_client.py` | 23 | Keep the fallback client usable if Redis initialization fails. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/redis_client.py` | 74 | Keep startup available when constructing the Redis client fails. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/redis_client.py` | 149 | Release half-open probes even for unexpected client errors. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/redis_client.py` | 237 | A cache fill failure must not discard a resolved redirect. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/redis_client.py` | 251 | Keep committed link changes independent of cache invalidation. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/redis_client.py` | 264 | Eviction errors must not turn cache misses into request failures. | KEEP | Yes | `tests/test_redis_client.py` |
+| `app/cache/singleflight.py` | 71 | Wake waiters even on cancellation and re-raise the same failure. | KEEP | Contract | `tests/test_cache_strategy.py` |
+| `app/cli.py` | 144 | Keep database details out of operator bio errors. | KEEP | Contract | `tests/test_bio_pages.py` |
+| `app/cli.py` | 161 | Keep database details out of plan command errors. | KEEP | Contract | `tests/test_entitlements.py` |
+| `app/db/database.py` | 62 | Keep import possible when engine construction fails. | KEEP | Yes | `tests/test_app_assembly.py` |
+| `app/events/publisher.py` | 163 | Count an exhausted publish without stopping the publisher. | KEEP | Yes | `tests/test_event_bus.py` |
+| `app/events/publisher.py` | 156 | Retry transport faults within the existing delivery budget. | KEEP | Yes | `tests/test_event_bus.py` |
+| `app/main.py` | 125 | Metrics setup must not prevent API startup. | KEEP | Yes | `tests/test_observability.py` |
+| `app/main.py` | 144 | Tracing setup must not block startup or expose credentials. | KEEP | Yes | `tests/test_cloud_observability.py` |
+| `app/main.py` | 152 | Keep startup independent of trace log enrichment. | KEEP | Yes | `tests/test_observability.py` |
+| `app/middleware/rate_limiter.py` | 271 | Deny writes when the principal bucket cannot be evaluated. | KEEP | Contract | `tests/test_rate_limiter.py` |
+| `app/middleware/rate_limiter.py` | 342 | Preserve the auth limiter's retryable failure response. | KEEP | Contract | `tests/test_rate_limiter.py` |
+| `app/middleware/rate_limiter.py` | 369 | Redirect availability wins over limiting during Redis outages. `redirect_limits` | KEEP | Yes | `tests/test_suppressed_errors.py` |
+| `app/services/activity_signals.py` | 49 | Telemetry must never change the limiter's response. `activity_signals` | KEEP | Yes | `tests/test_suppressed_errors.py` |
+| `app/services/activity_signals.py` | 107 | Expose missing analytics separately from missing rejections. | KEEP | Yes | `tests/test_trust_controls.py` |
+| `app/services/activity_signals.py` | 120 | Keep other activity signals when Redis counters fail. | KEEP | Yes | `tests/test_trust_controls.py` |
+| `app/services/anonymous.py` | 134 | Refuse creation if the global reservation cannot be verified. | KEEP | Contract | `tests/test_anonymous.py` |
+| `app/services/bio_pages.py` | 344 | A lost view must not break a public profile response. `bio_views` | KEEP | Yes | `tests/test_suppressed_errors.py` |
+| `app/services/bio_pages.py` | 368 | Distinguish unavailable view data from genuine zero counts. | KEEP | Yes | `tests/test_bio_pages.py` |
+| `app/services/bio_pages.py` | 647 | Release transaction locks on any failed page mutation. | KEEP | Contract | `tests/test_bio_pages.py` |
+| `app/services/bulk_links.py` | 301 | Roll back the whole import and hide failed row contents. | KEEP | Contract | `tests/test_bulk_links.py` |
+| `app/services/feature_flags.py` | 252 | Keep the last good snapshot after a failed refresh. | KEEP | Yes | `tests/test_feature_flags.py` |
+| `app/services/feature_flags.py` | 288 | Retain environment defaults if the refresh thread cannot start. | KEEP | Yes | `tests/test_feature_flags.py` |
+| `app/services/feature_flags.py` | 306 | Do not let thread cleanup interrupt application shutdown. | KEEP | Yes | `tests/test_feature_flags.py` |
+| `app/services/feature_flags.py` | 414 | Keep the override and its audit event atomic on any failure. | KEEP | Contract | `tests/test_feature_flags.py` |
+| `app/services/link_passwords.py` | 272 | Deny unlock when the attempt store cannot enforce limits. | KEEP | Contract | `tests/test_link_passwords.py` |
+| `app/services/url_service.py` | 651 | A lost click must not prevent a redirect. | KEEP | Yes | `tests/test_url_service.py` |
+| `app/services/usage.py` | 163 | Return partial usage if database introspection fails. | KEEP | Yes | `tests/test_free_tier_reliability.py` |
+| `app/services/usage.py` | 169 | Retain database usage if Redis statistics are unavailable. `redis_usage` | KEEP | Yes | `tests/test_suppressed_errors.py` |
+| `app/workers/abuse_worker.py` | 120 | Roll back outbox state so failed publication remains retryable. | KEEP | Contract | `tests/test_abuse.py` |
+| `app/workers/abuse_worker.py` | 189 | Discard partial verdicts before propagating processing errors. | KEEP | Contract | `tests/test_abuse.py` |
+| `app/workers/abuse_worker.py` | 245 | Keep the consumer running with failed events unacknowledged. | KEEP | Yes | `tests/test_abuse.py` |
+| `app/workers/analytics_worker.py` | 169 | Discard a failed batch before the worker retries it. | KEEP | Contract | `tests/test_event_bus.py` |
+| `app/workers/analytics_worker.py` | 132 | Retain failed click processing diagnostics without payloads. | KEEP | Yes | `tests/test_event_bus.py` |
+| `app/workers/analytics_worker.py` | 165 | Count failed commits before propagating the batch failure. | KEEP | Contract | `tests/test_event_bus.py` |
+| `app/workers/analytics_worker.py` | 255 | Keep unacknowledged work available for recovery. | KEEP | Yes | `tests/test_event_bus.py` |
+| `app/workers/supervisor.py` | 104 | Retry migration startup without terminating the supervisor. | KEEP | Yes | `tests/test_hosted_profile.py` |
+| `app/workers/supervisor.py` | 149 | Restart a crashed consumer independently of redirect traffic. | KEEP | Yes | `tests/test_hosted_profile.py` |
+| `app/workers/supervisor.py` | 267 | Release both resources if worker construction fails. | KEEP | Contract | `tests/test_hosted_profile.py` |
+| `mcp-server/mcp_server/app.py` | 211 | Missing GitHub context must not imply a clean verdict. | KEEP | Yes | `mcp-server/tests/test_abuse_flagging.py` |
+| `mcp-server/mcp_server/app.py` | 302 | Preserve the tool error envelope without leaking source data. | KEEP | Contract | `mcp-server/tests/test_protocol.py` |
+| `scripts/backup.py` | 262 | Avoid printing database connection or encryption details. | KEEP | Contract | `tests/test_free_tier_reliability.py` |
+| `scripts/chaos/run.py` | 455 | Record only the failure type in the experiment report. | KEEP | Contract | `tests/test_chaos.py` |
+| `scripts/chaos/run.py` | 466 | Record recovery failure without losing experiment evidence. | KEEP | Contract | `tests/test_chaos.py` |
+| `scripts/check_supabase_hardening.py` | 94 | Avoid exposing the private catalog connection on failure. | KEEP | Contract | `tests/test_deploy_pipeline.py` |
+| `scripts/hosted_monitor.py` | 268 | Keep monitor credentials out of scheduled job output. | KEEP | Contract | `tests/test_free_tier_reliability.py` |
+| `scripts/smoke_prod.py` | 242 | Preserve cleanup and redact malformed upstream responses. | KEEP | Contract | `tests/test_deploy_pipeline.py` |
+| `scripts/smoke_prod.py` | 304 | Keep unexpected verification details out of CI logs. | KEEP | Contract | `tests/test_deploy_pipeline.py` |

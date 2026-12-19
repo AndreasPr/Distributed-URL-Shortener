@@ -60,6 +60,7 @@ try:
 
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 except Exception as exc:  # pragma: no cover - defensive
+    # Keep import possible when engine construction fails.
     logger.exception("Failed to create DB engine at import: %s", exc)
     engine = None
     SessionLocal = None
