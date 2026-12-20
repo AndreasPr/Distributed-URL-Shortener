@@ -129,7 +129,7 @@ for (const admin of [false, true]) test(`review navigation uses shared platform-
     await route.fulfill({ response, json: { ...await response.json(), platform_admin: admin } });
   });
   await shellLogin(page);
-  await expect(page.getByLabel('Workspace', { exact: true })).toHaveValue(/.+/);
+  await expect(page.getByLabel('Workspace', { exact: true })).toHaveAttribute('value',/.+/);
   expect(calls).toBe(1);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Review queue' })).toHaveCount(admin ? 1 : 0);
   await page.getByRole('button', { name: 'Open command palette' }).click();
@@ -152,10 +152,19 @@ for (const theme of ['light', 'dark']) test(`shell scopes, keyboard and axe: ${t
   await expect(content).toBeFocused();
   await page.screenshot({ path: `/tmp/shell-${theme}-desktop.png`, fullPage: true });
   await expect(page.getByRole('complementary', { name: 'Service status' })).toBeVisible();
-  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('aside.console-sidebar')).toHaveCSS('width','256px');
+  await expect(page.getByRole('button',{name:/collapse sidebar/i})).toHaveCount(0);
+  const picker = page.locator('aside.console-sidebar').getByLabel('Workspace',{exact:true});
+  await picker.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Available Workspaces')).toBeVisible();
+  await page.keyboard.press('t');
+  await expect(page.getByRole('menuitem',{name:/Team/})).toBeFocused();
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const palette = page.getByRole('button', { name: 'Open command palette' });
   await palette.click();
@@ -173,6 +182,7 @@ for (const theme of ['light', 'dark']) test(`shell scopes, keyboard and axe: ${t
   expect(await page.getByRole('dialog').evaluate(el => el.contains(document.activeElement))).toBeTruthy();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await page.keyboard.press('Escape'); await expect(drawer).toBeFocused();
+  await drawer.click();
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/login$/);
@@ -215,16 +225,74 @@ test('viewer workspace switch preserves headers and failure rollback', async ({ 
   await shellLogin(page);
   const select = page.getByLabel('Workspace', { exact: true });
   await expect(select).toBeEnabled();
-  const personal = await select.inputValue();
-  await select.selectOption({ label: 'Team' });
+  const personal = await select.getAttribute('value');
+  await select.click(); await page.getByRole('menuitem',{name:/Team/}).click();
   await expect(page.getByText('http://127.0.0.1:3199/team-code', { exact: true })).toBeVisible();
-  const team = await select.inputValue();
+  const team = await select.getAttribute('value');
   expect(headers.at(-1)).toBe(team);
   denySwitch = true;
-  await select.selectOption({ label: 'Personal' });
-  await expect(page.locator('header').getByRole('alert')).toContainText('permission');
-  await expect(select).toHaveValue(team);
+  await select.click(); await page.getByRole('menuitem',{name:/Personal/}).click();
+  await expect(page.locator('aside').getByRole('alert')).toContainText('permission');
+  await expect(select).toHaveAttribute('value',team!);
   expect(headers.at(-1)).toBe(personal);
   await expect(select).toBeEnabled();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Review queue' })).toHaveCount(0);
+});
+
+test('console branding, breadcrumb, profile and responsive drawer', async ({ page }) => {
+  await shellLogin(page);
+  const bar = page.locator('header[data-design]');
+  const brand = page.locator('.console-sidebar [data-brand-mark], header [data-brand-mark]');
+  const trigger = page.getByRole('button', { name: 'Open navigation menu', exact: true });
+  const account = page.getByRole('button', { name: 'Account menu' });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(brand).toHaveCount(1);
+  await expect(bar.locator('[data-brand-mark], [aria-label="Account menu"]')).toHaveCount(0);
+  await expect(page.locator('.console-sidebar')).toHaveCSS('width', '256px');
+  await expect(account).toContainText('Test owner');
+  await expect(account).toContainText('owner@example.test');
+  await account.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem')).toHaveText(['Account', 'Settings', 'Sign out']);
+  await page.keyboard.press('Escape');
+  await expect(account).toBeFocused();
+  for (const [path, section] of [['/dashboard', 'Dashboard'], ['/links', 'Links'], ['/links/one', 'Link Details'], ['/settings', 'Settings']]) {
+    await page.goto(path);
+    await expect(bar.getByLabel('Breadcrumb')).toHaveText(new RegExp('Personal */ *' + section));
+    if (path === '/dashboard' || path === '/links') {
+      const create = page.getByRole('main').getByRole('button', { name: 'Create link', exact: true });
+      await create.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByLabel('Long URL', { exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(create).toBeFocused();
+    }
+  }
+  await page.setViewportSize({ width: 1023, height: 844 });
+  await expect(trigger).toBeVisible();
+  await expect(bar.getByText('Quick search…')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(bar.getByText('Quick search…')).toBeHidden();
+  await trigger.click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.locator('[data-brand-mark]')).toBeVisible();
+  await expect(brand).toHaveCount(1);
+  await expect(drawer).toHaveCSS('width', '256px');
+  await page.mouse.click(300, 400);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await drawer.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await expect(page).toHaveURL(/dashboard$/);
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('marketing primary action says Console at every breakpoint', async ({ page }) => {
+  await page.goto('/');
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const action = page.locator('header a.action[href="/dashboard"]');
+    await expect(action).toBeVisible();
+    await expect(action).toHaveText('Console');
+  }
 });

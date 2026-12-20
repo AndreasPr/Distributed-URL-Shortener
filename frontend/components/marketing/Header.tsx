@@ -92,10 +92,10 @@ export function MarketingHeader() {
             <SessionLink marketing />
           </div>
           <Link
-            className="action px-2 sm:px-4 max-[359px]:hidden"
+            className="action px-2 sm:px-4"
             href="/dashboard"
           >
-            <span className="hidden xl:inline">Open </span>Console{" "}
+            Console{" "}
             <ArrowRight className="hidden sm:block size-3.5" />
           </Link>
           <button

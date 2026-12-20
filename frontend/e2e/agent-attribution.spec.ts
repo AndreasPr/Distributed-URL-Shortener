@@ -17,7 +17,10 @@ async function fixture(page:Page,viewer=false){
  await page.route(api+'/analytics/*',r=>r.fulfill({json:{short_code:'origin2',total_clicks:0,timestamps:[]}}));
  await page.route(api+'/workspaces/*/usage',r=>r.fulfill({json:{attribution:{human:10,api:4,agent:3,unknown:2},plan:{id:'free',status:'active'},meters:[],plans:[],declared:[]}}));
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill('test-password-only');await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/dashboard$/);
- await expect(page.getByRole('combobox',{name:'Workspace',exact:true})).toBeEnabled();
+ const mobile = page.getByRole('button',{name:'Open navigation menu'});
+ if (page.viewportSize()!.width < 1024) {await expect(page.getByLabel('Breadcrumb')).toContainText('Personal');await mobile.click();}
+ await expect(page.getByRole('button',{name:'Workspace',exact:true})).toBeEnabled();
+ if (page.viewportSize()!.width < 1024) {await page.keyboard.press('Escape');await expect(mobile).toBeFocused();}
  await expect(page.getByRole('link',{name:'origin2',exact:true})).toBeVisible();
 }
 test('badges, all filters, detail and immutable viewer presentation',async({page})=>{

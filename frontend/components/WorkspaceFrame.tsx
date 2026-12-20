@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -21,14 +21,14 @@ import {
   Search,
   Palette,
   Plus,
-  PanelLeftClose,
-  PanelLeftOpen,
+  X,
+  BookOpen,
   UserRound,
   Info,
 } from "lucide-react";
 import { BrandMark } from "./Brand";
-import { ThemeToggle } from "./ThemeToggle";
-import { Button } from "./ui/button";
+import { Dialog as Drawer } from "radix-ui";
+
 import {
   Dialog,
   DialogContent,
@@ -44,13 +44,22 @@ import {
   CommandGroup,
   CommandItem,
 } from "./ui/command";
-import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { useWorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
-import { ShellAccountMenu } from "./ShellAccountMenu";
+import { ConsoleTheme, ShellAccountMenu } from "./ShellAccountMenu";
 import { designFont } from "../lib/design-font";
 const ShortenForm = dynamic(() => import("./ShortenForm"), {
   loading: () => <p role="status">Loading form…</p>,
 });
+const desktopQuery = "(min-width: 64rem)";
+function isDesktop() {
+  return window.matchMedia(desktopQuery).matches;
+}
+function subscribeDesktop(notify: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
 const pages = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/links", label: "Links", icon: Link2 },
@@ -111,7 +120,7 @@ export default function WorkspaceFrame({
     if (pathname !== pathFor("/dashboard") && pathname !== pathFor("/links"))
       router.push(pathFor("/dashboard"));
   }
-  const [collapsed, setCollapsed] = useState(false);
+
   const scope = { "data-design": "v2" };
   const font = designFont.variable;
   const [generation, setGeneration] = useState(0);
@@ -136,48 +145,147 @@ export default function WorkspaceFrame({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
-  const navigation = (compact = false) => (
-    <>
-      <Link
-        href="/"
-        className="brand-name px-2 py-4"
-        onClick={() => setMenu(false)}
-      >
-        <BrandMark />
-        <span className={compact ? "sr-only" : undefined}>Relaymark</span>
-      </Link>
-      <p
-        className={`${compact ? "sr-only" : ""} px-3 pb-3 text-xs font-semibold tracking-widest text-muted-foreground`}
-      >
-        Workspace
-      </p>
-      <nav aria-label="Main navigation" className="space-y-1">
-        {visiblePages.map(({ href, label, icon: Icon }) => (
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    isDesktop,
+    () => false,
+  );
+  useEffect(() => {
+    const query = window.matchMedia(desktopQuery);
+    const reset = () => setMenu(false);
+    query.addEventListener("change", reset);
+    return () => query.removeEventListener("change", reset);
+  }, []);
+  const { workspaceName, picker } = useWorkspaceSwitcher(demo, codes.length);
+  const close = () => setMenu(false);
+  const section = pathname.includes("/links/")
+    ? "Link Details"
+    : (pages.find((p) => pathname === pathFor(p.href))?.label ?? "Overview");
+  const sidebar = (
+    <aside
+      {...scope}
+      className={
+        font +
+        " console-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col justify-between border-r border-slate-200 bg-white! text-slate-900! dark:border-white/10 dark:bg-[#0a0b12]! dark:text-slate-100!"
+      }
+    >
+      {!desktop && <Drawer.Title className="sr-only">Navigation</Drawer.Title>}
+      <div className="flex flex-col gap-4 border-b border-slate-100 p-4 dark:border-white/5">
+        <div className="flex items-center justify-between">
           <Link
-            prefetch={false}
-            key={href}
-            href={pathFor(href)}
-            onClick={() => setMenu(false)}
-            aria-current={pathname === pathFor(href) ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${pathname === pathFor(href) ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            href="/"
+            aria-label="Relaymark"
+            className="group flex items-center gap-2"
+            onClick={close}
           >
-            <Icon size={18} aria-hidden />
-            <span className={compact ? "sr-only" : undefined}>{label}</span>
+            <BrandMark />
+            <span className="flex flex-col">
+              <span className="text-sm font-bold tracking-tight transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                Relaymark
+              </span>
+              <span className="font-mono text-[10px] leading-none text-slate-600 dark:text-slate-400">
+                Console
+              </span>
+            </span>
           </Link>
-        ))}
-      </nav>
-      <p
-        className={`${compact ? "sr-only" : ""} mt-8 border-t px-3 pt-4 text-xs leading-relaxed text-muted-foreground`}
+          {!desktop && (
+            <Drawer.Close
+              aria-label="Close menu"
+              className="rounded-md p-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              <X size={16} />
+            </Drawer.Close>
+          )}
+        </div>
+        {picker}
+      </div>
+      <nav
+        aria-label="Main navigation"
+        className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3"
       >
-        <Link
-          prefetch={false}
-          href="/pricing"
-          className="inline-flex min-h-11 items-center underline"
-        >
-          Free plan limits
-        </Link>
-      </p>
-    </>
+        <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+          Infrastructure Navigation
+        </p>
+        {visiblePages
+          .filter(
+            (p) =>
+              !["/account", "/health", "/flagged", "/app/admin/flags"].includes(
+                p.href,
+              ),
+          )
+          .map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              prefetch={false}
+              href={pathFor(href)}
+              onClick={close}
+              aria-current={
+                pathname === pathFor(href)
+                  ? "page"
+                  : href === "/links" && pathname.startsWith(pathFor("/links/"))
+                    ? "location"
+                    : undefined
+              }
+              className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 aria-[current=page]:bg-blue-50 aria-[current=page]:font-semibold aria-[current=page]:text-primary dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:aria-[current=page]:bg-blue-950/40 dark:aria-[current=page]:text-primary aria-[current=location]:bg-blue-50 aria-[current=location]:font-semibold aria-[current=location]:text-primary dark:aria-[current=location]:bg-blue-950/40"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Icon size={16} />
+                {label}
+              </span>
+              {href === "/links" && codes.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  title="Loaded links"
+                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 tabular-nums dark:bg-white/10 dark:text-slate-400"
+                >
+                  {codes.length}
+                </span>
+              )}
+            </Link>
+          ))}
+        <div className="mt-2 space-y-0.5 border-t border-slate-100 pt-2 dark:border-white/5">
+          <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            Quick Shortcuts
+          </p>
+          {[
+            { href: "/docs", label: "Documentation", icon: BookOpen },
+            { href: "/pricing", label: "Free plan limits", icon: Info },
+            ...visiblePages.filter((p) =>
+              ["/health", "/flagged", "/app/admin/flags"].includes(p.href),
+            ),
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              prefetch={false}
+              href={["/docs", "/pricing"].includes(href) ? href : pathFor(href)}
+              onClick={close}
+              aria-current={pathname === pathFor(href) ? "page" : undefined}
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 aria-[current=page]:text-primary dark:text-slate-400 dark:hover:bg-white/5"
+            >
+              <Icon
+                className={
+                  href === "/health" ? "text-emerald-600" : "text-blue-500"
+                }
+                size={14}
+              />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+      <div className="border-t border-slate-100 bg-slate-50/50 p-3 dark:border-white/5 dark:bg-black/20">
+        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+          {demo ? (
+            <Link href="/login" onClick={close}>
+              Sign in
+            </Link>
+          ) : (
+            <ShellAccountMenu close={close} />
+          )}
+          <ConsoleTheme compact />
+        </div>
+      </div>
+    </aside>
   );
   return (
     <LinkActions.Provider value={{ create, setCodes }}>
@@ -191,143 +299,130 @@ export default function WorkspaceFrame({
         data-app-shell={screen ? "screen" : "shell"}
         className={demo ? undefined : "flex items-start"}
       >
-        <aside
-          {...scope}
-          className={`${font} ${demo ? "fixed inset-y-0 left-0" : "sticky top-0 h-dvh shrink-0"} hidden overflow-y-auto border-r px-4 md:block ${!demo && collapsed ? "w-20" : "w-64"} ${demo ? "bg-sidebar" : "bg-background"}`}
-        >
-          {navigation(!demo && collapsed)}
-          {!demo && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-expanded={!collapsed}
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </Button>
-          )}
-        </aside>
-        <div className={`min-h-screen min-w-0 ${demo ? "md:pl-64" : "flex-1"}`}>
+        {desktop && sidebar}
+        <div className="min-h-screen min-w-0 flex-1 lg:pl-64">
           <header
             {...scope}
-            className={`${font} sticky top-0 z-30 flex items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:px-8 min-h-16 flex-wrap py-2`}
+            className={
+              font +
+              " sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95! px-4 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-[#07080c]/95!"
+            }
           >
-            <BrandMark small />
-            <Dialog open={menu} onOpenChange={setMenu}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="md:hidden"
-                  aria-label="Open navigation"
+            <div className="flex min-w-0 items-center gap-3">
+              {!desktop && (
+                <Drawer.Root open={menu} onOpenChange={setMenu}>
+                  <Drawer.Trigger
+                    className="grid size-[38px] shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100 lg:hidden dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                    aria-label="Open navigation menu"
+                  >
+                    <Menu size={16} />
+                  </Drawer.Trigger>
+                  <Drawer.Portal>
+                    <Drawer.Overlay
+                      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs"
+                      data-console-backdrop=""
+                    />
+                    <Drawer.Content asChild aria-describedby={undefined}>
+                      {sidebar}
+                    </Drawer.Content>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              )}
+              <nav
+                aria-label="Breadcrumb"
+                className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500"
+              >
+                <Link
+                  prefetch={false}
+                  href={pathFor("/links")}
+                  className="truncate font-medium text-slate-700 hover:text-blue-600 dark:text-slate-300"
                 >
-                  <Menu />
-                </Button>
-              </DialogTrigger>
-              <DialogContent
-                {...scope}
-                className={`${font} top-0 left-0 h-dvh w-72 max-w-[85vw] translate-x-0 translate-y-0 content-start overflow-y-auto rounded-none sm:max-w-72 motion-reduce:animate-none`}
-              >
-                <DialogTitle className="sr-only">Navigation</DialogTitle>
-                <DialogDescription className="sr-only">
-                  Choose a workspace page.
-                </DialogDescription>
-                {navigation()}
-              </DialogContent>
-            </Dialog>
-            <Dialog open={command} onOpenChange={setCommand}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="mr-auto justify-start text-muted-foreground sm:w-72"
-                  aria-label="Open command palette"
+                  {workspaceName}
+                </Link>
+                <span className="select-none text-slate-400">/</span>
+                <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                  {section}
+                </span>
+              </nav>
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <Dialog open={command} onOpenChange={setCommand}>
+                <DialogTrigger asChild>
+                  <button
+                    className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:text-slate-800 md:flex dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400 dark:hover:text-slate-200"
+                    aria-label="Open command palette"
+                  >
+                    <Search size={14} />
+                    <span>Quick search…</span>
+                    <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] dark:border-white/10 dark:bg-white/5">
+                      ⌘K
+                    </kbd>
+                  </button>
+                </DialogTrigger>
+                <DialogContent
+                  {...scope}
+                  className={`${font} p-0 pt-5 sm:max-w-lg motion-reduce:animate-none`}
                 >
-                  <Search size={16} />
-                  <span className="hidden sm:inline">Go to page</span>
-                  <kbd className="ml-auto hidden text-xs sm:inline">
-                    Ctrl / ⌘ K
-                  </kbd>
-                </Button>
-              </DialogTrigger>
-              <DialogContent
-                {...scope}
-                className={`${font} p-0 pt-5 sm:max-w-lg motion-reduce:animate-none`}
-              >
-                <DialogTitle className="px-4">Go to page</DialogTitle>
-                <DialogDescription className="sr-only">
-                  Search pages. Use arrow keys and Enter to navigate.
-                </DialogDescription>
-                <Command label="Search commands">
-                  <CommandInput
-                    aria-label="Search commands"
-                    placeholder="Search pages…"
-                  />
-                  <CommandList>
-                    <CommandEmpty>No matching pages.</CommandEmpty>
-                    <CommandGroup heading="Workspace">
-                      {[
-                        ...(canCreate
-                          ? [
-                              {
-                                href: "/dashboard",
-                                label: "Create link",
-                                icon: Plus,
-                              },
-                            ]
-                          : []),
-                        ...visiblePages,
-                        ...codes.map((code) => ({
-                          href: "/links/" + encodeURIComponent(code),
-                          label: "Open " + code,
-                          icon: Link2,
-                        })),
-                        {
-                          href: "/pricing",
-                          label: "Free plan limits",
-                          icon: Info,
-                        },
-                      ].map(({ href, label, icon: Icon }) => (
-                        <CommandItem
-                          key={label}
-                          onSelect={() => {
-                            setCommand(false);
-                            if (label === "Create link") {
-                              create();
-                              return;
-                            }
-                            router.push(
-                              ["/account", "/pricing"].includes(href)
-                                ? href
-                                : pathFor(href),
-                            );
-                          }}
-                        >
-                          <Icon size={16} aria-hidden />
-                          {label}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </DialogContent>
-            </Dialog>
-            {!demo && <WorkspaceSwitcher />}
-            {demo ? <Link href="/login">Sign in</Link> : <ShellAccountMenu />}
-            <ThemeToggle />
-            {!demo && !shared?.identity && !shared?.error && (
-              <span aria-hidden className="size-11 sm:w-32" />
-            )}
-            {canCreate && (
-              <Button
-                onClick={create}
-                aria-label="Create link"
-                className="min-h-11 min-w-11"
-              >
-                <Plus size={16} />
-                <span className="hidden sm:inline">Create link</span>
-              </Button>
-            )}
+                  <DialogTitle className="px-4">Go to page</DialogTitle>
+                  <DialogDescription className="sr-only">
+                    Search pages. Use arrow keys and Enter to navigate.
+                  </DialogDescription>
+                  <Command label="Search commands">
+                    <CommandInput
+                      aria-label="Search commands"
+                      placeholder="Search pages…"
+                    />
+                    <CommandList>
+                      <CommandEmpty>No matching pages.</CommandEmpty>
+                      <CommandGroup heading="Workspace">
+                        {[
+                          ...(canCreate
+                            ? [
+                                {
+                                  href: "/dashboard",
+                                  label: "Create link",
+                                  icon: Plus,
+                                },
+                              ]
+                            : []),
+                          ...visiblePages,
+                          ...codes.map((code) => ({
+                            href: "/links/" + encodeURIComponent(code),
+                            label: "Open " + code,
+                            icon: Link2,
+                          })),
+                          {
+                            href: "/pricing",
+                            label: "Free plan limits",
+                            icon: Info,
+                          },
+                        ].map(({ href, label, icon: Icon }) => (
+                          <CommandItem
+                            key={label}
+                            onSelect={() => {
+                              setCommand(false);
+                              if (label === "Create link") {
+                                create();
+                                return;
+                              }
+                              router.push(
+                                ["/account", "/pricing"].includes(href)
+                                  ? href
+                                  : pathFor(href),
+                              );
+                            }}
+                          >
+                            <Icon size={16} aria-hidden />
+                            {label}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </DialogContent>
+              </Dialog>
+              <ConsoleTheme />
+            </div>
           </header>
           {demo && (
             <aside
@@ -352,7 +447,7 @@ export default function WorkspaceFrame({
                 const target = trigger.current?.isConnected
                   ? trigger.current
                   : document.querySelector<HTMLElement>(
-                      'header [aria-label="Create link"]',
+                      'main [aria-label="Create link"]',
                     );
                 target?.focus();
               }}
