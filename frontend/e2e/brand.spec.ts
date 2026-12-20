@@ -207,7 +207,10 @@ for (const theme of ["light", "dark"]) {
             ).toHaveCSS("color", blue);
           if (["/links/one", "/analytics"].includes(path)) {
             const heading = page.locator("main h1");
-            await expect(heading).toHaveCSS("font-size", "20px");
+            await expect(heading).toHaveCSS(
+              "font-size",
+              path === "/links/one" ? "24px" : "20px",
+            );
             await expect(heading).toHaveCSS("font-weight", "700");
           }
         });

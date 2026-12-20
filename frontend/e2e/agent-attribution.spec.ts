@@ -42,11 +42,12 @@ test('badges, all filters, detail and immutable viewer presentation',async({page
 });
 test('MCP viewer manifest, private config copy, real counts and unavailable capabilities',async({page,context})=>{
  await fixture(page,true);await context.grantPermissions(['clipboard-read','clipboard-write']);
- await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'MCP tools',exact:true}).click();
- await expect(page.getByRole('heading',{name:'MCP tools',exact:true})).toBeVisible();
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'AI Agent MCP',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Model Context Protocol (MCP) Server',exact:true})).toBeVisible();
  for(const tool of tools)await expect(page.getByRole('heading',{name:tool.name,exact:true})).toBeVisible();
  const counts=page.getByRole('region',{name:'Creation attribution'});await expect(counts.locator('dd')).toHaveText(['10','4','3','2']);
- await expect(page.getByText('Coming soon',{exact:true})).toHaveCount(3);
+ await expect(page.getByText('Not built yet',{exact:true})).toHaveCount(1);
+ await expect(page.getByText(/There is no browser simulator/)).toBeVisible();
  await page.getByRole('button',{name:'Copy code',exact:true}).click();
  const config=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));expect(config.mcpServers['url-shortener'].env.MCP_ALLOW_WRITE).toBe('false');expect(config.mcpServers['url-shortener'].env.MCP_API_KEY).toBeUndefined();
  await page.unrouteAll({behavior:'wait'});
@@ -65,7 +66,7 @@ for(const theme of ['light','dark'])test(`table badges and MCP phone width and a
 });
 test('demo MCP and attribution filters are Sample and entirely local',async({page})=>{
  const calls:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))calls.push(r.url())});
- await page.goto('/demo/app/mcp');await expect(page.getByRole('heading',{name:'MCP tools — Sample'})).toBeVisible();await expect(page.getByRole('region',{name:'Creation attribution'}).locator('dd')).toHaveText(['8','8','7','7']);
+ await page.goto('/demo/app/mcp');await expect(page.getByRole('heading',{name:'Model Context Protocol (MCP) Server — Sample'})).toBeVisible();await expect(page.getByRole('region',{name:'Creation attribution'}).locator('dd')).toHaveText(['8','8','7','7']);
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Links',exact:true}).click();
  await page.getByLabel('Created via',{exact:true}).selectOption('agent');const links=page.getByRole('region',{name:'Recent links'});await expect(links.locator('tbody tr')).toHaveCount(7);await expect(links.getByText('Agent (self-reported)',{exact:true})).toHaveCount(7);
  expect(calls).toEqual([]);

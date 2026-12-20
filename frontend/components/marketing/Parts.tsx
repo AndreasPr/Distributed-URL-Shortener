@@ -88,7 +88,7 @@ export const curl = [
 ].join(" \\\n");
 export const mcp = createExample();
 export function Example({
-  caption = false,
+  caption = true,
   code = curl,
   title = "Create a short link",
 }: {

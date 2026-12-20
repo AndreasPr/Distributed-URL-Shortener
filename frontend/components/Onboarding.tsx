@@ -24,7 +24,7 @@ export function Onboarding() {
   }, []);
   return (
     <section data-design="v2" aria-label="First-run checklist" className={`${designFont.variable} space-y-3 rounded-xl border bg-card p-4`}>
-      <h2 className="text-xl font-semibold flex items-center gap-2"><BrandMark small />Get started</h2>
+      <h2 className="text-xl! font-bold! flex items-center gap-2"><BrandMark small />Get started</h2>
       {viewer && <p>Your viewer role can read links and analytics, but cannot create links. Ask an owner to change your role if needed.</p>}
       <ul className="space-y-2">
         {[

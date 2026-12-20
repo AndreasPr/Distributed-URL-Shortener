@@ -73,7 +73,7 @@
   padding: 0 0.875rem;
   color: var(--terminal-muted);
 }
-.marketing .example h2 {
+.marketing .example > section > div > span {
   font: inherit;
 }
 .marketing .example pre {

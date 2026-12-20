@@ -1,6 +1,6 @@
 // Local comparison only. Never load the design reference into the application.
 import { createRequire } from "node:module";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 if (process.env.CI) throw new Error("Local comparison only");
 const { chromium } = createRequire(
   new URL("../../frontend/package.json", import.meta.url),
@@ -8,7 +8,36 @@ const { chromium } = createRequire(
 const reference = "http://127.0.0.1:5187",
   app = "http://127.0.0.1:3100",
   api = "http://127.0.0.1:3199";
+const gallery = process.argv.includes("--gallery");
+const baseline = process.argv.includes("--baseline");
+const dir = new URL("../../fidelity-gallery/", import.meta.url);
+if (gallery) await mkdir(dir, { recursive: true });
 const screens = [
+  ...(gallery
+    ? [
+        ["Landing", "/", "/"],
+        ...[
+          "features",
+          "use-cases",
+          "pricing",
+          "docs",
+          "developers",
+          "blog",
+          "changelog",
+          "about",
+          "contact",
+          "security",
+          "qr-codes",
+        ].map((name) => [name, "/" + name, "/" + name]),
+        ["Status", "/status", "/health"],
+        ["Report", "/report", "/report/fixture"],
+        ["PublicBio", "/link-in-bio", "/bio/fixture-bio"],
+        ["Webhooks", "/app/settings/webhooks", "/app/settings/webhooks"],
+        ["Billing", "/app/settings/billing", "/app/settings/billing"],
+        ["Overview", "/admin", "/app/admin/overview"],
+        ["Customers", "/admin/customers", "/app/admin/customers"],
+      ]
+    : []),
   ["Dashboard", "/app", "/demo/dashboard"],
   ["Links", "/app/links", "/demo/links"],
   ["Detail", "/app/links/lnk_api_v2", "/demo/links/sample01"],
@@ -27,6 +56,19 @@ const screens = [
   ["Login", "/login", "/login"],
   ["Signup", "/login", "/signup"],
 ];
+if (gallery) {
+  for (const pair of screens) {
+    const [screen] = pair;
+    if (screen === "Settings") pair[1] = "/app/settings/usage";
+    if (screen === "Queue") pair[2] = "/flagged";
+    if (screen === "Flags") pair[2] = "/app/admin/flags";
+    if (
+      baseline &&
+      ["Webhooks", "Billing", "Overview", "Customers"].includes(screen)
+    )
+      pair[2] = null;
+  }
+}
 const browser = await chromium.launch();
 async function newPage(origin, theme, storageState) {
   const page = await browser.newPage({
@@ -62,6 +104,23 @@ async function measure(origin, path, theme, state, screen) {
   if (!path) return [[], []];
   const p = await newPage(origin, theme, state);
   try {
+    if (
+      gallery &&
+      origin === app &&
+      ["Queue", "Flags", "Overview", "Customers"].includes(screen)
+    ) {
+      await p.route(api + "/me", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), platform_admin: true },
+        });
+      });
+      await p.route(api + "/admin/flagged?*", (r) => r.fulfill({ json: [] }));
+      await p.route(api + "/admin/flags", (r) =>
+        r.fulfill({ json: { flags: [], events: [], read_only_mode: false } }),
+      );
+    }
     const response = await p.goto(origin + path, { waitUntil: "networkidle" });
     if (
       !response.ok() ||
@@ -72,7 +131,10 @@ async function measure(origin, path, theme, state, screen) {
       await p.getByRole("button", { name: "Sign up free" }).click();
     const samples = [];
     for (const width of [1440, 390]) {
-      await p.setViewportSize({ width, height: 900 });
+      await p.setViewportSize({
+        width,
+        height: gallery && width === 390 ? 844 : 900,
+      });
       samples.push(
         await p.evaluate(
           async ({ screen, local }) => {
@@ -111,6 +173,8 @@ async function measure(origin, path, theme, state, screen) {
                 return {
                   key,
                   text: e.innerText.trim().replace(/\s+/g, " "),
+                  width: rect.width,
+                  shadow: style.boxShadow,
                   height: rect.height,
                   top: rect.top + scrollY,
                   size: style.fontSize,
@@ -128,11 +192,44 @@ async function measure(origin, path, theme, state, screen) {
           { screen, local: origin === app },
         ),
       );
+      if (gallery)
+        samples.at(-1).image = await p.screenshot({
+          animations: "disabled",
+          mask: origin === reference ? [p.locator("aside img")] : [],
+        });
       if (!samples.at(-1).length) throw Error("Empty screen " + path);
     }
     return samples;
   } finally {
     await p.close();
+  }
+}
+async function pairImages(a, b, file) {
+  const sheet = await browser.newPage();
+  try {
+    const png = await sheet.evaluate(
+      async (images) => {
+        const canvas = document.createElement("canvas");
+        const sources = await Promise.all(
+          images.map(async (data) => {
+            const img = new Image();
+            img.src = "data:image/png;base64," + data;
+            await img.decode();
+            return img;
+          }),
+        );
+        canvas.width = sources[0].width * 2;
+        canvas.height = sources[0].height;
+        sources.forEach((img, i) =>
+          canvas.getContext("2d").drawImage(img, i * img.width, 0),
+        );
+        return canvas.toDataURL().split(",")[1];
+      },
+      [a.toString("base64"), b.toString("base64")],
+    );
+    await writeFile(new URL(file, dir), Buffer.from(png, "base64"));
+  } finally {
+    await sheet.close();
   }
 }
 const rows = [];
@@ -160,13 +257,37 @@ try {
             app,
             path,
             theme,
-            path.startsWith("/demo") || ["Login", "Signup"].includes(screen)
+            !path ||
+              path.startsWith("/demo") ||
+              (gallery &&
+                ![
+                  "Webhooks",
+                  "Billing",
+                  "Status",
+                  "Account",
+                  "Keys",
+                  "Members",
+                  "Usage",
+                  "Audit",
+                  "Queue",
+                  "Flags",
+                  "Overview",
+                  "Customers",
+                  "Settings",
+                ].includes(screen)) ||
+              ["Login", "Signup"].includes(screen)
               ? undefined
               : state,
             screen,
           ),
         ]);
         for (const [i, width] of [1440, 390].entries()) {
+          if (gallery && a[i].image && b[i].image)
+            await pairImages(
+              a[i].image,
+              b[i].image,
+              screen + "-" + theme + "-" + width + ".png",
+            );
           const map = (list) => new Map(list.map((e) => [e.key, e]));
           const left = map(a[i]),
             right = map(b[i]);
@@ -206,7 +327,9 @@ rows.sort((a, b) =>
     .localeCompare([b.screen, b.theme, b.width, b.key].join()),
 );
 await writeFile(
-  process.argv[2] || "measurements.json",
+  gallery
+    ? new URL("measurements.json", dir)
+    : process.argv[2] || "measurements.json",
   JSON.stringify(rows, null, 2),
 );
 console.log(

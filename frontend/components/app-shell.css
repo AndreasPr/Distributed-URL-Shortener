@@ -150,3 +150,9 @@ body:has([data-app-shell="screen"])
 [data-app-shell="screen"] main [aria-label="Recent links"] tr:hover {
   background: var(--muted);
 }
+
+[data-app-shell="screen"] main:has(nav[aria-label="Settings sections"]) h2 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
