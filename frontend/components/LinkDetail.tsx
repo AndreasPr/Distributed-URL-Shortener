@@ -38,7 +38,7 @@ export default function LinkDetail({code}: {code: string}) {
   async function copy() { try { await navigator.clipboard.writeText(demo ? code : shortLink(code));toast.success('Copied.'); } catch { toast.error('Copy unavailable; select the link to copy it manually.'); } }
   return <main data-design="v2" className={`${designFont.variable} p-4 sm:p-8`}><div className="mx-auto max-w-5xl space-y-6">
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs"><Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href={demo ? "/demo/links" : "/links"}>← Short Links</Link><span aria-hidden="true">/</span><span className="font-mono font-semibold break-all">{code}</span></nav>
-    <h1 className="text-xl font-bold tracking-tight">Link detail</h1>
+    <h1 className="text-2xl font-bold tracking-tight">Link detail</h1>
     {loading ? <p role="status">Loading link…</p> : missing ? <section><h2 className="text-xl">Link not found</h2><p>This link is unavailable in your workspace.</p></section> : error ? <div role="alert"><p>{error}</p><Button onClick={retry}>Retry</Button></div> : result && <>
       <div className="rounded-xl border bg-card p-4 space-y-3">
         <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button>
