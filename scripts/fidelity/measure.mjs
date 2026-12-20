@@ -10,7 +10,7 @@ const reference = "http://127.0.0.1:5187",
   api = "http://127.0.0.1:3199";
 const gallery = process.argv.includes("--gallery");
 const baseline = process.argv.includes("--baseline");
-const dir = new URL("../../frontend/fidelity-gallery/", import.meta.url);
+const dir = new URL("../../fidelity-gallery/", import.meta.url);
 if (gallery) await mkdir(dir, { recursive: true });
 const screens = [
   ...(gallery
