@@ -62,6 +62,14 @@ function subscribeDesktop(notify: () => void) {
   query.addEventListener("change", notify);
   return () => query.removeEventListener("change", notify);
 }
+const adminPreviews = [
+  {
+    href: "/app/admin/overview",
+    label: "Admin overview",
+    icon: LayoutDashboard,
+  },
+  { href: "/app/admin/customers", label: "Customers", icon: Users },
+];
 const pages = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/links", label: "Links", icon: Link2 },
@@ -177,7 +185,8 @@ export default function WorkspaceFrame({
   const close = () => setMenu(false);
   const section = pathname.includes("/links/")
     ? "Link Details"
-    : (pages.find((p) => pathname === pathFor(p.href))?.label ?? "Overview");
+    : ([...pages, ...adminPreviews].find((p) => pathname === pathFor(p.href))
+        ?.label ?? "Overview");
   const sidebar = (
     <aside
       {...scope}
@@ -294,6 +303,33 @@ export default function WorkspaceFrame({
             </Link>
           ))}
         </div>
+        {!demo && shared?.identity?.platform_admin === true && (
+          <div
+            role="group"
+            aria-label="Platform administration"
+            className="mt-2 space-y-1 border-t pt-2"
+          >
+            <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Platform administration
+            </p>
+            {adminPreviews.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={close}
+                prefetch={false}
+                aria-current={pathname === href ? "page" : undefined}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-muted aria-[current=page]:bg-blue-50 aria-[current=page]:text-primary dark:aria-[current=page]:bg-blue-950/40"
+              >
+                <Icon size={16} />
+                {label}
+                <span className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  Soon
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </nav>
       <div className="border-t border-slate-100 bg-slate-50/50 p-3 dark:border-white/5 dark:bg-black/20">
         <div className="flex items-center justify-between gap-2 pt-1 text-xs">
