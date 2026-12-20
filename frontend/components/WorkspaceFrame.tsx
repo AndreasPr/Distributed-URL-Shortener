@@ -12,6 +12,8 @@ import {
   ScrollText,
   Link2,
   Bot,
+  Webhook,
+  CreditCard,
   ChartNoAxesCombined,
   ShieldCheck,
   KeyRound,
@@ -69,7 +71,19 @@ const pages = [
   { href: "/flagged", label: "Review queue", icon: ShieldCheck },
   { href: "/app/admin/flags", label: "Feature controls", icon: ShieldCheck },
   { href: "/app/keys", label: "API keys", icon: KeyRound },
+  {
+    href: "/app/settings/webhooks",
+    label: "Webhooks & Events",
+    icon: Webhook,
+    soon: true,
+  },
   { href: "/app/settings/members", label: "Members", icon: Users },
+  {
+    href: "/app/settings/billing",
+    label: "Billing & Invoices",
+    icon: CreditCard,
+    soon: true,
+  },
   { href: "/app/settings/audit", label: "Workspace audit", icon: ScrollText },
   { href: "/account", label: "Account", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -96,9 +110,12 @@ export default function WorkspaceFrame({
     .filter(
       (page) =>
         !demo ||
-        !["/app/settings/members", "/app/settings/audit", "/account"].includes(
-          page.href,
-        ),
+        (!page.soon &&
+          ![
+            "/app/settings/members",
+            "/app/settings/audit",
+            "/account",
+          ].includes(page.href)),
     )
     .filter(
       (page) =>
@@ -213,7 +230,7 @@ export default function WorkspaceFrame({
                 p.href,
               ),
           )
-          .map(({ href, label, icon: Icon }) => (
+          .map(({ href, label, icon: Icon, soon }) => (
             <Link
               key={href}
               prefetch={false}
@@ -232,6 +249,11 @@ export default function WorkspaceFrame({
                 <Icon size={16} />
                 {label}
               </span>
+              {soon && (
+                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  Soon
+                </span>
+              )}
               {href === "/links" && codes.length > 0 && (
                 <span
                   aria-hidden="true"

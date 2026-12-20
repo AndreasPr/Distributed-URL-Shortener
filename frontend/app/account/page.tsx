@@ -93,7 +93,7 @@ export default function Account() {
     </section>
     <section aria-labelledby="danger-title" className="rounded-xl border border-destructive bg-card p-5 space-y-3">
       <h2 id="danger-title" className="text-xl font-semibold">Danger zone</h2>
-      <h3 className="font-semibold">Delete application account</h3>
+      <h3 className="text-base font-semibold">Delete application account</h3>
       <p>Disables your Relaymark account, owned links and keys immediately.
         Your profile and links are purged after 30 days when cleanup runs.
         Transfer ownership first if you are the last owner of a shared workspace. Your Supabase identity is not deleted.</p>
