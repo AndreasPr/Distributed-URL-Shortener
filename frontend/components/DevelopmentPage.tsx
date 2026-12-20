@@ -38,19 +38,31 @@ export function DevelopmentPage({
     );
 
   return (
-    <main data-design="v2" className={designFont.variable}>
+    <main
+      data-design="v2"
+      className={
+        designFont.variable + (admin ? " mx-auto max-w-7xl p-4 sm:p-8" : "")
+      }
+    >
       <div className="space-y-6">
         {!admin && <SettingsNav />}
         <div>
-          <Heading
-            className={
-              admin
-                ? "text-2xl! font-bold tracking-tight"
-                : "text-lg font-bold tracking-tight"
-            }
-          >
-            {heading}
-          </Heading>
+          <div className="flex items-center gap-2">
+            <Heading
+              className={
+                admin
+                  ? "text-2xl! font-bold tracking-tight"
+                  : "text-lg font-bold tracking-tight"
+              }
+            >
+              {heading}
+            </Heading>
+            {admin && href === "/health" && (
+              <span className="shrink-0 rounded-md bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
+                Preview
+              </span>
+            )}
+          </div>
           <p className={admin ? "mt-1 text-sm" : "mt-1 text-xs"}>
             {description}
           </p>
