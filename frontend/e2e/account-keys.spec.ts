@@ -63,15 +63,19 @@ for(const role of ['member','viewer','owner']) test(`permissions explain denial:
  await login(page);
  // A URL change does not mean the Next Link has hydrated. Before hydration an
  // anchor click loads a second document, each with its own initial /me.
- await expect(page.getByRole('combobox',{name:'Workspace',exact:true})).toBeEnabled();
- await page.waitForLoadState('networkidle');
+ await expect(page.getByRole('button',{name:'Workspace',exact:true})).toBeEnabled();
+ const picker = page.getByRole('button',{name:'Workspace',exact:true});
+ await picker.click();
+ await expect(page.getByRole('menu').getByText('Available Workspaces')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(picker).toBeFocused();
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'API keys',exact:true}).click();
  await expect(page.getByLabel('Key access')).toContainText('Only workspace owners and admins');await expect(page.getByRole('button',{name:'Create key',exact:true})).toHaveCount(0);expect(me).toBe(1);
 });
 test('workspace change clears visible secret and reloads with new workspace header',async({page})=>{
  await keys(page);await login(page);await page.goto('/app/keys');await create(page);
  const request=page.waitForRequest(req=>req.url()===`${api}/api-keys`&&req.method()==='GET'&&req.headers()['x-workspace-id']?.endsWith('0002'));
- await page.getByLabel('Workspace',{exact:true}).selectOption({label:'Team'},{force:true});await request;await noSecret(page);await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.getByLabel('Workspace',{exact:true}).dispatchEvent('keydown',{key:'ArrowDown'});await page.locator('[role=menuitem]').filter({hasText:'Team'}).dispatchEvent('click');await request;await noSecret(page);await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 test('late create response after unmount cannot reveal the secret on another page',async({page})=>{
  await keys(page);await login(page);await page.goto('/app/keys');let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});let started!:()=>void;const start=new Promise<void>(resolve=>{started=resolve;});

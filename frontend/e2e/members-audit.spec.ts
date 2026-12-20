@@ -50,7 +50,7 @@ test('owner records invite, confirms role and removal, sees last-owner explanati
 });
 test('admin has read-only members and real audit labels, UTC and limit',async({page})=>{
  const state=await fixture(page,'admin');await login(page);await page.goto('/app/settings/members');await expect(page.getByText('Your membership list is read-only.',{exact:false})).toBeVisible();
- await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);await expect(page.getByLabel('Role for Teammate')).toHaveCount(0);await expect(page.getByRole('button',{name:'New workspace'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);await expect(page.getByLabel('Role for Teammate')).toHaveCount(0);await page.getByLabel('Workspace',{exact:true}).click();await expect(page.getByRole('menuitem',{name:'Create Workspace'})).toHaveCount(0);await page.keyboard.press('Escape');
  await page.getByRole('link',{name:'Audit',exact:true}).click();await expect(page.getByRole('table',{name:'Workspace audit events'})).toContainText('API key created');await expect(page.getByText('future.action',{exact:true})).toBeVisible();
  await expect(page.getByText('27 Nov 2026, 12:34 UTC')).toBeVisible();await page.getByLabel('Events to show').selectOption('25');await expect.poll(()=>state.audits.at(-1)).toContain('limit=25');
 });
@@ -63,7 +63,7 @@ for(const path of ['members','audit']) test(`workspace switch clears ${path} sta
  await fixture(page);await login(page);await page.goto(`/app/settings/${path}`);
  if(path==='members') {await page.getByLabel('Email',{exact:true}).fill('unfinished@example.test');await page.getByRole('button',{name:'Remove Teammate'}).click();await page.keyboard.press('Escape');}
  else {await expect(page.getByText('API key created')).toBeVisible();await page.getByLabel('Events to show').selectOption('100');}
- await page.getByLabel('Workspace',{exact:true}).selectOption(w2,{force:true});
+ await page.getByLabel('Workspace',{exact:true}).click();await page.getByRole('menuitem',{name:/Team/}).click();
  await expect(page.getByText(path==='members'?'No members available':'No audit events yet')).toBeVisible();
  if(path==='members') await expect(page.getByLabel('Email',{exact:true})).toHaveValue('');
  else await expect(page.getByLabel('Events to show')).toHaveValue('50');
@@ -74,9 +74,9 @@ test('workspace create suggests slug, reports conflict and switches after succes
   if(route.request().method()==='POST') {attempts++;if(attempts===1)return route.fulfill({status:409,json:{detail:'Workspace slug already exists'}});created=true;return route.fulfill({status:201,json:{id:w2,name:'New Team',slug:'new-team',plan:'free',created_at:'2026-11-27T12:34:00'}});}
   return route.fulfill({json:[{id:w1,name:'Personal',slug:'personal'},...(created?[{id:w2,name:'New Team',slug:'new-team'}]:[])]});
  });
- await login(page);await page.getByRole('button',{name:'New workspace',exact:true}).click();await page.getByLabel('Workspace name').fill('New Team');await expect(page.getByLabel('Slug',{exact:true})).toHaveValue('new-team');
+ await login(page);await page.getByLabel('Workspace',{exact:true}).click();await expect(page.getByRole('menuitem').last()).toHaveText('Create Workspace');await expect(page.getByRole('menuitem').last().locator('svg.lucide-plus')).toBeVisible();await page.getByRole('menuitem',{name:'Create Workspace'}).click();await page.getByLabel('Workspace name').fill('New Team');await expect(page.getByLabel('Slug',{exact:true})).toHaveValue('new-team');
  await page.getByRole('button',{name:'Create workspace',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('Workspace slug already exists');
- await page.getByRole('button',{name:'Create workspace',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByLabel('Workspace',{exact:true})).toHaveValue(w2);
+ await page.getByRole('button',{name:'Create workspace',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByLabel('Workspace',{exact:true})).toHaveAttribute('value',w2);
 });
 test('members request error is explicit and retry recovers',async({page})=>{
  await fixture(page);let failed=true;
@@ -100,7 +100,7 @@ test('self removal reloads workspaces and selects a remaining membership',async(
  await page.route(`${api}/workspaces/${w1}/members/${self}`,route=>{removed=true;return route.fulfill({status:204});});
  await page.route(`${api}/workspaces`,route=>route.fulfill({json:removed?[{id:w2,name:'Team',slug:'team'}]:[{id:w1,name:'Personal',slug:'personal'},{id:w2,name:'Team',slug:'team'}]}));
  await login(page);await page.goto('/app/settings/members');await page.getByRole('button',{name:'Remove Workspace owner'}).click();await page.getByRole('button',{name:'Confirm removal'}).click();
- await expect(page.getByLabel('Workspace',{exact:true})).toHaveValue(w2);await expect(page.getByText('No members available')).toBeVisible();
+ await expect(page.getByLabel('Workspace',{exact:true})).toHaveAttribute('value',w2);await expect(page.getByText('No members available')).toBeVisible();
 });
 test('self removal without a remaining workspace explains access loss',async({page})=>{
  await fixture(page);let removed=false;
@@ -118,7 +118,7 @@ test('audit failure is not mistaken for an empty history',async({page})=>{
 test('onboarding is memory-only, resets on workspace switch and explains viewer role',async({page,context})=>{
  const state=await fixture(page);await context.grantPermissions(['clipboard-read','clipboard-write']);await login(page);
  await page.getByRole('button',{name:'Copy personal-code',exact:true}).click();await expect(page.getByLabel('First-run checklist').getByLabel('Completed',{exact:true})).toHaveCount(1);
- state.setRole('viewer');await page.getByLabel('Workspace',{exact:true}).selectOption(w2,{force:true});
+ state.setRole('viewer');await page.getByLabel('Workspace',{exact:true}).click();await page.getByRole('menuitem',{name:/Team/}).click();
  await expect(page.getByLabel('First-run checklist')).toContainText('Your viewer role can read links and analytics, but cannot create links.');
  await expect(page.getByLabel('First-run checklist').getByLabel('Completed',{exact:true})).toHaveCount(0);
 });

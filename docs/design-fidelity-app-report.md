@@ -183,3 +183,149 @@ The marketing shell loads WorkspaceFrame separately. The signed-in layout reserv
 | public.spec.ts | Check the new page title suffix. |
 
 No baseline image or tolerance changed. New coverage lives in readiness.spec.ts, fixture-readiness.spec.ts and web-performance.spec.ts.
+
+## Console shell comparison
+
+The starting console repeated the sidebar logo in the header. A native
+select, owner-only New workspace action, Account and Create link competed
+for space there. Below md the app opened separate dialog navigation.
+The marketing action gained “Open” at large widths. The reference uses lg
+for the sidebar and puts identity below navigation.
+
+### Measurements
+
+I ran the local scripts/fidelity browser setup with a scratch probe adapter
+for authenticated pages, blocked outside assets and used fixture identities.
+The reference settings counterpart is its usage screen. The requested
+390×844 replaces the tool's usual 390×900. Each of four pages in two
+themes contributes seven probes at each width. This comparison pairs shell
+controls by function even when labels differ, unlike the general text
+comparison. Passing requires height within 8% and equal computed font size
+and weight. This measures layout, not pixel equality.
+
+| Probe | Desktop before / after, out of 8 | Phone before / after, out of 8 |
+| --- | --- | --- |
+| Top bar | 6 / 8 | 0 / 8 |
+| Sidebar or open drawer | 8 / 8 | 0 / 8 |
+| Workspace control | 0 / 8 | 0 / 8 |
+| Brand link | 0 / 8 | 0 / 8 |
+| Navigation item | 0 / 8 | 0 / 8 |
+| Top theme button | 0 / 8 | 0 / 8 |
+| Desktop search or phone menu | 0 / 8 | 0 / 0 |
+| Combined out of 56 | 14 / 56 | 0 / 48 |
+
+Overall 14/112 before and 104/112 after. The initial navigation selector
+picked the first matching navigation anchor in document order. The final
+probe prioritizes the current item, including Links on detail. The old
+44px rows fail against either reference row. The new sidebar and drawer
+are 256px wide, switcher 223×49, bar 56px high and theme button 38px square.
+The eight misses all compare a required 38px menu button to 30px in the
+reference. The light sidebar is white and the dark sidebar is #0a0b12.
+The signed-in service banner shifts the bar down 37px in these fixtures.
+The shorter subline narrows the brand link. Right tools shift with the
+missing terminal action. Coordinates and colors are outside the pass count.
+
+### Side-by-side captures
+
+Left to right in each image are the **reference, original and revised**
+console. Phone sheets show closed above open. The pink mask hides reference
+profile data. All reference content and measurements are local examples.
+The page body is context only.
+
+#### Dashboard
+
+![Dashboard 1440×900 light, reference, before and after](design-fidelity-app/console/Dashboard-light-1440.webp)
+
+![Dashboard 1440×900 dark, reference, before and after](design-fidelity-app/console/Dashboard-dark-1440.webp)
+
+![Dashboard 390×844 light, reference, before and after](design-fidelity-app/console/Dashboard-light-390.webp)
+
+![Dashboard 390×844 dark, reference, before and after](design-fidelity-app/console/Dashboard-dark-390.webp)
+
+
+#### Links
+
+![Links 1440×900 light, reference, before and after](design-fidelity-app/console/Links-light-1440.webp)
+
+![Links 1440×900 dark, reference, before and after](design-fidelity-app/console/Links-dark-1440.webp)
+
+![Links 390×844 light, reference, before and after](design-fidelity-app/console/Links-light-390.webp)
+
+![Links 390×844 dark, reference, before and after](design-fidelity-app/console/Links-dark-390.webp)
+
+
+#### Detail
+
+![Detail 1440×900 light, reference, before and after](design-fidelity-app/console/Detail-light-1440.webp)
+
+![Detail 1440×900 dark, reference, before and after](design-fidelity-app/console/Detail-dark-1440.webp)
+
+![Detail 390×844 light, reference, before and after](design-fidelity-app/console/Detail-light-390.webp)
+
+![Detail 390×844 dark, reference, before and after](design-fidelity-app/console/Detail-dark-390.webp)
+
+
+#### Settings
+
+![Settings 1440×900 light, reference, before and after](design-fidelity-app/console/Settings-light-1440.webp)
+
+![Settings 1440×900 dark, reference, before and after](design-fidelity-app/console/Settings-dark-1440.webp)
+
+![Settings 390×844 light, reference, before and after](design-fidelity-app/console/Settings-light-390.webp)
+
+![Settings 390×844 dark, reference, before and after](design-fidelity-app/console/Settings-dark-390.webp)
+
+### Adaptations
+
+| Difference | Reason |
+| --- | --- |
+| Console under the 32px brand | 1. No evidence for the sample version or edge API claim. |
+| No anycast chip | 1. There is no measured point-of-presence count. |
+| No monthly usage block | 2. The workspace response has no monthly redirect figure. |
+| Plan or role and loaded links only | 4. Plan is optional. Loaded rows are not a workspace total. No invented badge when absent. |
+| Nonmodal Radix workspace menu and stronger label contrast | 3. Keyboard, typeahead, Escape, focus return and axe. |
+| Create Workspace only for owners with valid identity | 4. The real dialog needs a unique slug. Other roles can choose memberships only. |
+| Profile menu and silhouette | 4 and 3. Preserve Account, Settings, Sign out and local SessionLink without loading a remote photo. |
+| No mock profile in demo | 4. Show Sample workspace and Sign in, retaining the existing isolated demo. |
+| One shell brand and no collapse | 4. The requested fixed desktop sidebar replaces in-memory collapsed state, toggle icons and narrow mode. No saved preference existed. Page-owned onboarding artwork is unchanged. |
+| 38px menu and modal off-canvas panel | 3. Required target, trapped focus, scroll lock, Escape, backdrop and link dismissal, reduced motion. |
+| Breadcrumb and shortcut positions | 4. Real page titles and workspace name, no unsupported terminal action. Retain the service banner and real command palette. |
+| Navigation titles, order, icons and active styles | 4. Keep real route names, brand colors and admin checks. Detail highlights its parent Links. Analytics makes no real-time claim. |
+| Documentation, Free plan limits and Health | 4. Only existing destinations. Settings holds usage, account is in the profile menu. |
+| No Cluster Admin, Webhooks & Events or Billing & Invoices | 2. No such console screens. Only real platform admins get review and flag controls outside the sample demo. |
+| MCP tools retained | 4. The existing /app/mcp page is real. No separate agent panel or invented integration. |
+| Create link | 4. Dashboard and Links page headers plus the existing palette open the same form for eligible roles. |
+| Marketing Console at every width | Owner decision. No Open Console selector was present. |
+
+### Changed browser checks
+
+- **account-keys.spec.ts** — permission denial for member, viewer and owner now proves hydration by opening and dismissing the menu. A network-idle wait timed out once. The secret-clear test dispatches the workspace change while the modal is up, preserving its forced switch and header checks.
+- **agent-attribution.spec.ts** — shared setup waits for the picker button. Phone accessibility cases open the drawer after the breadcrumb has loaded, then close it.
+- **app-fidelity.spec.ts** — protected list, palette and usage hash choose Team from the popup.
+- **auth.spec.ts** — cookie login and role denial switch through the popup. Logo navigation retains the original accessible name.
+- **members-audit.spec.ts** — admin read-only checks open the menu to prove creation is absent. Members and audit reset, onboarding, owner creation and self-removal now use menu items or the trigger value. Creation checks the final row and plus icon.
+- **shell.spec.ts** — review visibility and viewer rollback use the trigger value and sidebar error. Both theme walks replace collapse with fixed width and absence checks, exercise typeahead and axe with the menu open, and reopen the drawer for sign-out. Added tests cover shell brand count, profile, breadcrumb, keyboard creation, responsive thresholds, dismissal and marketing Console at 360, 768 and 1440px.
+
+### Reviewed demo snapshots
+
+The top bar moves the sample form and footer up 8px. The input order,
+content and controls remain intact. Only these files under
+frontend/e2e/public.spec.ts-snapshots changed, with no tolerance changes.
+
+- demo-light-1280.png — white sidebar with sample picker, shortcuts and bottom Sign in replaces the repeated brand and header actions.
+- demo-dark-1280.png — dark fixed sidebar and compact search, breadcrumb and theme tools replace the old dark header.
+- demo-light-390.png — closed drawer leaves the menu, sample breadcrumb and theme control in the light bar.
+- demo-dark-390.png — dark compact bar removes the logo, search and creation icons from the phone header.
+
+### Verification record
+
+Local production build and fixture identity provider, without developer env
+files. Initial mixed settings failed six browser checks. Clean baseline and
+final lint and TypeScript exited 0. Both unit runs reported 109 passed.
+Next.js 16.4.3 raised SecurityFatalError on first build (exit 1), then built
+on retry (exit 0). The advisory remains unresolved. No dependency changes.
+Clean baseline Playwright reported 239 passed and one skipped. Intermediate
+runs exposed stale selectors, menu contrast and focus, changed snapshots
+and the network-idle timeout. Final full run exited 0 with 241 passed and
+one skipped. No live deployment or real identity provider was tested.
+The skipped system-error.spec.ts passed separately (1 passed, exit 0) with the fault page copied only into the disposable build.

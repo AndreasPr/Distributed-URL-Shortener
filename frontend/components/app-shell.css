@@ -1,20 +1,27 @@
 /* Workspace frame. Keep marketing, public bio and the gallery independent. */
-[data-app-shell] > aside {
-  background: var(--card);
-  border-color: var(--divider);
+@keyframes console-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
-[data-app-shell] > div > header {
-  background: color-mix(in srgb, var(--card) 95%, transparent);
-  border-color: var(--divider);
+@keyframes console-slide-out {
+  to { transform: translateX(-100%); }
 }
-[data-app-shell] :is(header, aside) button {
-  min-height: 44px;
-  min-width: 44px;
+@media (prefers-reduced-motion: no-preference) {
+  .console-sidebar[role="dialog"] {
+    animation: console-slide 200ms ease-in-out;
+  }
+  .console-sidebar[data-state="closed"] {
+    animation-name: console-slide-out;
+  }
 }
-[data-app-shell] nav[aria-label="Main navigation"] a[aria-current] {
-  background: var(--accent);
-  color: var(--primary);
-  font-weight: 600;
+.console-sidebar :is(a, button):focus-visible,
+[data-app-shell] header :is(a, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 [data-app-shell="screen"] #main-content > main {
   width: 100%;

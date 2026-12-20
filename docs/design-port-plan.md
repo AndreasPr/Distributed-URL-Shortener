@@ -448,3 +448,12 @@ The reference route table above describes the prototype. Relaymark now serves th
 
 - Implemented public metadata, app and auth recovery, in-shell app 404s, 11 route skeletons and local performance budgets. See [ADR 0067](adr/0067-production-readiness.md), [web measurements](web-performance.md) and the [public](design-fidelity-public-report.md) and [app](design-fidelity-app-report.md) reports.
 - Keep source dates current in `frontend/lib/content/public-dates.ts`. Renew security.txt before the 30-day gate. Local comparisons do not establish field performance or visual identity.
+
+### Console shell refresh
+
+AppLayout, Sidebar, Topbar and WorkspaceSwitcher now share the fixed
+desktop and mobile drawer design in WorkspaceFrame. The workspace and
+account menus retain the real application contracts. CommandPalette
+keeps its existing actions. Marketing uses Console at every width.
+See [ADR 0069](adr/0069-console-shell-exact.md) and the
+[measurements](design-fidelity-app-report.md#console-shell-comparison).

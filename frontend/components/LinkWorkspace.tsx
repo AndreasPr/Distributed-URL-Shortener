@@ -21,7 +21,7 @@ export default function LinkWorkspace({
   overview?: boolean;
 }) {
   const shared = useWorkspaceIdentity();
-  const { setCodes } = useLinkActions();
+  const { setCodes, create } = useLinkActions();
   const demo = useDemoMode();
   const router = useRouter(),
     pathname = usePathname(),
@@ -132,7 +132,7 @@ export default function LinkWorkspace({
   return (
     <main data-design="v2" className={designFont.variable}>
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
           <h1
             data-overview={overview}
             className="text-xl font-bold tracking-tight"
@@ -140,6 +140,12 @@ export default function LinkWorkspace({
             {overview ? "Dashboard" : "Links"}
           </h1>
           {demo && <span>Sample</span>}
+          {(demo ||
+            (shared?.identity && shared.identity.role !== "viewer")) && (
+            <Button onClick={create} aria-label="Create link">
+              Create link
+            </Button>
+          )}
         </div>
         {!demo && shared?.identity?.role === "viewer" && (
           <p role="status">

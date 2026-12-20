@@ -102,7 +102,8 @@ test("protected list, workspace switch, palette and usage hash", async ({
   ).toBeVisible();
   await page
     .getByLabel("Workspace", { exact: true })
-    .selectOption({ label: "Team" });
+    .click();
+  await page.getByRole("menuitem", { name: /Team/ }).click();
   await expect(
     page.getByRole("link", { name: "team-code", exact: true }),
   ).toBeVisible();
