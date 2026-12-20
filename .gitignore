@@ -83,3 +83,4 @@ docs/design-reference/**/server.js
 docs/design-reference/**/db.json
 docs/design-reference/**/.env*
 docs/design-reference/dist/
+frontend/fidelity-gallery/
