@@ -21,7 +21,7 @@ export default function Page() {
               A static QR code keeps the address you choose today.
             </p>
           </div>
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid md:grid-cols-3 gap-6">
             {[
               [
                 "Fixed address",
@@ -38,11 +38,11 @@ export default function Page() {
             ].map(([heading, body]) => (
               <div className="panel p-6 space-y-3" key={heading}>
                 <QrCode
-                  className="size-10 rounded-lg bg-muted text-primary p-2"
+                  className="size-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-primary p-2"
                   aria-hidden
                 />
                 <h3 className="text-sm font-bold">{heading}</h3>
-                <p className="text-xs">{body}</p>
+                <p className="text-xs leading-relaxed">{body}</p>
               </div>
             ))}
           </div>

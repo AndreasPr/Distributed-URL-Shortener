@@ -1,4 +1,5 @@
 "use client";
+import { Palette } from "lucide-react";
 import { useMemo, useState, useRef } from "react";
 import {
   buildMatrix,
@@ -88,7 +89,7 @@ export function Studio() {
   return (
     <div className="grid lg:grid-cols-12 gap-8 items-start">
       <section className="lg:col-span-7 panel p-6 space-y-6 text-sm">
-        <h2 className="font-semibold text-base">Customize your code</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-base leading-none tracking-tight"><Palette aria-hidden className="size-4 text-primary"/>Customize your code</h2>
         <label className="block space-y-2">
           Destination URL
           <Input
@@ -210,7 +211,7 @@ export function Studio() {
       </section>
       <section className="lg:col-span-5 space-y-4">
         <div className="panel p-6 text-center space-y-6">
-          <h2 className="font-semibold text-base">Live preview</h2>
+          <h2 className="font-semibold text-base leading-none tracking-tight">Live preview</h2>
           {matrix ? (
             <svg
               ref={preview}
