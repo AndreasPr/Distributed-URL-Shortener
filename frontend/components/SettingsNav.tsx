@@ -21,7 +21,9 @@ export function SettingsNav() {
         ["Appearance", "/settings"],
         ["Account", "/account"],
         ["API keys", "/app/keys"],
+        ["Webhooks & Events", "/app/settings/webhooks"],
         ["Members", "/app/settings/members"],
+        ["Billing & Invoices", "/app/settings/billing"],
         ["Audit", "/app/settings/audit"],
       ];
   const settings = demo ? "/demo/settings" : "/settings";

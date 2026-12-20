@@ -55,6 +55,11 @@ for (const theme of ["light", "dark"]) {
       ).not.toContain(path);
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
       const main = page.getByRole("main");
+      if (path.startsWith("/app/settings/"))
+        await expect(main.getByRole("link", { name: title })).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
       await expect(
         main.getByText("Under development", { exact: true }),
       ).toBeVisible();

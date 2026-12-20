@@ -261,6 +261,8 @@ try {
               path.startsWith("/demo") ||
               (gallery &&
                 ![
+                  "Webhooks",
+                  "Billing",
                   "Status",
                   "Account",
                   "Keys",
