@@ -47,6 +47,7 @@ export default function Page() {
               <Example
                 key={i}
                 code={code}
+                language={["BASH", "JSON", "JavaScript", "Python"][i]}
                 title={i === 1 ? "MCP tool call" : "Create a link"}
               />
             ))}
