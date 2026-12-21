@@ -39,33 +39,33 @@ async function fixture(page:Page,role='owner') {
 test('owner records invite, confirms role and removal, sees last-owner explanation',async({page})=>{
  const state=await fixture(page);await login(page);await page.goto('/app/members');await expect(page).toHaveURL(/\/app\/settings\/members$/);
  await expect(page.getByText('Invitations are recorded, but no email is sent and accepting an invite is not available yet.')).toBeVisible();
- await page.getByLabel('Email',{exact:true}).fill('new@example.test');await page.getByLabel('Invitation role').selectOption('viewer');await page.getByRole('button',{name:'Record invitation'}).click();
+ await page.getByRole('button',{name:'Invite Member',exact:true}).click();await page.getByLabel('Email',{exact:true}).fill('new@example.test');await page.getByLabel('Invitation role').selectOption('viewer');await page.getByRole('button',{name:'Record invitation'}).click();
  await expect(page.getByText('Invitation recorded. No email has been sent.')).toBeVisible();expect(state.changes[0]).toEqual({method:'POST',body:{email:'new@example.test',role:'viewer'}});
  const role=page.getByLabel('Role for Teammate');await role.selectOption('admin');await expect(page.getByRole('dialog')).toContainText('change role to admin');
  const close = await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).boundingBox();expect(close?.height).toBeGreaterThanOrEqual(44);expect(close?.width).toBeGreaterThanOrEqual(44);
  await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(role).toBeFocused();expect(state.changes).toHaveLength(1);
  await role.selectOption('admin');await page.getByRole('button',{name:'Confirm role change'}).click();await expect(role).toHaveValue('admin');
- await page.getByRole('button',{name:'Remove Teammate'}).click();await page.getByRole('button',{name:'Confirm removal'}).click();await expect(page.getByText('Teammate',{exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Current members'})).toBeFocused();
+ await page.getByRole('button',{name:'Remove Teammate'}).click();await page.getByRole('button',{name:'Confirm removal'}).click();await expect(page.getByText('Teammate',{exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Active Members'})).toBeFocused();
  await page.getByRole('button',{name:'Remove Workspace owner'}).click();await expect(page.getByRole('dialog')).toContainText('(this is you)');await page.getByRole('button',{name:'Confirm removal'}).click();await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Cannot remove or demote the last owner');
 });
 test('admin has read-only members and real audit labels, UTC and limit',async({page})=>{
  const state=await fixture(page,'admin');await login(page);await page.goto('/app/settings/members');await expect(page.getByText('Your membership list is read-only.',{exact:false})).toBeVisible();
- await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);await expect(page.getByLabel('Role for Teammate')).toHaveCount(0);await page.getByLabel('Workspace',{exact:true}).click();await expect(page.getByRole('menuitem',{name:'Create Workspace'})).toHaveCount(0);await page.keyboard.press('Escape');
+ await expect(page.getByRole('button',{name:'Invite Member'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);await expect(page.getByLabel('Role for Teammate')).toHaveCount(0);await page.getByLabel('Workspace',{exact:true}).click();await expect(page.getByRole('menuitem',{name:'Create Workspace'})).toHaveCount(0);await page.keyboard.press('Escape');
  await page.getByRole('link',{name:'Audit',exact:true}).click();await expect(page.getByRole('table',{name:'Workspace audit events'})).toContainText('API key created');await expect(page.getByText('future.action',{exact:true})).toBeVisible();
  await expect(page.getByText('27 Nov 2026, 12:34 UTC')).toBeVisible();await page.getByLabel('Events to show').selectOption('25');await expect.poll(()=>state.audits.at(-1)).toContain('limit=25');
 });
 for(const role of ['member','viewer']) test(`${role} has identity-safe list and no audit requests`,async({page})=>{
  const state=await fixture(page,role);await login(page);await page.goto('/app/settings/members');await expect(page.getByText('Your membership list is read-only.',{exact:false})).toBeVisible();
- await expect(page.getByRole('table')).not.toContainText('owner@example.test');await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
+ await expect(page.getByRole('table')).not.toContainText('owner@example.test');await expect(page.getByRole('button',{name:'Invite Member'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
  await page.getByRole('link',{name:'Audit',exact:true}).click();await expect(page.getByText('Only workspace owners and admins can read the audit log.',{exact:false})).toBeVisible();await expect(page.getByRole('table')).toHaveCount(0);expect(state.audits).toHaveLength(0);
 });
 for(const path of ['members','audit']) test(`workspace switch clears ${path} state`,async({page})=>{
  await fixture(page);await login(page);await page.goto(`/app/settings/${path}`);
- if(path==='members') {await page.getByLabel('Email',{exact:true}).fill('unfinished@example.test');await page.getByRole('button',{name:'Remove Teammate'}).click();await page.keyboard.press('Escape');}
+ if(path==='members') {await page.getByRole('button',{name:'Invite Member',exact:true}).click();await page.getByLabel('Email',{exact:true}).fill('unfinished@example.test');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Remove Teammate'}).click();await page.keyboard.press('Escape');}
  else {await expect(page.getByText('API key created')).toBeVisible();await page.getByLabel('Events to show').selectOption('100');}
  await page.getByLabel('Workspace',{exact:true}).click();await page.getByRole('menuitem',{name:/Team/}).click();
  await expect(page.getByText(path==='members'?'No members available':'No audit events yet')).toBeVisible();
- if(path==='members') await expect(page.getByLabel('Email',{exact:true})).toHaveValue('');
+ if(path==='members'){await page.getByRole('button',{name:'Invite Member',exact:true}).click();await expect(page.getByLabel('Email',{exact:true})).toHaveValue('');}
  else await expect(page.getByLabel('Events to show')).toHaveValue('50');
 });
 test('workspace create suggests slug, reports conflict and switches after success',async({page})=>{
@@ -83,7 +83,7 @@ test('members request error is explicit and retry recovers',async({page})=>{
  await page.route(`${api}/workspaces/${w1}/members`,route=>failed?route.fulfill({status:500,json:{detail:'unavailable'}}):route.fallback());
  await login(page);await page.goto('/app/settings/members');await expect(page.locator('main').getByRole('alert')).toBeVisible();failed=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('Teammate',{exact:true})).toBeVisible();
 });
-for(const path of ['members','audit']) for(const theme of ['light','dark']) for(const width of [1280,360]) test(`${path} accessible ${theme} at ${width}`,async({page})=>{
+for(const path of ['members','audit']) for(const theme of ['light','dark']) for(const width of (path==='members'?[1280,360,320]:[1280,360])) test(`${path} accessible ${theme} at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:900});await page.addInitScript(value=>localStorage.setItem('relaymark-theme',value),theme);
  await fixture(page);await login(page);await page.goto(`/app/settings/${path}`);await expect(page.getByRole('table')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -93,7 +93,7 @@ test('self demotion refreshes shared permissions and hides management controls',
  const state=await fixture(page);
  await page.route(`${api}/workspaces/${w1}/members/${self}`,route=>{state.setRole('member');return route.fulfill({status:204});});
  await login(page);await page.goto('/app/settings/members');await page.getByLabel('Role for Workspace owner').selectOption('member');await expect(page.getByRole('dialog')).toContainText('(this is you)');
- await page.getByRole('button',{name:'Confirm role change'}).click();await expect(page.getByText('Your membership list is read-only.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Confirm role change'}).click();await expect(page.getByText('Your membership list is read-only.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Invite Member'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
 });
 test('self removal reloads workspaces and selects a remaining membership',async({page})=>{
  await fixture(page);let removed=false;
@@ -107,7 +107,7 @@ test('self removal without a remaining workspace explains access loss',async({pa
  await page.route(`${api}/workspaces/${w1}/members/${self}`,route=>{removed=true;return route.fulfill({status:204});});
  await page.route(`${api}/workspaces`,route=>removed?route.fulfill({status:404,json:{detail:'Workspace not found'}}):route.fallback());
  await login(page);await page.goto('/app/settings/members');await page.getByRole('button',{name:'Remove Workspace owner'}).click();await page.getByRole('button',{name:'Confirm removal'}).click();
- await expect(page.getByText('You no longer belong to this workspace. Select another workspace to continue.')).toBeVisible();await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
+ await expect(page.getByText('You no longer belong to this workspace. Select another workspace to continue.')).toBeVisible();await expect(page.getByRole('button',{name:'Invite Member'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Record invitation'})).toHaveCount(0);
 });
 test('audit failure is not mistaken for an empty history',async({page})=>{
  await fixture(page);let fail=true;

@@ -1,31 +1,16 @@
 'use client';
-import {PublishUsage} from './SidebarUsage';
-import {useEffect,useState,useContext} from 'react';
-import {apiClient,type WorkspaceUsage as Usage} from '../lib/api';
-import {useWorkspaceIdentity} from './WorkspaceIdentity';
+import {useConsoleUsage} from './SidebarUsage';
 import {useDemoMode} from '../lib/auth/demo-route';
 import {meterPercent,resetText,declarationLabel} from '../lib/entitlements';
 import {originLabel} from '../lib/link-attribution';
 import {Button} from './ui/button';
 export function WorkspaceUsage(){
- const demo=useDemoMode(),shared=useWorkspaceIdentity(),workspace=shared?.identity?.workspace_id;
- const [loaded,setData]=useState<{workspace:string;result:Usage}|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
- useEffect(()=>{let active=true;if(!demo&&!workspace)return;
-  apiClient.getWorkspaceUsage(workspace||'sample').then(result=>{if(active){setData({workspace:workspace||"sample",result});setError('');}}).catch(()=>{if(active){setData(null);setError('Workspace usage unavailable.');}});
-  return()=>{active=false};
- },[demo,workspace,attempt]);
- const data=loaded?.workspace===(workspace||"sample")?loaded.result:null;
- const publish=useContext(PublishUsage);
- useEffect(()=>{
-  const meter=data?.meters.find(item=>item.name==="workspace_links");
-  if(!publish || !meter)return;
-  publish({workspace:workspace||"sample",meter});
-  return ()=>publish(null);
- },[data,publish,workspace]);
- // Never display the previous workspace's meters while switching.
+ const demo=useDemoMode();
+ const {data,failed,retry}=useConsoleUsage();
+ const error=failed?'Workspace usage unavailable.':'';
  return <section id="usage" aria-label="Workspace usage" className="space-y-4">
  <h2 className="text-xl font-semibold">Workspace usage {demo&&<span>— Sample</span>}</h2>
- {error?<div role="alert">{error}<Button variant="outline" onClick={()=>setAttempt(v=>v+1)}>Retry usage</Button></div>:!data?<p className="screen-loading" role="status">Loading usage…</p>:<>
+ {error?<div role="alert">{error}<Button variant="outline" onClick={retry}>Retry usage</Button></div>:!data?<p className="screen-loading" role="status">Loading usage…</p>:<>
  <p>Plan: {data.plan.id} ({data.plan.status}). Daily limits apply to the caller across workspaces; keys use their owner’s allowance.</p>
  <div className="grid gap-4 sm:grid-cols-2">{data.meters.map(m=><article key={m.name} className="min-w-0 space-y-2 rounded-xl border bg-card p-4">
  <h3 className="font-semibold">{m.name.replaceAll('_',' ')}</h3><p>{m.used??'Unavailable'} / {m.limit} {m.unit}</p>

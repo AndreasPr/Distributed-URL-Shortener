@@ -2,6 +2,10 @@
 
 Inspected 2026-11-19. Planning only: no production frontend/backend changes. The prototype was already staged on the requested branch. No prototype packages were installed or executed. Paths below are relative to `docs/design-reference/src` unless stated otherwise.
 
+## Console port status, Run 3
+
+Bio, Analytics, MCP, API keys, Members and Account now use the reference page blocks with real application actions. Settings and MCP share the console's active-workspace usage read with the sidebar. See [the console comparison](design-fidelity-final-report.md) for the six page mappings, visual differences and verification. Earlier planning rows describe the original inventory.
+
 ## Build and scanning boundary
 
 Backend Docker excludes docs plus an explicit design-reference rule. Frontend Docker builds from frontend/; the Vercel project must retain Root Directory frontend (see hosting runbook). Root .vercelignore also excludes the prototype for root uploads. Next, ESLint, tsc, Node tests and Playwright run inside frontend and cannot discover this sibling directory through their current entry points. Make lint/typecheck target app/ and eval/; pytest testpaths is tests. Explicit Black/isort/Flake8/mypy/pytest exclusions defend recursive discovery. No global pre-commit exclusion or Gitleaks allowlist was added. Do not import prototype files into frontend or change the Vercel root. Cloud dashboard configuration was not inspected live.

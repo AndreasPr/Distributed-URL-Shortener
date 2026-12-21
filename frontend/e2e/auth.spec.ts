@@ -105,9 +105,12 @@ test("account is accessible and sign out clears the session", async ({
 }) => {
   await login(page);
   await page.goto("/account");
+  await page.getByRole("button", {name:"Delete Account", exact:true}).click();
   await expect(
     page.getByRole("button", { name: "Delete account", exact: true }),
   ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(
     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze())
       .violations,

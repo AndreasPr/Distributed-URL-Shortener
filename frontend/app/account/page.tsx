@@ -9,6 +9,8 @@ import { SettingsNav } from "../../components/SettingsNav";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "../../components/ui/dialog";
+import { AlertTriangle, FileJson, ShieldAlert, Trash2, UserCheck } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../components/ui/card";
 
 export default function Account() {
   const shared = useWorkspaceIdentity();
@@ -18,6 +20,7 @@ export default function Account() {
   const [confirmation, setConfirmation] = useState("");
   const [message, setMessage] = useState("");
   const [globalOpen, setGlobalOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const local = process.env.NEXT_PUBLIC_LOCAL_AUTH === "true";
   useEffect(() => {
@@ -56,10 +59,17 @@ export default function Account() {
     <SettingsNav />
     <h2 className="text-lg font-bold">Account</h2>
     <p role="status" aria-live="polite">{message || shared?.error}</p>
-    <section aria-labelledby="profile-title" className="rounded-xl border bg-card p-5 space-y-4">
-      <h2 id="profile-title" className="text-xl font-semibold">Profile</h2>
-      <p className="break-all">{email} · {identity?.role} · {identity ? (identity.email_verified ? "Email verified" : "Email not verified") : (shared?.error ? "Verification status unavailable — cannot reach the API." : "Checking email verification…")}</p>
-      <form className="space-y-3" onSubmit={async event => {
+    <section aria-label="Profile">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span>Developer Profile Details</span>
+          </CardTitle>
+          <CardDescription>Manage your display name and check your account details.</CardDescription>
+        </CardHeader>
+        <CardContent>
+      <form className="space-y-4 max-w-xl" onSubmit={async event => {
         event.preventDefault();
         try {
           const { error } = await browserAuth().auth.updateUser({ data: { display_name: name } });
@@ -67,15 +77,36 @@ export default function Account() {
           setMessage("Profile saved. Display names never grant permissions.");
         } catch (error) { setMessage((error as Error).message); }
       }}>
+            <div className="flex items-center gap-4 pb-2">
+              <UserCheck aria-hidden className="w-14 h-14 shrink-0 rounded-full p-3 border border-slate-300 dark:border-white/20" />
+              <div className="space-y-0.5 min-w-0 break-all">
+                <p className="font-semibold text-xs text-slate-900 dark:text-slate-100">{name}</p>
+                <p className="text-[11px] text-muted-foreground font-mono">User ID: {identity?.user_id}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
         <label htmlFor="display-name">Display name</label>
         <Input id="display-name" maxLength={200} value={name} onChange={event => setName(event.target.value)} disabled={local} />
+              </div>
+              <label>Primary Account Email<Input type="email" value={email} readOnly /></label>
+            </div>
+      <p className="break-all">{email} · {identity?.role} · {identity ? (identity.email_verified ? "Email verified" : "Email not verified") : (shared?.error ? "Verification status unavailable — cannot reach the API." : "Checking email verification…")}</p>
         <Button disabled={local}>Save profile</Button>
       </form>
+        </CardContent>
+      </Card>
     </section>
-    <section aria-labelledby="export-title" className="rounded-xl border bg-card p-5 space-y-3">
-      <h2 id="export-title" className="text-xl font-semibold">Data export</h2>
-      <p>Download your application data as JSON.</p><Button onClick={exportData}>Export my data</Button>
-    </section>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileJson className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Export Personal Data</span>
+          </CardTitle>
+          <CardDescription>Download your application data as JSON.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4"><Button onClick={exportData}>Export my data</Button></CardContent>
+      </Card>
     <section aria-labelledby="sessions-title" className="rounded-xl border bg-card p-5 space-y-3">
       <h2 id="sessions-title" className="text-xl font-semibold">Sessions</h2>
       <p>Global sign-out revokes refresh sessions. Already issued access tokens can remain valid until expiry.</p>
@@ -91,12 +122,29 @@ export default function Account() {
         </Dialog>
       </div>
     </section>
-    <section aria-labelledby="danger-title" className="rounded-xl border border-destructive bg-card p-5 space-y-3">
-      <h2 id="danger-title" className="text-xl font-semibold">Danger zone</h2>
-      <h3 className="text-base font-semibold">Delete application account</h3>
-      <p>Disables your Relaymark account, owned links and keys immediately.
+      <div className="p-6 rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 space-y-4">
+        <div>
+          <h3 className="font-bold text-base text-rose-950 dark:text-rose-100 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span>Danger Zone: Delete Account</span>
+          </h3>
+          <p className="text-xs text-rose-800 dark:text-rose-300 mt-1 max-w-2xl">
+      Disables your Relaymark account, owned links and keys immediately.
         Your profile and links are purged after 30 days when cleanup runs.
         Transfer ownership first if you are the last owner of a shared workspace. Your Supabase identity is not deleted.</p>
+        </div>
+        <Dialog open={deleteOpen} onOpenChange={open => {setDeleteOpen(open); setConfirmation("");}}>
+          <DialogTrigger asChild><Button variant="destructive"><Trash2 />Delete Account</Button></DialogTrigger>
+          <DialogContent data-design="v2" className={designFont.variable}>
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <ShieldAlert className="w-4 h-4" />
+                </div>
+                <div>
+                  <DialogTitle>Confirm account deletion</DialogTitle>
+                  <DialogDescription>This disables your Relaymark account, links and keys immediately.</DialogDescription>
+                </div>
+              </div>
       <label htmlFor="delete-confirmation">Type DELETE to confirm</label>
       <Input id="delete-confirmation" value={confirmation} onChange={event => setConfirmation(event.target.value)} />
       <Button variant="destructive" disabled={confirmation !== "DELETE"} onClick={async () => {
@@ -104,8 +152,10 @@ export default function Account() {
           await realClient.deleteAccount();
           if (!local) await signOut("global");
           location.assign(new URL("/login", location.origin).href);
-        } catch (error) { setMessage((error as Error).message); }
+        } catch (error) { setDeleteOpen(false); setConfirmation(""); setMessage((error as Error).message); }
       }}>Delete account</Button>
-    </section>
+          </DialogContent>
+        </Dialog>
+      </div>
   </main>;
 }

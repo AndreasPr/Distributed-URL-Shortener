@@ -1,3 +1,58 @@
+# Console fidelity, Run 3
+
+I used the JSX in `docs/design-reference/src/pages/app/` as the source for the six ports. The file names below are relative to that folder. The comparison is informational. No tolerance or snapshot changed.
+
+## Shared console
+
+The shell reads the selected workspace's existing usage response once per selection and shares it with Settings and MCP. An explicit retry can repeat a failed read. Missing or invalid figures hide the meter. The cache lasts for the current selection in the mounted shell, so counts can age until a switch or reload. Links used replaces unmeasured monthly redirects (1). Console, fixed sidebar and the existing profile placement follow the approved shell contract (4). Sample labels, permissions, errors, empty states and real navigation remain (4). The prototype state simulator would fabricate request states (1). Local components, keyboard handling, readable contrast and scroll containment replace incompatible controls and styling (3).
+
+## Reference blocks and deviations
+
+| Reference → route | Copied structure, classes and icons | Real binding and retained differences |
+| --- | --- | --- |
+| BioPage.tsx → /app/bio | Studio heading, seven/five column grid, profile identity card, button rows and mobile mockup frame | Profile, theme, ordered links and preview use the editor and public renderer (4). Keyboard reorder remains (3). Keep draft, publish, unpublish, deletion, counts and approximate views (4). No stock avatar (3), unsupported social fields (2) or edge claims (1). |
+| AnalyticsPage.tsx → /analytics | Heading, range controls, panel, legend and inline SVG grid, blue line and points | Per-link timestamps drive local calendar windows of 7, 30 and 90 days (4). Keep the code selector and real counts (4) and accessible value table (3). Omit unsupported custom and sub-day controls, geography, workspace rankings and agent breakdown (2) and simulated latency (1). No new library. Detail keeps its original chart. |
+| McpPage.tsx → /app/mcp | Bot header, one-to-two card columns, setup panel and Zap manifest table | Existing configuration, manifest, scopes and access replace sample definitions (4). Workspace creation origins replace invented invocation numbers (1). The existing Not built yet note covers unsupported interactivity (2). Keyboard users can focus the scrolling table (3). |
+| settings/KeysPage.tsx → /app/keys | Token heading, Generate New Key trigger, table headings, identifiers and action slots | Real prefixes, scopes, status and dates plus create, copy once and revoke (4). Never present a prefix as a reusable secret (3). No unsupported environment or per-key allowance (2). |
+| settings/MembersPage.tsx → /app/settings/members | Members heading, invite dialog, active and pending table cards | Real roles, join dates, ownership checks and removal confirmations (4). Missing identities stay undisclosed (3). Invitations are recorded without claiming delivery (1). No unsupported resend, revoke or seat controls (2). |
+| settings/AccountPage.tsx → /account | UserCheck profile header and grid, FileJson export card, rose danger panel and ShieldAlert confirmation | Existing display-name update, identity, export, session actions, typed confirmation and actual purge terms (4). Read-only email and no avatar editor (2). Local icon replaces external photo (3). No unsupported compliance or permanent deletion claim (1). |
+
+## Browser coverage
+
+All paths below are in `frontend/e2e/`.
+
+- `app-fidelity.spec.ts` allows the one shared usage read alongside the existing dashboard requests.
+- `entitlements.spec.ts` checks sharing across navigation, missing figures and workspace changes, and follows the new key and invite triggers.
+- `bio.spec.ts` covers the editor at phone width and both themes alongside editing and publishing.
+- `analytics-detail.spec.ts` tests ranges and checks the standalone SVG while preserving detail chart checks.
+- `agent-attribution.spec.ts` checks shared usage on the manifest page alongside tools and origins.
+- `account-keys.spec.ts` follows the key trigger and new focus heading, opens the deletion dialog and checks the profile update payload. Secret handling and global sign-out still have their own checks.
+- `members-audit.spec.ts` opens and closes the owner invitation dialog, checks visibility after switching workspaces and exercises the new heading and narrow layout.
+- `auth.spec.ts` opens the deletion confirmation before its disabled-state assertion and dismisses it before testing sign-out.
+
+- `readiness.spec.ts` still requires a visible Bio preview heading, now named Live Mobile Mockup. The first full pass caught a lost heading, restored as an h2.
+
+## Local measurement
+
+Before uses the retained merge-base gallery from PR #126 (`3829fda`). After uses this branch. See the ignored `fidelity-gallery/run3-before/` and `fidelity-gallery/run3-after/` directories for side-by-side PNGs and raw measurements. Each page has light and dark captures at 1440×900 and 390×844. The harness compares demo Bio, Analytics and MCP and signed-in settings fixtures. Values are before → after. View is mean masked first-viewport difference, strip is mean matched-strip difference. A dash means no matching strips. Counts sum all four variants. Unpaired elements are excluded from scores.
+
+| Screen | View % | Strip % | Paired strips | Unpaired strips | Within | Outside | Unpaired boxes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bio | 27.01 → 21.87 | — → — | 0 → 0 | 20 → 20 | 7 → 8 | 75 → 76 | 262 → 320 |
+| Analytics | 50.66 → 40.79 | — → — | 0 → 0 | 32 → 32 | 7 → 8 | 35 → 52 | 350 → 340 |
+| MCP | 46.22 → 46.48 | — → — | 0 → 0 | 28 → 28 | 7 → 8 | 35 → 52 | 398 → 400 |
+| Keys | 42.18 → 40.23 | 50.05 → 50.05 | 4 → 4 | 24 → 16 | 9 → 9 | 63 → 75 | 306 → 294 |
+| Members | 33.34 → 35.16 | 50.05 → 50.05 | 4 → 4 | 20 → 16 | 9 → 9 | 59 → 75 | 360 → 336 |
+| Account | 23.11 → 19.86 | 50.05 → 73.06 | 4 → 8 | 32 → 24 | 9 → 13 | 59 → 79 | 316 → 300 |
+
+I would call Bio and Account close in their main card arrangement, with visible differences in preview styling, session controls and profile fields. Keys and Members match the header and table slots, but the local gallery has empty tables against populated reference rows. Their populated interactions are exercised separately in Playwright. Analytics matches the chart treatment, with different selector, series and lower panels. MCP matches the grid and manifest layout, with different attribution and setup card heights. None is a complete visual match. View differences increased for Members and MCP. Box failures rose on every page and the matcher leaves many elements unpaired. These results do not establish pixel parity.
+
+## Verification excerpts
+
+Baseline and final lint and TypeScript exited 0. Both unit runs printed `# pass 109` and `# fail 0`. Both initial production builds exited 1 with Next.js 16.4.3 SecurityFatalError. The unchanged repeats exited 0. No dependency change or advisory remediation. The clean-copy frontend gate also passed before the final preview heading correction.
+
+Baseline Playwright printed `258 passed (1.6m)`, one skipped. A focused intermediate run found a stale Recharts assertion and non-keyboard-scrollable MCP table. The first full pass printed 262 passed, one failed (Bio heading) and one skipped. After the heading fix the production suite printed `263 passed (1.5m)`, one skipped. The injected error-boundary test printed `1 passed (3.6s)` in its own disposable build before the heading correction. No snapshot files changed. Local fixtures do not verify live accounts or production data.
+
 # Console fidelity, Run 2b
 
 Baseline `4f9e398` (PR #125). This section supersedes the ordinal strip

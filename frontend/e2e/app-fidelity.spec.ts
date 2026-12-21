@@ -82,7 +82,8 @@ for (const origins of [
         ).toContainText(rows.at(-1)!.short_code);
       expect(requests.filter((p) => p === "/urls")).toHaveLength(1);
       expect(speculative).toEqual([]);
-      expect([...new Set(requests)].sort()).toEqual(["/health", "/urls"]);
+      expect(requests.filter(path=>/^\/workspaces\/[^/]+\/usage$/.test(path))).toHaveLength(1);
+      expect([...new Set(requests)].sort()).toEqual(["/health", "/urls",expect.stringMatching(/^\/workspaces\/[^/]+\/usage$/)]);
     },
   );
 }

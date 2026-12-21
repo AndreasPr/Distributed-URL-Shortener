@@ -198,7 +198,7 @@ test("non-public screens remain noindex", async ({ page }) => {
       page.locator("meta[name=robots]").first(),
       path,
     ).toHaveAttribute("content", /noindex/);
-    if (path === "/app/bio") await expect(page.getByRole("heading", { name: "Live preview" })).toBeVisible();
+    if (path === "/app/bio") await expect(page.getByRole("heading", { name: "Live Mobile Mockup" })).toBeVisible();
     await expect(page.locator("h1"), path).toHaveCount(1);
     await expect(
       page.locator('a[href="#main-content"],a[href="#public-content"]').first(),
