@@ -41,11 +41,13 @@ test('badges, all filters, detail and immutable viewer presentation',async({page
  await page.unrouteAll({behavior:'wait'});
 });
 test('MCP viewer manifest, private config copy, real counts and unavailable capabilities',async({page,context})=>{
+ let reads=0;page.on("request",r=>{if(r.method()==="GET"&&r.url().endsWith("/usage"))reads++});
  await fixture(page,true);await context.grantPermissions(['clipboard-read','clipboard-write']);
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'AI Agent MCP',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Model Context Protocol (MCP) Server',exact:true})).toBeVisible();
  for(const tool of tools)await expect(page.getByRole('heading',{name:tool.name,exact:true})).toBeVisible();
  const counts=page.getByRole('region',{name:'Creation attribution'});await expect(counts.locator('dd')).toHaveText(['10','4','3','2']);
+ expect(reads).toBe(1);
  await expect(page.getByText('Not built yet',{exact:true})).toHaveCount(1);
  await expect(page.getByText(/There is no browser simulator/)).toBeVisible();
  await page.getByRole('button',{name:'Copy code',exact:true}).click();
