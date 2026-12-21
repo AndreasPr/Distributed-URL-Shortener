@@ -32,10 +32,10 @@ export async function Features() {
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
               <Code2 className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
               Section 01 · Developer API
             </span>
           </div>
@@ -119,10 +119,10 @@ export async function Features() {
         </div>
         <div className="space-y-4 order-1 lg:order-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-success-surface dark:bg-success-surface/40 border border-success dark:border-success/40 flex items-center justify-center text-success">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <BarChart3 className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-success uppercase tracking-wider">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
               Section 02 · Click Telemetry
             </span>
           </div>
@@ -152,10 +152,10 @@ export async function Features() {
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
               <Webhook className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+            <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
               Section 03 · Event processing
             </span>
           </div>
@@ -202,10 +202,10 @@ export async function Features() {
         </div>
         <div className="space-y-4 order-1 lg:order-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
               <Bot className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
               Section 04 · Autonomous Agents
             </span>
           </div>
@@ -244,10 +244,10 @@ export async function Features() {
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-danger-surface dark:bg-danger-surface/40 border border-destructive dark:border-destructive/40 flex items-center justify-center text-destructive">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
               <Shield className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-destructive uppercase tracking-wider">
+            <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
               Section 05 · Security & Governance
             </span>
           </div>
@@ -316,10 +316,10 @@ export async function Features() {
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-warning-surface dark:bg-warning-surface/40 border border-warning dark:border-warning/40 flex items-center justify-center text-warning">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center text-amber-600 dark:text-amber-400">
               <Activity className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-warning uppercase tracking-wider">
+            <span className="text-xs font-semibold text-amber-800 dark:text-amber-400 uppercase tracking-wider">
               Section 06 · Observability
             </span>
           </div>
