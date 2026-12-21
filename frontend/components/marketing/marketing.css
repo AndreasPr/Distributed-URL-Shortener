@@ -1,11 +1,12 @@
 [data-design="v2"].marketing {
   --v2-radius-panel: 0.5rem;
   --v2-radius-control: 0.5rem;
-  background: var(--background);
+  background: white;
   color: var(--foreground);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+.dark [data-design="v2"].marketing { background: #07080c; }
 .marketing :is(a:not(.sr-only), button, input) {
   min-height: 44px;
 }
@@ -14,8 +15,9 @@
   display: inline-flex;
   align-items: center;
 }
-.marketing footer a {
-  width: 100%;
+.marketing footer a:not(.sr-only) {
+  min-height: 0;
+  display: inline;
 }
 .marketing .session {
   width: 6rem;
@@ -61,7 +63,7 @@
 .marketing .example > section {
   padding: 0;
   overflow: hidden;
-  background: var(--terminal);
+  background: #0a0b12;
   color: var(--paper);
   border-color: var(--terminal-border);
   font:
@@ -69,7 +71,7 @@
     monospace;
 }
 .marketing .example > section > div {
-  background: var(--terminal-code);
+  background: #171923;
   padding: 0 0.875rem;
   color: var(--terminal-muted);
 }
