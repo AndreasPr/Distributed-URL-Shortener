@@ -23,8 +23,13 @@ test("developer samples support arrow navigation", async ({ page }) => {
   await page.goto("/developers");
   const tabs = page.getByRole("tablist", { name: "Request examples" });
   await tabs.getByRole("tab", { name: /curl/i }).focus();
-  for (const text of ["create_short_url", "fetch(", "urllib.request"]) {
+  for (const [language, text] of [
+    ["JSON", "create_short_url"],
+    ["JavaScript", "fetch("],
+    ["Python", "urllib.request"],
+  ]) {
     await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tabpanel")).toContainText(language);
     await expect(page.getByRole("tabpanel")).toContainText(text);
   }
 });
@@ -33,6 +38,7 @@ test("documentation topics move keyboard focus into the article", async ({
   page,
 }) => {
   await page.goto("/docs");
+  await expect(page.locator("#quickstart pre")).toHaveCount(2);
   const nav = page.getByRole("navigation", { name: "Documentation" });
   await nav.getByRole("link", { name: /Rate Limits/ }).press("Enter");
   await expect(page.locator("#rate-limits")).toBeFocused();
@@ -49,6 +55,14 @@ test("QR actions copy the input and disable on invalid input", async ({
   await page.goto("/qr-codes");
   const field = page.getByLabel("Destination URL");
   await field.fill("https://example.org/print");
+  const svg = await page
+    .getByRole("button", { name: "Download SVG" })
+    .boundingBox();
+  const png = await page
+    .getByRole("button", { name: "Download PNG" })
+    .boundingBox();
+  expect(svg!.width).toBeGreaterThan(png!.width);
+  expect(svg!.y).toBeLessThan(png!.y);
   await page.getByRole("button", { name: "Copy address" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     "https://example.org/print",
