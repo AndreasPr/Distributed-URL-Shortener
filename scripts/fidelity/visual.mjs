@@ -124,23 +124,64 @@ img,svg,canvas,video,picture { filter:brightness(0) opacity(.18) !important; }
 
 export async function captureVisual(page, id) {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  const boxes = await page.evaluate(inspect);
-  const media = page.locator("img,svg,canvas,video,picture");
-  const png = await page.screenshot({
-    fullPage: true,
-    animations: "disabled",
-    style: mask,
-    mask: [media],
-    maskColor: "#94a3b8",
+  // Hide only notices in measurement captures. Restore them for state shots.
+  const hide = await page.addStyleTag({
+    content: `[aria-label="Service status"], [aria-label="Demo mode"],
+      [aria-label="Cookie notice" i], [aria-label="Cookie consent" i],
+      #cookie-banner, [data-cookie-banner] { display:none !important }`,
   });
-  return { boxes, png, id };
+  try {
+    const boxes = await page.evaluate(inspect);
+    const strips = await page.evaluate(() => {
+      const visible = (el) =>
+        el.getBoundingClientRect().height > 0 &&
+        el.getBoundingClientRect().width > 0;
+      const main = [...document.querySelectorAll("main")]
+        .filter(visible)
+        .at(-1);
+      let sections = [];
+      if (main) {
+        let container = main;
+        while (container) {
+          sections = [...container.children].filter(visible);
+          if (sections.length !== 1 || !sections[0].matches("div,article"))
+            break;
+          container = sections[0];
+        }
+      }
+      if (!sections.length) sections = [main ?? document.body];
+      // A grid of sibling cards occupies one horizontal band.
+      const bands = [];
+      for (const el of sections) {
+        const rect = el.getBoundingClientRect();
+        const top = Math.max(0, Math.round(rect.top + scrollY));
+        const bottom = Math.round(rect.bottom + scrollY);
+        const last = bands.at(-1);
+        if (last && top < last.bottom)
+          last.bottom = Math.max(last.bottom, bottom);
+        else if (bottom > top) bands.push({ top, bottom });
+      }
+      return bands;
+    });
+    const options = {
+      animations: "disabled",
+      style: mask,
+      mask: [page.locator("img,svg,canvas,video,picture")],
+      maskColor: "#94a3b8",
+    };
+    const viewport = await page.screenshot(options);
+    const png = await page.screenshot({ ...options, fullPage: true });
+    return { boxes, png, id, strips, viewport };
+  } finally {
+    await hide.evaluate((el) => el.remove());
+  }
 }
 
 export async function compareVisual(browser, ref, app, id) {
   const sheet = await browser.newPage();
   try {
     const { png, ...pixels } = await sheet.evaluate(
-      async (files) => {
+      async ({ files, bands, views }) => {
         const images = await Promise.all(
           files.map(async (data) => {
             const image = new Image();
@@ -187,8 +228,56 @@ export async function compareVisual(browser, ref, app, id) {
             heat.data[j + 3] = 255;
           }
         ctx.putImageData(heat, 0, 0);
+        function score(left, right, first, second) {
+          const h = Math.max(
+            first.bottom - first.top,
+            second.bottom - second.top,
+          );
+          let diff = 0;
+          for (let y = 0; y < h; y++) {
+            const l = first.top + y,
+              r = second.top + y;
+            if (l >= first.bottom || r >= second.bottom) {
+              diff += width;
+              continue;
+            }
+            for (let x = 0; x < width; x++)
+              if (left[l * width + x] !== right[r * width + x]) diff++;
+          }
+          return (100 * diff) / (width * h);
+        }
+        const strips = bands[0]
+          .slice(0, bands[1].length)
+          .map((band, i) => score(a, b, band, bands[1][i]));
+        const viewportPixels = await Promise.all(
+          views.map(async (data) => {
+            const image = new Image();
+            image.src = "data:image/png;base64," + data;
+            await image.decode();
+            const view = document.createElement("canvas");
+            view.width = image.width;
+            view.height = image.height;
+            const context = view.getContext("2d");
+            context.drawImage(image, 0, 0);
+            return new Uint32Array(
+              context.getImageData(0, 0, view.width, view.height).data.buffer,
+            );
+          }),
+        );
+        const [v, w] = viewportPixels;
+        if (v.length !== w.length) throw Error("Viewport sizes differ");
+        const viewport =
+          (100 * v.reduce((n, p, i) => n + Number(p !== w[i]), 0)) / v.length;
         return {
           png: canvas.toDataURL().split(",")[1],
+          viewport,
+          strips,
+          bands,
+          mean: strips.length
+            ? strips.reduce((s, n) => s + n, 0) / strips.length
+            : null,
+          worst: strips.length ? Math.max(...strips) : null,
+          unpaired: Math.abs(bands[0].length - bands[1].length),
           different,
           width,
           height,
@@ -196,12 +285,17 @@ export async function compareVisual(browser, ref, app, id) {
           grid: grid.map((row) => row.map((c) => (100 * c.diff) / c.n)),
         };
       },
-      [ref.png, app.png].map((b) => b.toString("base64")),
+      {
+        files: [ref.png, app.png].map((b) => b.toString("base64")),
+        bands: [ref.strips, app.strips],
+        views: [ref.viewport, app.viewport].map((b) => b.toString("base64")),
+      },
     );
-    await writeFile(
-      new URL(id + "-heat.png", output),
-      Buffer.from(png, "base64"),
-    );
+    if (id)
+      await writeFile(
+        new URL(id + "-heat.png", output),
+        Buffer.from(png, "base64"),
+      );
     return {
       id,
       pixels,

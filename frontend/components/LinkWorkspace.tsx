@@ -10,18 +10,27 @@ import { apiClient, type URLEntry } from "../lib/api";
 import { designFont } from "../lib/design-font";
 import { linkStats } from "../lib/link-dates";
 import { Card } from "./ui/card";
-import { StatCard } from "./ui/stat-card";
+import {
+  Activity,
+  BarChart3,
+  Bot,
+  SlidersHorizontal,
+  Link2,
+  Plus,
+  Zap,
+} from "lucide-react";
+import ShortenForm from "./ShortenForm";
 import { Onboarding } from "./Onboarding";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { useLinkActions } from "./LinkActions";
-import URLTable from "./URLTable";
+import URLTable, { ImportAction } from "./URLTable";
 export default function LinkWorkspace({
   overview = false,
 }: {
   overview?: boolean;
 }) {
   const shared = useWorkspaceIdentity();
-  const { setCodes, create } = useLinkActions();
+  const { setCodes, create, openUtm, workspaceName, plan } = useLinkActions();
   const demo = useDemoMode();
   const router = useRouter(),
     pathname = usePathname(),
@@ -114,6 +123,8 @@ export default function LinkWorkspace({
       window.removeEventListener("links-changed", refresh);
     };
   }, [reload, overview]);
+  const canCreate =
+    demo || (!!shared?.identity && shared.identity.role !== "viewer");
   const stats = linkStats(urls, now);
   useEffect(() => {
     setCodes(error || loading ? [] : urls.map((row) => row.short_code));
@@ -132,20 +143,62 @@ export default function LinkWorkspace({
   return (
     <main data-design="v2" className={designFont.variable}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
-          <h1
-            data-overview={overview}
-            className="text-xl font-bold tracking-tight"
-          >
-            {overview ? "Dashboard" : "Links"}
-          </h1>
-          {demo && <span>Sample</span>}
-          {(demo ||
-            (shared?.identity && shared.identity.role !== "viewer")) && (
-            <Button onClick={create} aria-label="Create link">
-              Create link
-            </Button>
-          )}
+        <div
+          className={
+            overview
+              ? "rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] p-4 sm:p-5 shadow-xs space-y-3"
+              : ""
+          }
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h1
+                data-overview={overview}
+                className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-tight"
+              >
+                {overview ? "Workspace Dashboard" : "Short Links Management"}
+                {!overview && !error && !loading && (
+                  <span className="rounded-md bg-muted px-2 py-1 text-xs font-mono">
+                    {urls.length} loaded
+                  </span>
+                )}
+                {overview && (demo || plan) && (
+                  <span className="text-[10px] px-1.5 py-0.5 font-medium rounded bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50 font-mono">
+                    {demo ? "Sample" : plan?.toUpperCase()}
+                  </span>
+                )}
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Links and creation sources for <strong>{workspaceName}</strong>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {overview && (
+                <Button asChild variant="outline" size="sm">
+                  <Link prefetch={false} href={linkPath}>
+                    <Link2 aria-hidden size={14} />
+                    Browse All Links
+                  </Link>
+                </Button>
+              )}
+              {!overview && canCreate && (
+                <>
+                  <Button variant="outline" size="sm" onClick={openUtm}>
+                    <SlidersHorizontal aria-hidden size={14} />
+                    UTM Builder
+                  </Button>
+                  <ImportAction reload={() => void reload()} />
+                </>
+              )}
+              {canCreate && (
+                <Button data-create-link="" size="sm" onClick={create}>
+                  <Plus aria-hidden size={14} />
+                  {overview ? "New Short Link" : "Create Short Link"}
+                </Button>
+              )}
+            </div>
+          </div>
+          {overview && canCreate && <ShortenForm quick />}
         </div>
         {!demo && shared?.identity?.role === "viewer" && (
           <p role="status">
@@ -161,23 +214,127 @@ export default function LinkWorkspace({
             >
               {(
                 [
-                  ["Clicks on listed links", stats.clicks],
-                  ["Links shown", stats.links],
-                  ["Links expiring soon", stats.expiring],
-                  ["Agent-created links (loaded)", agents],
+                  [
+                    "Clicks on listed links",
+                    stats.clicks,
+                    BarChart3,
+                    "text-blue-600 dark:text-blue-400",
+                  ],
+                  [
+                    "Active Short Links",
+                    urls.filter((row) => !row.archived_at).length,
+                    Link2,
+                    "text-emerald-600 dark:text-emerald-400",
+                  ],
+                  [
+                    "Links expiring soon",
+                    stats.expiring,
+                    Zap,
+                    "text-amber-600 dark:text-amber-400",
+                  ],
+                  [
+                    "Agent-created links (loaded)",
+                    agents,
+                    Bot,
+                    "text-indigo-600 dark:text-indigo-400",
+                  ],
                 ] as const
-              ).map(([title, value]) => (
-                <StatCard
+              ).map(([title, value, Icon, color]) => (
+                <Card
                   key={title}
-                  title={title}
-                  value={loading ? "…" : error ? "Unavailable" : String(value)}
-                  description={
-                    (demo ? "Sample · " : "") +
-                    (title === "Links expiring soon" ? "Next 7 days · " : "") +
-                    (error || loading ? "Loaded links" : subset)
-                  }
-                />
+                  className="flex flex-col justify-between p-5 gap-0"
+                >
+                  <div className="flex items-center justify-between gap-1 text-muted-foreground">
+                    <h2 className="text-xs font-medium tracking-tight">
+                      {title}
+                    </h2>
+                    <Icon aria-hidden className={"size-4 shrink-0 " + color} />
+                  </div>
+                  <div
+                    data-slot="card-content"
+                    className="mt-3 text-2xl font-bold font-mono tabular-nums tracking-tight"
+                  >
+                    {loading ? "…" : error ? "Unavailable" : value}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {demo && "Sample · "}
+                    {title === "Links expiring soon" && "Next 7 days · "}
+                    {title === "Active Short Links" && "Not archived · "}
+                    {error || loading ? "Loaded links" : subset}
+                  </p>
+                </Card>
               ))}
+            </section>
+            <section
+              className="rounded-xl border bg-card p-5 shadow-xs"
+              aria-label="Redirect traffic and agent attribution"
+            >
+              <h2 className="flex items-center gap-2 text-base font-semibold">
+                <Activity className="size-4 text-primary" aria-hidden />
+                Redirect Traffic &amp; Agent Attribution
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Monthly workspace traffic and agent invocation history are
+                unavailable.
+              </p>
+              <div className="grid gap-5 mt-5 md:grid-cols-3">
+                <div className="md:col-span-2">
+                  <p className="text-xs text-muted-foreground mb-3">
+                    Creation source ·{" "}
+                    {loading || error ? "Loaded links" : subset}
+                  </p>
+                  <ul className="space-y-2 text-xs">
+                    {(["human", "api", "agent", "unknown"] as const).map(
+                      (origin, index) => {
+                        const count = urls.filter(
+                          (row) => (row.created_via ?? "unknown") === origin,
+                        ).length;
+                        const color = [
+                          "bg-blue-600",
+                          "bg-emerald-600",
+                          "bg-indigo-500",
+                          "bg-slate-500",
+                        ][index];
+                        return (
+                          <li
+                            key={origin}
+                            className="grid grid-cols-[8rem_1fr_auto] items-center gap-3"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={"size-2 rounded-full " + color}
+                              />
+                              {
+                                ["Human", "API", "Agent (reported)", "Unknown"][
+                                  index
+                                ]
+                              }
+                            </span>
+                            <span className="rounded-full h-2 bg-muted overflow-hidden">
+                              <span
+                                className={"block h-full " + color}
+                                style={{
+                                  width:
+                                    loading || error || !urls.length
+                                      ? "0%"
+                                      : (100 * count) / urls.length + "%",
+                                }}
+                              />
+                            </span>
+                            <span className="font-mono">
+                              {loading || error ? "—" : count}
+                            </span>
+                          </li>
+                        );
+                      },
+                    )}
+                  </ul>
+                </div>
+                <div className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground flex items-center">
+                  Open an individual link for its click history. Agent labels
+                  are self-reported.
+                </div>
+              </div>
             </section>
             <div className="grid gap-6 lg:grid-cols-3">
               <section
@@ -232,7 +389,7 @@ export default function LinkWorkspace({
         <Card className="min-w-0 p-4 sm:p-6">
           {overview && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2>Recent URLs</h2>
+              <h2 className="text-base font-semibold">Recent Short Links</h2>
               <Link
                 className="inline-flex min-h-11 items-center text-sm font-medium underline"
                 prefetch={false}
@@ -242,7 +399,7 @@ export default function LinkWorkspace({
               </Link>
             </div>
           )}
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-4 grid gap-3 text-xs font-medium sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr] [&_input]:mt-1 [&_select]:mt-1">
             <label htmlFor="link-search">
               Search links
               <Input
@@ -262,7 +419,7 @@ export default function LinkWorkspace({
               >
                 <option value="active">Active</option>
                 <option value="archived">Archived</option>
-                <option value="all">All</option>
+                <option value="all">All Statuses</option>
               </select>
             </div>
             <label htmlFor="link-tag">
@@ -282,7 +439,7 @@ export default function LinkWorkspace({
                 value={filters.created_via || ""}
                 onChange={(e) => changeFilters({ created_via: e.target.value })}
               >
-                <option value="">All origins</option>
+                <option value="">All Creators</option>
                 <option value="human">Human</option>
                 <option value="api">API</option>
                 <option value="agent">Agent (self-reported)</option>
@@ -320,6 +477,7 @@ export default function LinkWorkspace({
             </div>
           )}
           <URLTable
+            showImport={overview}
             entries={preview ? urls.slice(0, 5) : urls}
             loading={loading && !urls.length}
             error={error}

@@ -136,7 +136,10 @@ export default function WorkspaceFrame({
   const trigger = useRef<HTMLElement | null>(null);
   const canCreate =
     demo || (!!shared?.identity && shared.identity.role !== "viewer");
-  function create() {
+  const [utmMode, setUtmMode] = useState(false);
+  function create() { openForm(false); }
+  function openForm(utm: boolean) {
+    setUtmMode(utm);
     trigger.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -181,7 +184,7 @@ export default function WorkspaceFrame({
     query.addEventListener("change", reset);
     return () => query.removeEventListener("change", reset);
   }, []);
-  const { workspaceName, picker } = useWorkspaceSwitcher(demo, codes.length);
+  const { workspaceName, plan, picker } = useWorkspaceSwitcher(demo, codes.length);
   const close = () => setMenu(false);
   const section = pathname.includes("/links/")
     ? "Link Details"
@@ -346,7 +349,7 @@ export default function WorkspaceFrame({
     </aside>
   );
   return (
-    <LinkActions.Provider value={{ create, setCodes }}>
+    <LinkActions.Provider value={{ create, openUtm: () => openForm(true), setCodes, workspaceName, plan }}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-100 focus:bg-card focus:p-4"
@@ -505,7 +508,7 @@ export default function WorkspaceFrame({
                 const target = trigger.current?.isConnected
                   ? trigger.current
                   : document.querySelector<HTMLElement>(
-                      'main [aria-label="Create link"]',
+                      'main [data-create-link]',
                     );
                 target?.focus();
               }}
@@ -515,13 +518,13 @@ export default function WorkspaceFrame({
                 " max-h-[90dvh] overflow-y-auto sm:max-w-xl"
               }
             >
-              <DialogTitle>Create link</DialogTitle>
+              <DialogTitle className="text-lg font-bold tracking-tight">{utmMode ? "UTM Builder" : "Create New Short Link"}</DialogTitle>
               <DialogDescription>
                 {demo
                   ? "Sample · Changes stay in this tab."
                   : "Choose a destination and optional link settings."}
               </DialogDescription>
-              <ShortenForm />
+              <ShortenForm modal utmMode={utmMode} cancel={() => setCreating(false)} />
             </DialogContent>
           </Dialog>
         )}

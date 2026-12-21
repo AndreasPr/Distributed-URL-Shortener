@@ -119,7 +119,7 @@ for (const demo of [false, true]) test(`palette Create link opens the form: demo
   await page.getByLabel('Search commands').fill('Create link');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(demo ? /\/demo\/dashboard$/ : /\/dashboard$/);
-  await expect(page.getByLabel('Long URL', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Destination Target URL', { exact: true })).toBeVisible();
 });
 for (const admin of [false, true]) test(`review navigation uses shared platform-admin identity: ${admin}`, async ({ page }) => {
   let calls = 0;
@@ -260,10 +260,10 @@ test('console branding, breadcrumb, profile and responsive drawer', async ({ pag
     await page.goto(path);
     await expect(bar.getByLabel('Breadcrumb')).toHaveText(new RegExp('Personal */ *' + section));
     if (path === '/dashboard' || path === '/links') {
-      const create = page.getByRole('main').getByRole('button', { name: 'Create link', exact: true });
+      const create = page.getByRole('main').getByRole('button', { name: path === '/dashboard' ? 'New Short Link' : 'Create Short Link', exact: true });
       await create.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByLabel('Long URL', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Destination Target URL', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(create).toBeFocused();
     }

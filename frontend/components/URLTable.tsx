@@ -1,6 +1,7 @@
 "use client";
 import { OriginBadge } from "./OriginBadge";
 import { ImportLinksDialog } from './ImportLinksDialog';
+import { Layers } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
@@ -19,15 +20,22 @@ import { Skeleton } from './ui/skeleton';
 import { EmptyState } from './ui/empty-state';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 
-type Props = { entries: URLEntry[]; loading?: boolean; error?: string | null; reload: () => void; onTag?: (tag:string) => void; filtered?: boolean; clearFilters?: () => void };
+type Props = { showImport?: boolean; entries: URLEntry[]; loading?: boolean; error?: string | null; reload: () => void; onTag?: (tag:string) => void; filtered?: boolean; clearFilters?: () => void };
 const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-export default function URLTable({ entries, loading, error, reload, onTag, filtered, clearFilters }: Props) {
+export function ImportAction({reload,compact=false}: Pick<Props, "reload"> & {compact?:boolean}) {
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
   const importTrigger=useRef<HTMLButtonElement|null>(null);
   const [importOpen,setImportOpen]=useState(false);
+  return <>
+    <Button disabled={!ready} ref={importTrigger} className="min-h-11" variant="outline" onClick={()=>setImportOpen(true)}>{!compact && <Layers aria-hidden size={14}/>}Import CSV</Button>
+    {importOpen&&<ImportLinksDialog returnFocus={()=>importTrigger.current?.focus()} onClose={()=>setImportOpen(false)} onCreated={reload}/>}
+  </>;
+}
+
+export default function URLTable({ showImport=true, entries, loading, error, reload, onTag, filtered, clearFilters }: Props) {
   const demo = useDemoMode();
   const shared = useWorkspaceIdentity();
   const {create}=useLinkActions();
@@ -53,15 +61,14 @@ export default function URLTable({ entries, loading, error, reload, onTag, filte
     catch { toast.error('Copy unavailable; select the link to copy it manually.'); }
   }
   return <section aria-label="Recent links" className="space-y-4">
-    {canDelete&&<Button disabled={!ready} ref={importTrigger} className="min-h-11" variant="outline" onClick={()=>setImportOpen(true)}>Import CSV</Button>}
-    {importOpen&&<ImportLinksDialog returnFocus={()=>importTrigger.current?.focus()} onClose={()=>setImportOpen(false)} onCreated={reload}/>}
+    {canDelete && showImport && <ImportAction compact reload={reload}/>}
     <p ref={heading} tabIndex={-1} className="text-sm text-muted-foreground">Showing {entries.length} links</p>
     {loading ? <div role="status" aria-label="Loading links" className="space-y-3"><span className="sr-only">Loading recent URLs...</span>{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>
       : error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" onClick={reload}>Retry</Button></div>
       : !entries.length && filtered ? <EmptyState title="No matches" description="Try another search or clear the filters." action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}/> : !entries.length ? <EmptyState title="No links yet" description={canDelete ? "Create your first link to start tracking clicks." : "This workspace has no links to view."} action={canDelete ? <Button onClick={create}>Create your first link</Button> : undefined} />
       : <table className="block w-full md:table md:table-fixed">
-        <thead className="sr-only md:not-sr-only md:table-header-group"><tr>{['Short link','Destination','Clicks','Created','Expires','Actions'].map(label => <th key={label} scope="col" className="p-3 text-left text-sm">{label}</th>)}</tr></thead>
-        <tbody className="block space-y-4 md:table-row-group md:space-y-0">{entries.map(entry => <tr key={entry.short_code} className="block rounded-lg border p-3 md:table-row md:rounded-none md:p-0">
+        <thead className="sr-only md:not-sr-only md:table-header-group"><tr>{['Short link','Destination','Clicks','Created','Expires','Actions'].map(label => <th key={label} scope="col" className={showImport ? "p-3 text-left text-sm" : "p-3 text-left bg-muted text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"}>{label}</th>)}</tr></thead>
+        <tbody className="block space-y-4 md:table-row-group md:space-y-0">{entries.map(entry => <tr key={entry.short_code} className={"block rounded-lg border p-3 md:table-row md:rounded-none md:p-0"+(showImport?"":" text-xs hover:bg-muted/50 md:border-x-0")}>
           <td className="block break-all p-3 md:table-cell"><span className="block text-xs text-muted-foreground md:hidden">Short link</span><Link className="font-mono text-sm underline" href={`${demo ? "/demo" : ""}/links/${encodeURIComponent(entry.short_code)}`}>{entry.title || entry.short_code}</Link><p className="text-xs break-all">{demo ? entry.short_code : shortLink(entry.short_code)}</p><OriginBadge link={entry}/><div className="flex flex-wrap gap-1">{entry.tags?.map(tag=><Button key={tag} variant="outline" className="min-h-11" aria-label={`Filter tag ${tag}`} onClick={()=>onTag?.(tag)}>{tag}</Button>)}</div><Button size="sm" variant="outline" className="mt-2" aria-label={`Copy ${entry.short_code}`} onClick={() => copy(entry)}>Copy</Button>{demo && <p className="text-xs">This is not a working redirect link.</p>}</td>
           <td className="block break-all p-3 text-sm md:table-cell"><span className="block text-xs text-muted-foreground md:hidden">Destination</span>{entry.long_url}</td>
           <td className="block p-3 md:table-cell"><span className="text-xs text-muted-foreground md:hidden">Clicks: </span>{entry.click_count}</td>

@@ -1,3 +1,200 @@
+# Console fidelity, run 2
+
+Baseline `82bc419` (PR #124). Run 1 and the earlier route inventory follow this section.
+
+## Repaired baseline
+
+Run `npm run fidelity:gallery` with the local production build and fixtures
+described below. For measurements only, both sides hide service status,
+demo notices and cookie notices, then restore them for interaction shots.
+Text and media masks still preserve layout. The first viewport uses an
+independent screenshot at 1440×900 or 390×844. For strips, unwrap single
+layout containers in main, group overlapping top-level children into
+horizontal bands and pair by order. Align each pair at its top edge on the
+larger canvas. Excess height counts as different. A single-screen fallback
+uses the body when there is no main. Raw scores and boundaries are in
+`fidelity-gallery/visual.json`. The gallery remains local and informational.
+
+The table sorts by worst viewport first. Viewport and secondary full-page
+percentages average four variants. Mean and worst cover all matched strips
+in those variants. Box counts are within/outside/unpaired. Bands show
+paired/unpaired. Unpaired bands are reported separately and excluded from
+the mean. Different hierarchy and copy wrapping still affect the scores.
+
+| Screen | View % | Mean % | Worst % | Full % | Boxes | Bands |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flags | 98.36 | 99.86 | 100.00 | 98.56 | 0/16/246 | 12/4 |
+| Customers | 95.15 | 95.94 | 100.00 | 96.39 | 0/16/342 | 12/0 |
+| Overview | 95.13 | 95.60 | 100.00 | 96.48 | 0/24/334 | 12/4 |
+| Queue | 94.74 | 96.27 | 100.00 | 95.39 | 0/16/332 | 12/0 |
+| PublicBio | 82.64 | 91.08 | 100.00 | 92.64 | 0/16/210 | 4/8 |
+| Onboarding | 57.13 | 99.34 | 99.62 | 89.10 | 0/0/450 | 4/16 |
+| Webhooks | 55.39 | 73.02 | 98.94 | 65.11 | 9/63/322 | 12/8 |
+| Billing | 51.10 | 71.41 | 99.61 | 80.55 | 9/63/424 | 12/8 |
+| Analytics | 50.66 | 86.51 | 97.43 | 60.85 | 7/35/350 | 12/8 |
+| Detail | 46.43 | 75.95 | 99.59 | 57.02 | 7/47/324 | 28/0 |
+| MCP | 46.22 | 87.58 | 99.06 | 66.44 | 7/35/398 | 12/4 |
+| Status | 45.38 | 58.81 | 100.00 | 62.62 | 4/56/106 | 16/0 |
+| Usage | 45.06 | 67.65 | 99.46 | 59.02 | 7/39/374 | 12/8 |
+| Settings | 45.06 | 67.65 | 99.46 | 59.02 | 7/39/374 | 12/8 |
+| Audit | 44.57 | 71.08 | 98.84 | 53.28 | 9/59/296 | 12/4 |
+| Dashboard | 42.41 | 71.58 | 91.20 | 69.44 | 7/47/636 | 20/0 |
+| Keys | 42.18 | 72.08 | 98.38 | 49.35 | 9/63/306 | 12/8 |
+| Signup | 40.63 | 96.13 | 96.46 | 40.63 | 0/0/112 | 4/12 |
+| Login | 38.78 | 96.67 | 96.88 | 38.78 | 0/0/112 | 4/12 |
+| Links | 35.92 | 93.32 | 99.90 | 87.85 | 7/39/1168 | 8/8 |
+| Members | 33.34 | 71.97 | 99.04 | 46.08 | 9/59/360 | 12/4 |
+| docs | 32.23 | 38.45 | 64.67 | 41.18 | 4/88/346 | 6/0 |
+| developers | 31.52 | 31.44 | 72.06 | 31.83 | 8/84/198 | 20/0 |
+| Report | 31.16 | 88.09 | 99.05 | 43.94 | 4/56/74 | 12/8 |
+| Bio | 27.01 | 80.26 | 99.80 | 47.48 | 7/75/262 | 8/4 |
+| Account | 23.11 | 71.87 | 99.16 | 35.13 | 9/59/316 | 12/16 |
+| contact | 21.84 | 24.21 | 46.89 | 30.11 | 4/68/70 | 12/0 |
+| use-cases | 21.50 | 37.79 | 94.07 | 50.03 | 4/80/254 | 12/0 |
+| qr-codes | 16.05 | 45.22 | 84.92 | 48.87 | 4/76/258 | 16/0 |
+| changelog | 15.83 | 42.22 | 66.68 | 54.94 | 4/96/202 | 8/0 |
+| Landing | 14.81 | 27.09 | 91.61 | 32.47 | 42/210/354 | 28/0 |
+| features | 12.30 | 28.18 | 45.38 | 32.45 | 28/176/150 | 28/0 |
+| security | 11.64 | 38.29 | 97.96 | 43.27 | 14/102/34 | 12/4 |
+| blog | 10.39 | 67.72 | 95.29 | 17.51 | 8/80/30 | 8/4 |
+| about | 7.29 | 37.39 | 94.90 | 35.09 | 4/96/42 | 20/0 |
+| pricing | 5.59 | 38.66 | 94.65 | 21.77 | 8/56/622 | 20/0 |
+
+**Self-test.** An identical capture scored 0% on every measure. Moving the
+same page 5 px scored 1.14% in the viewport and 0% after alignment. The
+different page scored 94.99% in the viewport. Three tests passed with
+`node --test scripts/fidelity/visual.test.mjs`.
+
+**Regression check.** I built pre-Run-1 master (27be4b4) and measured
+Status and Security using the same repaired script as PR #124. Status
+stayed at 45.38% viewport and 58.81% mean strip. Its secondary full-page
+difference rose from 52.14% to 62.62%. The shorter footer changes page
+height outside main. Security improved from 35.71% to 11.64% viewport
+and 57.10% to 38.29% mean, despite a secondary full-page increase from
+37.59% to 43.27%. Neither regressed on the two primary measures. Protected
+health checks remain (4), and security content omits unsupported claims
+(1). No page changes were necessary for this check.
+
+**Limits.** Admin overview and customers are placeholders (2). Flags and
+Queue compare real permission-gated layouts with prototype data (4).
+PublicBio, onboarding, Settings and Usage compare different page purposes
+or embedded panels (4). Login and signup use the real authentication flow
+(3) with no matching box hierarchy. Billing and Webhooks lack the prototype
+backend (2). These comparisons are diagnostic only. Exact colour comparison
+also flags background differences across large flat areas. The scores do
+not establish that structurally paired sections express the same content.
+
+## Console comparison after Run 2
+
+Each arrow reads baseline → final. A single value means both runs round to
+the same value. The first four measurements cover the entire screen pair
+across light and dark at both sizes, including the shell. Strips cover main
+content. Box counts read within/outside/unpaired. The last column separately
+compares the first 256×900 pixels on each side of the desktop gallery PNGs
+in both themes, including visible text, plus the desktop `/aside-1` box tree.
+It is supplementary to the masked scores. A closed mobile drawer has no
+persistent sidebar. “n/a” means there was no paired desktop aside in both
+themes. In particular the prototype onboarding and admin layouts do not
+provide that pairing. Settings uses the prototype Usage comparison.
+
+| Screen | View % | Mean % | Worst % | Boxes | Desktop sidebar % (boxes) |
+|---|---:|---:|---:|---|---|
+| Dashboard | 42.41 → 39.75 | 71.58 → 69.82 | 91.20 → 95.26 | 7/47/636 → 7/51/676 | 20.43 (2/8/130) |
+| Links | 35.92 → 32.69 | 93.32 → 92.61 | 99.90 → 99.76 | 7/39/1168 → 7/67/1128 | 20.37 (2/8/130) |
+| Detail | 46.43 | 75.95 | 99.59 | 7/47/324 | 20.52 (2/8/128) |
+| Onboarding | 57.13 → 61.26 | 99.34 → 96.80 | 99.62 → 99.29 | 0/0/450 → 0/0/498 | n/a (0/0/66) |
+| Analytics | 50.66 | 86.51 | 97.43 | 7/35/350 | 20.91 (2/8/128) |
+| Bio | 27.01 | 80.26 | 99.80 | 7/75/262 | 20.76 (2/8/128) |
+| MCP | 46.22 | 87.58 | 99.06 | 7/35/398 | 20.95 (2/8/128) |
+| Settings | 45.06 | 67.65 | 99.46 | 7/39/374 | 24.63 (2/8/128) |
+| Usage | 45.06 | 67.65 | 99.46 | 7/39/374 | 24.63 (2/8/128) |
+| Account | 23.11 | 71.87 | 99.16 | 9/59/316 | 22.32 (4/12/134) |
+| Keys | 42.18 | 72.08 | 98.38 | 9/63/306 | 21.34 (4/12/134) |
+| Members | 33.34 | 71.97 | 99.04 | 9/59/360 | 21.13 (4/12/134) |
+| Audit | 44.57 | 71.08 | 98.84 | 9/59/296 | 25.06 (4/12/134) |
+| Queue | 94.74 | 96.27 | 100.00 | 0/16/332 | n/a (0/0/102) |
+| Flags | 98.36 | 99.86 | 100.00 | 0/16/246 | n/a (0/0/102) |
+| Billing | 51.10 | 71.41 | 99.61 | 9/63/424 | 20.88 (4/12/134) |
+| Webhooks | 55.39 | 73.02 | 98.94 | 9/63/322 | 21.06 (4/12/134) |
+| Customers | 95.15 | 95.94 | 100.00 | 0/16/342 | n/a (0/0/102) |
+| Overview | 95.13 | 95.60 | 100.00 | 0/24/334 | n/a (0/0/102) |
+
+**Targets missed.** Every console pair exceeds both 3% viewport and 5%
+mean strip. The Dashboard and Links viewport averages improved, while
+the Dashboard worst strip and the embedded onboarding viewport got
+worse. The dashboard's four cards wrap differently and the attribution
+panel is shorter than the prototype time series. The prototype's page
+state simulator is absent (4, production states follow requests). Links
+has a fourth filter and taller management rows. The real detail page
+remains unchanged, including its different section order and geometry.
+There is no measured sidebar improvement. The missing meter, navigation
+grouping and sample identity affect the account area. The remaining
+differences in spacing, panel heights, row geometry and colour are open
+visual work, not approved exemptions. Box pairing by hierarchy also
+leaves many probes unmatched. No visual parity claim follows from the
+passing functional checks.
+
+### Deliberate differences
+
+| Area | Reason |
+| --- | --- |
+| Monthly Redirects | (2) Neither the workspace usage response nor the plan catalog supplies monthly redirects used and allowed. There is no meter, populated state or populated-state test. |
+| Plan | (4) Show the selected workspace plan when supplied. Omit it when missing and mark demo data Sample. |
+| Clicks | (1) Sum lifetime click counts on loaded links. There is no monthly aggregate in those rows. |
+| Active | (4) Count unarchived rows within the current selection. This describes archive state only, without asserting redirect availability. |
+| Latency | (1) Show the next seven days of expiries instead of unsupported anycast telemetry. |
+| Agents | (1) Count loaded links marked agent and identify attribution as self-reported. There is no invocation counter. |
+| Traffic | (2) Give an explicit unavailable message for monthly history. The bars represent creation sources, with per-link click history linked through the real workflow. |
+| Demo | (4) Keep the separate anonymous sample exercise and local-only creation alongside the console quick form. |
+| Recent links | (4) Preserve top links, onboarding, health, filtering, import and working management actions on the dashboard. |
+| Domain | (2) The client has one configured short base. Show it as read-only and label demo output as sample. |
+| Metadata | (4) The create request accepts destination, alias, expiry and password. Title and tags remain in editing. |
+| Advanced options | (4) Retain all existing UTM fields, replacement policy and preview, local expiry time and password restrictions. |
+| Filters | (4) Retain Active as the initial selection and the existing archive, tag and origin queries. All Statuses and All Creators are selectable. |
+| Tables and dialogs | (3) Preserve accessible labels, keyboard dialogs, visible focus and mobile actions. |
+| CSV | (4) Keep the existing file validation, preview and confirmation flow. |
+| Navigation | (4) Keep the approved Console label, fixed sidebar, single MCP page and account placement. |
+| Pricing and legal | (1) Keep truthful placeholders and omit unapproved legal content. |
+
+### Browser coverage
+
+`console-visual.spec.ts` exercises a supplied plan, absent redirect quota,
+dashboard navigation, cards, recent heading, quick POST and success with a
+fixture, creator and status filters, campaign preview, random slug and CSV
+chooser. Existing mixed-origin, row-count, creator permissions and
+no-extra-request checks still apply.
+
+| Existing spec | Reason for selector change |
+| --- | --- |
+| app-fidelity | Links trigger, destination, submit and the new advanced disclosure for UTM preview |
+| auth | Dashboard trigger and form labels for the rate-limit flow |
+| entitlements | Renamed dashboard trigger and form fields for quota denial |
+| flags | Open advanced options for the password control |
+| links | Destination, alias and creation labels in viewer, error and sample tests |
+| password-links | Open advanced options and use the renamed fields in real and sample flows |
+| shell | Match the two page-specific triggers and shared destination field in keyboard tests |
+
+No snapshot, tolerance or CI gate changed. The first browser pass exposed a
+duplicate demo input ID and a stale UTM interaction in both themes. The
+dashboard now uses its own ID and the test opens Advanced Options.
+
+### Local verification
+
+| Check | Baseline | Final |
+| --- | --- | --- |
+| ESLint and TypeScript | Both exit 0 | Both exit 0 |
+| Unit tests | 109 passed | 109 passed |
+| Production build | Advisory exit 1, unchanged repeat exit 0 | Advisory exit 1, unchanged repeat exit 0 |
+| Full Playwright | 254 passed, 1 skipped | 256 passed, 1 skipped |
+| Isolated injected server error | Skipped in default build | 1 passed in disposable build |
+| Clean make frontend-check | Separate checks above | Exit 0 |
+| Metric tests | 3 passed on repaired tool | 3 passed |
+
+The successful repeats do not address the Next.js 16.4.3 security warning.
+No dependency changed. Browser tests use the local identity fixture,
+intercepted calls and in-memory samples. They do not establish hosted
+behaviour. No Run 3 page implementation changed.
+
 # Relaymark screen comparison
 
 ## Visual clone, run 1
