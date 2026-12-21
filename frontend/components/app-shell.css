@@ -24,12 +24,14 @@
   outline-offset: 2px;
 }
 [data-app-shell="screen"] #main-content > main {
+  font-size: 0.875rem;
+}
+[data-app-shell="screen"] #main-content[data-demo] > main {
   width: 100%;
   max-width: 80rem;
   margin-inline: auto;
   min-height: 100dvh;
   padding: clamp(1rem, 3vw, 2rem);
-  font-size: 0.875rem;
 }
 [data-app-shell="screen"] main h1 {
   font-size: 1.25rem;

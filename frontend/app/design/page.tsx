@@ -1,5 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
+import { useDemoMode } from "../../lib/auth/demo-route";
 import localFont from "next/font/local";
 import { EmptyState } from "../../components/ui/empty-state";
 import { StatCard } from "../../components/ui/stat-card";
@@ -53,9 +54,10 @@ const designFont = localFont({
   variable: "--font-design", display: "swap", weight: "100 900",
 });
 export default function DesignPage() {
+  const demo = useDemoMode();
   const v2 = ["/design", "/demo/design"].includes(usePathname());
   return (
-    <main data-design={v2 ? "v2" : undefined} className={`mx-auto max-w-6xl space-y-8 p-4 sm:p-4 sm:p-8 ${v2 ? designFont.variable : ""}`}>
+    <main data-design={v2 ? "v2" : undefined} className={`space-y-8 ${demo ? "mx-auto max-w-6xl p-4 sm:p-8" : ""} ${v2 ? designFont.variable : ""}`}>
       <header className="space-y-3">
         <Badge variant="outline">{v2 ? "RELAYMARK / DESIGN 02" : "RELAYMARK / DESIGN 01"}</Badge>
         <h1 className="text-4xl font-semibold">Clarity, by design.</h1>

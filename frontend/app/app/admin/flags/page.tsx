@@ -10,7 +10,7 @@ import {Dialog,DialogContent,DialogTitle,DialogDescription} from '../../../../co
 export default function FlagsPage(){
  const demo=useDemoMode(), shared=useWorkspaceIdentity();
  const permitted=demo||shared?.identity?.platform_admin===true;
- return <main data-moderation="" data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-5 p-4 sm:p-8`}>
+ return <main data-moderation="" data-design="v2" className={`${designFont.variable} space-y-5`}>
   <h1 className="text-3xl font-semibold">Feature controls</h1>
   <p>{demo?'Sample — fixed data; changes affect only this page until it is closed.':'These controls apply to everyone. Changes take effect when each service refreshes its settings.'}</p>
   {!demo&&!shared?.identity?<p role="status">{shared?.error||'Checking permissions…'}</p>:!permitted?<p role="alert">This page is for platform administrators (403).</p>:<Controls demo={demo}/>}
