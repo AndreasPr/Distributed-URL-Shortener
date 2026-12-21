@@ -95,12 +95,14 @@ export default function Page() {
                       </li>
                     ))}
                   </ul>
-                  <Action href={url}>
-                    {i === 2 ? "Create a QR code" : "Try the demo"}
-                  </Action>
                 </div>
                 <div className="lg:col-span-5 p-5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] text-sm space-y-3">
-                  <Label>Sample</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      Practical workflow example
+                    </span>
+                    <Label neutral>Sample</Label>
+                  </div>
                   <div className="space-y-2 text-xs">
                     <strong>Scenario · {name}</strong>
                     <p>{note}</p>
@@ -111,7 +113,11 @@ export default function Page() {
                       {a}, then {b.toLowerCase()}.
                     </p>
                   </div>
-                  <p className="font-mono text-xs border-t pt-4">{sub}</p>
+                  <div className="pt-2 [&_a]:w-full">
+                    <Action href={url} outline arrow={false}>
+                      {i === 2 ? "Create a QR code" : "Try the demo"}
+                    </Action>
+                  </div>
                 </div>
               </section>
             );
