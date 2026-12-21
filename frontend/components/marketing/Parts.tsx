@@ -49,8 +49,8 @@ export function Label({
   return (
     <Badge
       className={
-        "text-[10px] font-semibold tracking-wider " +
-        (neutral ? "bg-muted text-muted-foreground" : "bg-accent text-primary")
+        "text-[10px] font-medium leading-none rounded px-1.5 py-0.5 tracking-tight uppercase " +
+        (neutral ? "bg-muted text-muted-foreground" : "bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50 font-mono")
       }
     >
       {children}
@@ -89,16 +89,18 @@ export function Example({
   caption = true,
   code = curl,
   title = "Create a short link",
+  language,
 }: {
   caption?: boolean;
   code?: string;
   title?: string;
+  language?: string;
 }) {
   return (
     <div className="example min-w-0">
       <CodePanel
         caption={caption}
-        title={(code === curl ? "BASH" : "JSON") + " · " + title}
+        title={(language ?? (code === curl ? "BASH" : "JSON")) + " · " + title}
         code={code}
       />
     </div>

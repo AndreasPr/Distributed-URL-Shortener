@@ -36,7 +36,7 @@ export function Intro({
               : "text-center max-w-xl mx-auto space-y-3"
       }
     >
-      {path === "/qr-codes" && <Label>{label}</Label>}
+      <Label>{label}</Label>
       <h1
         className={
           "text-3xl font-extrabold tracking-tight " +
