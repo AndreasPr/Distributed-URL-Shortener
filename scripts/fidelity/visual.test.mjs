@@ -28,3 +28,47 @@ test("identical geometry in different landmarks is unpaired", () => {
   assert.equal(scores.paired, 0);
   assert.equal(scores.unpaired, 2);
 });
+
+import { createRequire } from "node:module";
+import { captureVisual, compareVisual } from "./visual.mjs";
+const { chromium } = createRequire(
+  new URL("../../frontend/package.json", import.meta.url),
+)("playwright");
+
+test("identical captures score zero and a small offset beats another page", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    await page.setContent(
+      '<aside aria-label="Service status">Notice</aside><main><section style="height:400px;background:navy"></section><section style="height:600px;background:orange"></section></main>',
+    );
+    const base = await captureVisual(page);
+    const compare = async (sample) =>
+      (await compareVisual(browser, base, sample)).pixels;
+    const same = await compare(base);
+    assert.deepEqual(
+      [same.viewport, same.mean, same.worst, same.percent],
+      [0, 0, 0, 0],
+    );
+    await page
+      .locator("main")
+      .evaluate((el) => (el.style.transform = "translateY(5px)"));
+    const shift = await compare(await captureVisual(page));
+    await page.setContent(
+      '<main><article style="height:1000px;background:teal"></article></main>',
+    );
+    const other = await compare(await captureVisual(page));
+    assert.ok(shift.viewport > 0 && shift.viewport < other.viewport / 10);
+    assert.equal(shift.mean, 0);
+    assert.equal(other.unpaired, 1);
+    console.log({
+      same: same.viewport,
+      shift: shift.viewport,
+      other: other.viewport,
+    });
+  } finally {
+    await browser.close();
+  }
+});

@@ -1,3 +1,89 @@
+# Console fidelity, run 2
+
+Baseline `82bc419` (PR #124). Run 1 and the earlier route inventory follow this section.
+
+## Repaired baseline
+
+Run `npm run fidelity:gallery` with the local production build and fixtures
+described below. For measurements only, both sides hide service status,
+demo notices and cookie notices, then restore them for interaction shots.
+Text and media masks still preserve layout. The first viewport uses an
+independent screenshot at 1440×900 or 390×844. For strips, unwrap single
+layout containers in main, group overlapping top-level children into
+horizontal bands and pair by order. Align each pair at its top edge on the
+larger canvas. Excess height counts as different. A single-screen fallback
+uses the body when there is no main. Raw scores and boundaries are in
+`fidelity-gallery/visual.json`. The gallery remains local and informational.
+
+The table sorts by worst viewport first. Viewport and secondary full-page
+percentages average four variants. Mean and worst cover all matched strips
+in those variants. Box counts are within/outside/unpaired. Bands show
+paired/unpaired. Unpaired bands are reported separately and excluded from
+the mean. Different hierarchy and copy wrapping still affect the scores.
+
+| Screen | View % | Mean % | Worst % | Full % | Boxes | Bands |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flags | 98.36 | 99.86 | 100.00 | 98.56 | 0/16/246 | 12/4 |
+| Customers | 95.15 | 95.94 | 100.00 | 96.39 | 0/16/342 | 12/0 |
+| Overview | 95.13 | 95.60 | 100.00 | 96.48 | 0/24/334 | 12/4 |
+| Queue | 94.74 | 96.27 | 100.00 | 95.39 | 0/16/332 | 12/0 |
+| PublicBio | 82.64 | 91.08 | 100.00 | 92.64 | 0/16/210 | 4/8 |
+| Onboarding | 57.13 | 99.34 | 99.62 | 89.10 | 0/0/450 | 4/16 |
+| Webhooks | 55.39 | 73.02 | 98.94 | 65.11 | 9/63/322 | 12/8 |
+| Billing | 51.10 | 71.41 | 99.61 | 80.55 | 9/63/424 | 12/8 |
+| Analytics | 50.66 | 86.51 | 97.43 | 60.85 | 7/35/350 | 12/8 |
+| Detail | 46.43 | 75.95 | 99.59 | 57.02 | 7/47/324 | 28/0 |
+| MCP | 46.22 | 87.58 | 99.06 | 66.44 | 7/35/398 | 12/4 |
+| Status | 45.38 | 58.81 | 100.00 | 62.62 | 4/56/106 | 16/0 |
+| Usage | 45.06 | 67.65 | 99.46 | 59.02 | 7/39/374 | 12/8 |
+| Settings | 45.06 | 67.65 | 99.46 | 59.02 | 7/39/374 | 12/8 |
+| Audit | 44.57 | 71.08 | 98.84 | 53.28 | 9/59/296 | 12/4 |
+| Dashboard | 42.41 | 71.58 | 91.20 | 69.44 | 7/47/636 | 20/0 |
+| Keys | 42.18 | 72.08 | 98.38 | 49.35 | 9/63/306 | 12/8 |
+| Signup | 40.63 | 96.13 | 96.46 | 40.63 | 0/0/112 | 4/12 |
+| Login | 38.78 | 96.67 | 96.88 | 38.78 | 0/0/112 | 4/12 |
+| Links | 35.92 | 93.32 | 99.90 | 87.85 | 7/39/1168 | 8/8 |
+| Members | 33.34 | 71.97 | 99.04 | 46.08 | 9/59/360 | 12/4 |
+| docs | 32.23 | 38.45 | 64.67 | 41.18 | 4/88/346 | 6/0 |
+| developers | 31.52 | 31.44 | 72.06 | 31.83 | 8/84/198 | 20/0 |
+| Report | 31.16 | 88.09 | 99.05 | 43.94 | 4/56/74 | 12/8 |
+| Bio | 27.01 | 80.26 | 99.80 | 47.48 | 7/75/262 | 8/4 |
+| Account | 23.11 | 71.87 | 99.16 | 35.13 | 9/59/316 | 12/16 |
+| contact | 21.84 | 24.21 | 46.89 | 30.11 | 4/68/70 | 12/0 |
+| use-cases | 21.50 | 37.79 | 94.07 | 50.03 | 4/80/254 | 12/0 |
+| qr-codes | 16.05 | 45.22 | 84.92 | 48.87 | 4/76/258 | 16/0 |
+| changelog | 15.83 | 42.22 | 66.68 | 54.94 | 4/96/202 | 8/0 |
+| Landing | 14.81 | 27.09 | 91.61 | 32.47 | 42/210/354 | 28/0 |
+| features | 12.30 | 28.18 | 45.38 | 32.45 | 28/176/150 | 28/0 |
+| security | 11.64 | 38.29 | 97.96 | 43.27 | 14/102/34 | 12/4 |
+| blog | 10.39 | 67.72 | 95.29 | 17.51 | 8/80/30 | 8/4 |
+| about | 7.29 | 37.39 | 94.90 | 35.09 | 4/96/42 | 20/0 |
+| pricing | 5.59 | 38.66 | 94.65 | 21.77 | 8/56/622 | 20/0 |
+
+**Self-test.** An identical capture scored 0% on every measure. Moving the
+same page 5 px scored 1.14% in the viewport and 0% after alignment. The
+different page scored 94.99% in the viewport. Three tests passed with
+`node --test scripts/fidelity/visual.test.mjs`.
+
+**Regression check.** I built pre-Run-1 master (27be4b4) and measured
+Status and Security using the same repaired script as PR #124. Status
+stayed at 45.38% viewport and 58.81% mean strip. Its secondary full-page
+difference rose from 52.14% to 62.62%. The shorter footer changes page
+height outside main. Security improved from 35.71% to 11.64% viewport
+and 57.10% to 38.29% mean, despite a secondary full-page increase from
+37.59% to 43.27%. Neither regressed on the two primary measures. Protected
+health checks remain (4), and security content omits unsupported claims
+(1). No page changes were necessary for this check.
+
+**Limits.** Admin overview and customers are placeholders (2). Flags and
+Queue compare real permission-gated layouts with prototype data (4).
+PublicBio, onboarding, Settings and Usage compare different page purposes
+or embedded panels (4). Login and signup use the real authentication flow
+(3) with no matching box hierarchy. Billing and Webhooks lack the prototype
+backend (2). These comparisons are diagnostic only. Exact colour comparison
+also flags background differences across large flat areas. The scores do
+not establish that structurally paired sections express the same content.
+
 # Relaymark screen comparison
 
 ## Visual clone, run 1
