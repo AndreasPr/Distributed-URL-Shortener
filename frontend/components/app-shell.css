@@ -209,3 +209,32 @@ body:has([data-app-shell="screen"])
 .dark [data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"] th {
   background: rgb(255 255 255 / 2%);
 }
+
+[data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"],
+[data-app-shell="screen"] main[data-links-view="dashboard"] > div > div:has(> .link-filters) {
+  background: white;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 0.5rem;
+}
+[data-app-shell="screen"] main[data-links-view="dashboard"] > div > div:has(> .link-filters) {
+  padding: 1.25rem;
+}
+[data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"] > :is(p,button) {
+  margin: 0.75rem;
+}
+.dark [data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"],
+.dark [data-app-shell="screen"] main[data-links-view="dashboard"] > div > div:has(> .link-filters) {
+  background: #0f111a;
+  border-color: rgb(255 255 255 / 10%);
+}
+@media (max-width: 767px) {
+  [data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"] td {
+    padding-block: 0.375rem;
+    padding-inline: 0;
+  }
+}
+@media (min-width: 768px) {
+  [data-app-shell="screen"] main[data-links-view] [aria-label="Recent links"] td:last-child {
+    padding-inline: 0.5rem;
+  }
+}
