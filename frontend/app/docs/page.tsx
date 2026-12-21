@@ -138,6 +138,19 @@ export default function Page() {
                     </li>
                   </ol>
                   <Example caption />
+                  <Example
+                    caption
+                    title="Sample response"
+                    code={JSON.stringify(
+                      {
+                        created_via: "api",
+                        agent_label: null,
+                        short_code: "sample",
+                      },
+                      null,
+                      2,
+                    )}
+                  />
                   <p className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-200 p-4 text-xs leading-relaxed">
                     <Info aria-hidden className="inline size-4 mr-2" />
                     Choose a destination you control. Replace the sample address
