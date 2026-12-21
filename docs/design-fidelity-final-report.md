@@ -84,6 +84,117 @@ backend (2). These comparisons are diagnostic only. Exact colour comparison
 also flags background differences across large flat areas. The scores do
 not establish that structurally paired sections express the same content.
 
+## Console comparison after Run 2
+
+Each arrow reads baseline → final. A single value means both runs round to
+the same value. The first four measurements cover the entire screen pair
+across light and dark at both sizes, including the shell. Strips cover main
+content. Box counts read within/outside/unpaired. The last column separately
+compares the first 256×900 pixels on each side of the desktop gallery PNGs
+in both themes, including visible text, plus the desktop `/aside-1` box tree.
+It is supplementary to the masked scores. A closed mobile drawer has no
+persistent sidebar. “n/a” means there was no paired desktop aside in both
+themes. In particular the prototype onboarding and admin layouts do not
+provide that pairing. Settings uses the prototype Usage comparison.
+
+| Screen | View % | Mean % | Worst % | Boxes | Desktop sidebar % (boxes) |
+|---|---:|---:|---:|---|---|
+| Dashboard | 42.41 → 39.75 | 71.58 → 69.82 | 91.20 → 95.26 | 7/47/636 → 7/51/676 | 20.43 (2/8/130) |
+| Links | 35.92 → 32.69 | 93.32 → 92.61 | 99.90 → 99.76 | 7/39/1168 → 7/67/1128 | 20.37 (2/8/130) |
+| Detail | 46.43 | 75.95 | 99.59 | 7/47/324 | 20.52 (2/8/128) |
+| Onboarding | 57.13 → 61.26 | 99.34 → 96.80 | 99.62 → 99.29 | 0/0/450 → 0/0/498 | n/a (0/0/66) |
+| Analytics | 50.66 | 86.51 | 97.43 | 7/35/350 | 20.91 (2/8/128) |
+| Bio | 27.01 | 80.26 | 99.80 | 7/75/262 | 20.76 (2/8/128) |
+| MCP | 46.22 | 87.58 | 99.06 | 7/35/398 | 20.95 (2/8/128) |
+| Settings | 45.06 | 67.65 | 99.46 | 7/39/374 | 24.63 (2/8/128) |
+| Usage | 45.06 | 67.65 | 99.46 | 7/39/374 | 24.63 (2/8/128) |
+| Account | 23.11 | 71.87 | 99.16 | 9/59/316 | 22.32 (4/12/134) |
+| Keys | 42.18 | 72.08 | 98.38 | 9/63/306 | 21.34 (4/12/134) |
+| Members | 33.34 | 71.97 | 99.04 | 9/59/360 | 21.13 (4/12/134) |
+| Audit | 44.57 | 71.08 | 98.84 | 9/59/296 | 25.06 (4/12/134) |
+| Queue | 94.74 | 96.27 | 100.00 | 0/16/332 | n/a (0/0/102) |
+| Flags | 98.36 | 99.86 | 100.00 | 0/16/246 | n/a (0/0/102) |
+| Billing | 51.10 | 71.41 | 99.61 | 9/63/424 | 20.88 (4/12/134) |
+| Webhooks | 55.39 | 73.02 | 98.94 | 9/63/322 | 21.06 (4/12/134) |
+| Customers | 95.15 | 95.94 | 100.00 | 0/16/342 | n/a (0/0/102) |
+| Overview | 95.13 | 95.60 | 100.00 | 0/24/334 | n/a (0/0/102) |
+
+**Targets missed.** Every console pair exceeds both 3% viewport and 5%
+mean strip. The Dashboard and Links viewport averages improved, while
+the Dashboard worst strip and the embedded onboarding viewport got
+worse. The dashboard's four cards wrap differently and the attribution
+panel is shorter than the prototype time series. The prototype's page
+state simulator is absent (4, production states follow requests). Links
+has a fourth filter and taller management rows. The real detail page
+remains unchanged, including its different section order and geometry.
+There is no measured sidebar improvement. The missing meter, navigation
+grouping and sample identity affect the account area. The remaining
+differences in spacing, panel heights, row geometry and colour are open
+visual work, not approved exemptions. Box pairing by hierarchy also
+leaves many probes unmatched. No visual parity claim follows from the
+passing functional checks.
+
+### Deliberate differences
+
+| Area | Reason |
+| --- | --- |
+| Monthly Redirects | (2) Neither the workspace usage response nor the plan catalog supplies monthly redirects used and allowed. There is no meter, populated state or populated-state test. |
+| Plan | (4) Show the selected workspace plan when supplied. Omit it when missing and mark demo data Sample. |
+| Clicks | (1) Sum lifetime click counts on loaded links. There is no monthly aggregate in those rows. |
+| Active | (4) Count unarchived rows within the current selection. This describes archive state only, without asserting redirect availability. |
+| Latency | (1) Show the next seven days of expiries instead of unsupported anycast telemetry. |
+| Agents | (1) Count loaded links marked agent and identify attribution as self-reported. There is no invocation counter. |
+| Traffic | (2) Give an explicit unavailable message for monthly history. The bars represent creation sources, with per-link click history linked through the real workflow. |
+| Demo | (4) Keep the separate anonymous sample exercise and local-only creation alongside the console quick form. |
+| Recent links | (4) Preserve top links, onboarding, health, filtering, import and working management actions on the dashboard. |
+| Domain | (2) The client has one configured short base. Show it as read-only and label demo output as sample. |
+| Metadata | (4) The create request accepts destination, alias, expiry and password. Title and tags remain in editing. |
+| Advanced options | (4) Retain all existing UTM fields, replacement policy and preview, local expiry time and password restrictions. |
+| Filters | (4) Retain Active as the initial selection and the existing archive, tag and origin queries. All Statuses and All Creators are selectable. |
+| Tables and dialogs | (3) Preserve accessible labels, keyboard dialogs, visible focus and mobile actions. |
+| CSV | (4) Keep the existing file validation, preview and confirmation flow. |
+| Navigation | (4) Keep the approved Console label, fixed sidebar, single MCP page and account placement. |
+| Pricing and legal | (1) Keep truthful placeholders and omit unapproved legal content. |
+
+### Browser coverage
+
+`console-visual.spec.ts` exercises a supplied plan, absent redirect quota,
+dashboard navigation, cards, recent heading, quick POST and success with a
+fixture, creator and status filters, campaign preview, random slug and CSV
+chooser. Existing mixed-origin, row-count, creator permissions and
+no-extra-request checks still apply.
+
+| Existing spec | Reason for selector change |
+| --- | --- |
+| app-fidelity | Links trigger, destination, submit and the new advanced disclosure for UTM preview |
+| auth | Dashboard trigger and form labels for the rate-limit flow |
+| entitlements | Renamed dashboard trigger and form fields for quota denial |
+| flags | Open advanced options for the password control |
+| links | Destination, alias and creation labels in viewer, error and sample tests |
+| password-links | Open advanced options and use the renamed fields in real and sample flows |
+| shell | Match the two page-specific triggers and shared destination field in keyboard tests |
+
+No snapshot, tolerance or CI gate changed. The first browser pass exposed a
+duplicate demo input ID and a stale UTM interaction in both themes. The
+dashboard now uses its own ID and the test opens Advanced Options.
+
+### Local verification
+
+| Check | Baseline | Final |
+| --- | --- | --- |
+| ESLint and TypeScript | Both exit 0 | Both exit 0 |
+| Unit tests | 109 passed | 109 passed |
+| Production build | Advisory exit 1, unchanged repeat exit 0 | Advisory exit 1, unchanged repeat exit 0 |
+| Full Playwright | 254 passed, 1 skipped | 256 passed, 1 skipped |
+| Isolated injected server error | Skipped in default build | 1 passed in disposable build |
+| Clean make frontend-check | Separate checks above | Exit 0 |
+| Metric tests | 3 passed on repaired tool | 3 passed |
+
+The successful repeats do not address the Next.js 16.4.3 security warning.
+No dependency changed. Browser tests use the local identity fixture,
+intercepted calls and in-memory samples. They do not establish hosted
+behaviour. No Run 3 page implementation changed.
+
 # Relaymark screen comparison
 
 ## Visual clone, run 1
