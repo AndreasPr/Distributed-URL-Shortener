@@ -47,7 +47,7 @@ export default function Page() {
             ))}
           </div>
         </div>
-        <div className="text-center p-8 border rounded-xl space-y-4">
+        <div className="p-8 sm:p-10 rounded-2xl border border-slate-200 dark:border-white/10 bg-linear-to-b from-blue-50/50 to-white dark:from-blue-950/20 dark:to-[#0f111a] flex flex-col sm:flex-row items-center justify-between gap-6">
           <h2 className="text-lg font-bold">Need a short address too?</h2>
           <Action href="/">Explore short links</Action>
         </div>
