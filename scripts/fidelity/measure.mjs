@@ -9,6 +9,8 @@ const reference = "http://127.0.0.1:5187",
   app = "http://127.0.0.1:3100",
   api = "http://127.0.0.1:3199";
 const gallery = process.argv.includes("--gallery");
+const visual = gallery ? await import("./visual.mjs") : null;
+const reports = [];
 const baseline = process.argv.includes("--baseline");
 const dir = new URL("../../fidelity-gallery/", import.meta.url);
 if (gallery) await mkdir(dir, { recursive: true });
@@ -197,6 +199,24 @@ async function measure(origin, path, theme, state, screen) {
           animations: "disabled",
           mask: origin === reference ? [p.locator("aside img")] : [],
         });
+      if (visual) {
+        const id = [screen, theme, width, origin === app ? "app" : "ref"].join(
+          "-",
+        );
+        const sample = samples.at(-1);
+        sample.visual = await visual.captureVisual(p, id);
+        sample.captures = await visual.interactions(
+          p,
+          id,
+          origin === reference,
+        );
+        if (width === 1440) {
+          await p.reload({ waitUntil: "networkidle" });
+          // The reference keeps the form mode in component state.
+          if (origin === reference && screen === "Signup")
+            await p.getByRole("button", { name: "Sign up free" }).click();
+        }
+      }
       if (!samples.at(-1).length) throw Error("Empty screen " + path);
     }
     return samples;
@@ -281,6 +301,15 @@ try {
             screen,
           ),
         ]);
+        let lists = [];
+        if (visual) {
+          const fixture = await newPage(app, theme, state);
+          try {
+            lists = await visual.listStates(fixture, app, api, screen, theme);
+          } finally {
+            await fixture.close();
+          }
+        }
         for (const [i, width] of [1440, 390].entries()) {
           if (gallery && a[i].image && b[i].image)
             await pairImages(
@@ -288,6 +317,32 @@ try {
               b[i].image,
               screen + "-" + theme + "-" + width + ".png",
             );
+          if (visual && a[i].visual && b[i].visual) {
+            const id = [screen, theme, width].join("-");
+            const result = await visual.compareVisual(
+              browser,
+              a[i].visual,
+              b[i].visual,
+              id,
+            );
+            reports.push({
+              ...result,
+              screen,
+              theme,
+              width,
+              states: {
+                reference: a[i].captures,
+                actual: b[i].captures,
+                lists: lists.filter((f) => f.startsWith(id + "-")),
+              },
+            });
+            console.log(
+              id,
+              result.pixels.percent.toFixed(2),
+              result.boxes.within,
+              result.boxes.paired,
+            );
+          }
           const map = (list) => new Map(list.map((e) => [e.key, e]));
           const left = map(a[i]),
             right = map(b[i]);
@@ -321,6 +376,11 @@ try {
 } finally {
   await browser.close();
 }
+if (visual)
+  await writeFile(
+    new URL("visual.json", dir),
+    JSON.stringify(reports.sort((a, b) => a.id.localeCompare(b.id))),
+  );
 rows.sort((a, b) =>
   [a.screen, a.theme, a.width, a.key]
     .join()
