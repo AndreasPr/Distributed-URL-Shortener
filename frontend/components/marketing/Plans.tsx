@@ -29,22 +29,10 @@ const limits = [
   ["MCP server", "Self-hosted"],
 ] as const;
 const plans = {
-  Free: [
-    "Individuals & small teams",
-    "Share links and track clicks.",
-  ],
-  Pro: [
-    "Creators & publishers",
-    "For growing link collections.",
-  ],
-  Developer: [
-    "Developers & AI agents",
-    "For automated workflows.",
-  ],
-  Team: [
-    "Shared workspaces",
-    "For shared publishing.",
-  ],
+  Free: ["Individuals & small teams", "Share links and track clicks."],
+  Pro: ["Creators & publishers", "For growing link collections."],
+  Developer: ["Developers & AI agents", "For automated workflows."],
+  Team: ["Shared workspaces", "For shared publishing."],
 };
 function PricingCard({
   name,
@@ -58,25 +46,35 @@ function PricingCard({
     <Card
       data-plan={name}
       className={
-        "panel relative text-base overflow-visible gap-0 p-6 justify-between " +
-        (active ? "border-primary! ring-ring" : "ring-0")
+        "relative flex flex-col h-full bg-white dark:bg-[#0f111a] rounded-xl border text-base overflow-visible gap-0 p-6 justify-between shadow-sm " +
+        (active
+          ? "border-blue-500! ring-1 ring-blue-500"
+          : "border-slate-200 dark:border-white/10 ring-0")
       }
     >
       <div>
-        {active && (
+        {active ? (
           <div className="absolute -top-3">
             <Label>Available now</Label>
+          </div>
+        ) : (
+          <div className="absolute -top-3">
+            <Label neutral>Planned</Label>
           </div>
         )}
         <h3 className="text-base font-bold">{name}</h3>
         <p className="mt-1 text-xs text-primary font-medium">
           {plans[name][0]}
         </p>
-        <p className="mt-2 text-xs font-medium text-muted-foreground leading-4">
+        <p className="mt-2 min-h-9 text-xs font-medium text-muted-foreground leading-4">
           {plans[name][1]}
         </p>
-        <p className="mt-5 pb-5 border-b text-3xl font-extrabold font-mono">
-          {active ? "Free" : "Planned"}
+        <p className="mt-5 pb-5 border-b min-h-20 font-extrabold font-mono flex items-center">
+          {active ? (
+            <span className="text-3xl">Free</span>
+          ) : (
+            <span className="text-lg leading-tight">Price to be announced</span>
+          )}
         </p>
         <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider">
           {active ? "Included by default" : "Limits to be confirmed"}
@@ -109,11 +107,13 @@ function PricingCard({
           ))}
         </ul>
       </div>
-      <div className="mt-4 pt-4 min-h-16 flex items-center justify-center text-center text-xs text-muted-foreground">
+      <div className="mt-8 pt-4 min-h-16 flex items-center justify-center text-center text-xs text-muted-foreground">
         {active ? (
           <Action href="/signup">Start Free</Action>
         ) : (
-          "Not available for purchase"
+          <Action href="/contact" outline arrow={false}>
+            Contact us
+          </Action>
         )}
       </div>
     </Card>
@@ -218,10 +218,7 @@ export function Pricing() {
                   <TableCell>
                     {value === true ? (
                       <>
-                        <Check
-                          aria-hidden
-                          className="size-4 text-success"
-                        />
+                        <Check aria-hidden className="size-4 text-success" />
                         <span className="sr-only">Included</span>
                       </>
                     ) : (
