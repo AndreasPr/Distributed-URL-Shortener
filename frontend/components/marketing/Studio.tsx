@@ -285,9 +285,9 @@ export function Studio() {
           ) : (
             <p role="alert">{result.error}</p>
           )}
-          <div className="grid sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5 [&_button]:px-1 [&_button]:text-xs">
             <Button
-              className="bg-brand text-paper gap-2"
+              className="col-span-2 bg-brand text-paper gap-2"
               disabled={!matrix}
               onClick={() => download("svg")}
             >
@@ -296,27 +296,28 @@ export function Studio() {
             </Button>
             <Button
               variant="outline"
+              className="gap-1 whitespace-normal"
               disabled={!matrix}
               onClick={() => download("png")}
             >
               <FileImage aria-hidden size={16} /> Download PNG
             </Button>
+            <Button
+              variant="outline"
+              disabled={!matrix}
+              className="gap-1 whitespace-normal"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setMessage("Address copied.");
+                } catch {
+                  setMessage("Select and copy the destination above.");
+                }
+              }}
+            >
+              <Copy aria-hidden size={16} /> Copy address
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            disabled={!matrix}
-            className="w-full gap-2"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url);
-                setMessage("Address copied.");
-              } catch {
-                setMessage("Select and copy the destination above.");
-              }
-            }}
-          >
-            <Copy aria-hidden size={16} /> Copy address
-          </Button>
           <p role="status">{message}</p>
         </div>
         <p className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 p-4 font-mono text-xs">
