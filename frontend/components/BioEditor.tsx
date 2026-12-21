@@ -391,10 +391,10 @@ export default function BioEditor(){
             </div>
             <div className="lg:col-span-5 flex flex-col items-center space-y-4 min-w-0">
               <div className="flex items-center justify-between w-full max-w-[320px]">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Live Mobile Mockup</span>
-                </span>
+                </h2>
                 <span className="text-xs font-mono text-muted-foreground truncate max-w-[140px]">
                   /{form.handle}
                 </span>
