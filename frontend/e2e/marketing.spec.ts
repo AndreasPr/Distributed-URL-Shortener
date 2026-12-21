@@ -165,7 +165,10 @@ test("pricing separates planned tiers from Free", async ({ page }) => {
     const card = page.locator('[data-plan="' + name + '"]');
     await expect(card).toContainText("Planned");
     await expect(card).not.toContainText(/[$€£]/);
-    await expect(card.locator("button,a")).toHaveCount(0);
+    await expect(card).toContainText("Price to be announced");
+    await expect(card).not.toContainText(/\d/);
+    await expect(card.locator("button,form")).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
   }
   await expect(page.getByRole("switch")).toBeDisabled();
 });

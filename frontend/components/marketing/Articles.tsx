@@ -7,9 +7,10 @@ export function Articles() {
   const [category, set] = useState("All");
   return (
     <>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex flex-wrap justify-center gap-1.5 pt-2">
         {["All", ...posts.map((p) => p.category)].map((name) => (
           <Button
+            className="rounded-md px-3 py-1 text-xs font-medium"
             key={name}
             variant={category === name ? "default" : "outline"}
             aria-pressed={category === name}
@@ -26,13 +27,17 @@ export function Articles() {
             <Link
               key={p.slug}
               href={p.path}
-              className="block panel p-6 space-y-3 hover:shadow-md"
+              className="block panel p-6 space-y-3 group hover:border-blue-500/50! transition-colors"
             >
               <span className="text-xs text-muted-foreground">
                 {p.category}
               </span>
-              <h2 className="text-lg font-bold">{p.title}</h2>
-              <p className="text-xs leading-relaxed">{p.lead.text}</p>
+              <h2 className="text-lg font-bold group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                {p.title}
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {p.lead.text}
+              </p>
               <div className="flex justify-between border-t pt-2 text-xs">
                 <span>Engineering notes</span>
                 <span className="font-semibold text-primary">

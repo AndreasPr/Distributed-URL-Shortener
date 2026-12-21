@@ -99,7 +99,9 @@ test('account export, trusted verification and deletion confirmation without del
 });
 test('global sign-out only happens after confirmation and retains expiry warning',async({page})=>{
  let logouts=0;await page.route(`${api}/auth/v1/logout*`,route=>{logouts++;expect(route.request().url()).toContain('scope=global');return route.fulfill({json:{}});});
- await login(page);await page.goto('/account');const trigger=page.getByRole('button',{name:'Sign out everywhere',exact:true});await trigger.click();await expect(page.getByRole('dialog')).toContainText('Already issued access tokens can remain valid until expiry.');await page.getByRole('button',{name:'Cancel',exact:true}).click();expect(logouts).toBe(0);await expect(trigger).toBeFocused();
+ await login(page);await page.goto('/account');
+ await expect(page.getByRole('region',{name:'Profile'}).getByText('owner@example.test')).toBeVisible();
+ const trigger=page.getByRole('button',{name:'Sign out everywhere',exact:true});await trigger.click();await expect(page.getByRole('dialog')).toContainText('Already issued access tokens can remain valid until expiry.');await page.getByRole('button',{name:'Cancel',exact:true}).click();expect(logouts).toBe(0);await expect(trigger).toBeFocused();
  await trigger.click();await page.getByRole('button',{name:'Confirm sign out everywhere'}).click();await expect(page).toHaveURL(/login/);expect(logouts).toBe(1);
 });
 test('empty keys and demo settings navigation have no fabricated key controls',async({page})=>{

@@ -1,6 +1,15 @@
 import { Site } from "../../components/marketing/Site";
 import { publicMetadata } from "../../components/marketing/metadata";
 export const metadata = publicMetadata("/docs");
+import {
+  Rocket,
+  KeyRound,
+  Terminal,
+  Bot,
+  Gauge,
+  TriangleAlert,
+  Info,
+} from "lucide-react";
 import Link from "next/link";
 import { Example, Label, mcp } from "../../components/marketing/Parts";
 import { contentFor, evidenceUrl } from "../../lib/content/public-pages";
@@ -60,15 +69,32 @@ export default function Page() {
           <strong className="uppercase tracking-wider text-xs">
             On this page
           </strong>
-          {topics.map(([id, name]) => (
-            <a
-              className="flex min-h-11 items-center rounded-lg px-3 hover:bg-muted"
-              key={id}
-              href={"#" + id}
-            >
-              {name}
-            </a>
-          ))}
+          {topics.map(([id, name], index) => {
+            const Icon = [
+              Rocket,
+              KeyRound,
+              Terminal,
+              Bot,
+              Gauge,
+              TriangleAlert,
+            ][index];
+            return (
+              <a
+                className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 font-medium hover:bg-muted hover:text-primary"
+                key={id}
+                href={"#" + id}
+              >
+                <Icon aria-hidden className="size-4 shrink-0" />
+                {name}
+              </a>
+            );
+          })}
+          <Link
+            href="/developers"
+            className="flex items-center border-t px-2 text-primary hover:underline"
+          >
+            Developer tools
+          </Link>
         </nav>
         <div className="lg:col-span-3 min-w-0 space-y-12">
           {topics.map(([id, name, text, label, file], i) => (
@@ -78,32 +104,55 @@ export default function Page() {
               tabIndex={-1}
               className="space-y-4 border-t pt-6 first:border-none first:pt-0"
             >
-              <Label>{i + 1} / 6</Label>
-              {i ? (
-                <h2 className="text-xl font-bold tracking-tight">{name}</h2>
-              ) : (
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  {contentFor("/docs").title}
-                </h1>
-              )}
+              <div className="space-y-2 border-b border-slate-200 dark:border-white/10 pb-3">
+                <Label>
+                  {i + 1} / {topics.length}
+                </Label>
+                {i ? (
+                  <h2 className="text-xl font-bold tracking-tight">{name}</h2>
+                ) : (
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                    {contentFor("/docs").title}
+                  </h1>
+                )}
+              </div>
               <p
-                className={
-                  i === 0
-                    ? "text-sm leading-5"
-                    : "text-xs leading-4"
-                }
+                className={i === 0 ? "text-sm leading-5" : "text-xs leading-4"}
               >
                 {text}
               </p>
               {!i && (
                 <>
                   <ol className="grid gap-3 rounded-lg border border-divider bg-card p-4 text-xs">
-                    <li>1. Open API keys and copy your new key before closing the dialog.</li>
-                    <li>2. Set API_ORIGIN to your API address and supply the key privately.</li>
-                    <li>3. Save the short code in the response to look up clicks later.</li>
+                    <li>
+                      1. Open API keys and copy your new key before closing the
+                      dialog.
+                    </li>
+                    <li>
+                      2. Set API_ORIGIN to your API address and supply the key
+                      privately.
+                    </li>
+                    <li>
+                      3. Save the short code in the response to look up clicks
+                      later.
+                    </li>
                   </ol>
                   <Example caption />
-                  <p className="rounded-lg border border-divider bg-card p-4 text-xs leading-relaxed">
+                  <Example
+                    caption
+                    title="Sample response"
+                    code={JSON.stringify(
+                      {
+                        created_via: "api",
+                        agent_label: null,
+                        short_code: "sample",
+                      },
+                      null,
+                      2,
+                    )}
+                  />
+                  <p className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-200 p-4 text-xs leading-relaxed">
+                    <Info aria-hidden className="inline size-4 mr-2" />
                     Choose a destination you control. Replace the sample address
                     before running the command. Keep the key out of your shell
                     history.
@@ -111,8 +160,10 @@ export default function Page() {
                 </>
               )}
               {i === 1 && (
-                <p className="rounded-lg border border-divider bg-card p-4 text-xs leading-relaxed">
-                  For a signed-in user, send Authorization: Bearer with X-Workspace-ID. For an integration, use X-API-Key alone.
+                <p className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-200 p-4 text-xs leading-relaxed">
+                  <Info aria-hidden className="inline size-4 mr-2" />
+                  For a signed-in user, send Authorization: Bearer with
+                  X-Workspace-ID. For an integration, use X-API-Key alone.
                   Revoke a compromised key from API keys and replace it in every
                   integration that used it.
                 </p>
@@ -150,7 +201,10 @@ export default function Page() {
                         "429|Wait for Retry-After",
                       ]
                   ).map((line) => (
-                    <div key={line} className="grid sm:grid-cols-2 p-4 gap-2 leading-relaxed">
+                    <div
+                      key={line}
+                      className="grid sm:grid-cols-2 p-4 gap-2 leading-relaxed"
+                    >
                       <dt className="font-mono">{line.split("|")[0]}</dt>
                       <dd>{line.split("|")[1]}</dd>
                     </div>

@@ -57,7 +57,7 @@ function MarketingFooter() {
             <p className="font-semibold text-foreground uppercase tracking-wider text-[11px] mb-2">
               {heading}
             </p>
-            <ul>
+            <ul className="space-y-1.5">
               {items.map(([label, url]) => (
                 <li key={url}>
                   <Link href={url} className="hover:text-primary">

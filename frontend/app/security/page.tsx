@@ -9,7 +9,7 @@ export default function Page() {
     <Site path="/security">
       <div className="max-w-4xl w-full mx-auto py-12 px-4 sm:px-6 space-y-12">
         <Intro path="/security" label="Security" />
-        <section className="space-y-5">
+        <section className="space-y-4">
           <h2 className="font-bold uppercase tracking-wider">
             Security practices
           </h2>

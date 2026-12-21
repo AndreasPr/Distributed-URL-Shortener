@@ -31,7 +31,9 @@ export function Intro({
           ? "text-center max-w-3xl mx-auto space-y-4"
           : path === "/about"
             ? "space-y-3"
-            : "text-center max-w-xl mx-auto space-y-3"
+            : path === "/contact"
+              ? "text-center max-w-xl mx-auto space-y-2"
+              : "text-center max-w-xl mx-auto space-y-3"
       }
     >
       <Label>{label}</Label>
@@ -68,10 +70,22 @@ export function Cards({ entries }: { entries: [string, string][] }) {
             : [Lock, KeyRound, ShieldCheck, AlertCircle, FileText, CheckCircle]
         )[i];
         return (
-          <div className="panel p-4 space-y-2" key={title}>
-            <Icon aria-hidden className="size-6 text-primary" />
-            <h3 className="text-sm font-semibold">{title}</h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">
+          <div
+            className={
+              entries.length === 4
+                ? "panel p-4 space-y-2"
+                : "panel p-5 space-y-2"
+            }
+            key={title}
+          >
+            <div className="flex items-center gap-2">
+              <Icon
+                aria-hidden
+                className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              />
+              <h3 className="text-sm font-semibold">{title}</h3>
+            </div>
+            <p className="pl-6 text-xs leading-relaxed text-muted-foreground">
               {body}
             </p>
           </div>

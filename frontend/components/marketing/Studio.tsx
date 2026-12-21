@@ -1,5 +1,5 @@
 "use client";
-import { Palette } from "lucide-react";
+import { Copy, Download, FileImage, Palette, ScanLine } from "lucide-react";
 import { useMemo, useState, useRef } from "react";
 import {
   buildMatrix,
@@ -88,8 +88,11 @@ export function Studio() {
   }
   return (
     <div className="grid lg:grid-cols-12 gap-8 items-start">
-      <section className="lg:col-span-7 panel p-6 space-y-6 text-sm">
-        <h2 className="flex items-center gap-2 font-semibold text-base leading-none tracking-tight"><Palette aria-hidden className="size-4 text-primary"/>Customize your code</h2>
+      <section className="lg:col-span-7 panel p-6 space-y-6 text-xs font-medium [&_legend]:font-semibold [&_legend]:mb-2">
+        <h2 className="flex items-center gap-2 font-semibold text-base leading-none tracking-tight">
+          <Palette aria-hidden className="size-4 text-primary" />
+          Customize your code
+        </h2>
         <label className="block space-y-2">
           Destination URL
           <Input
@@ -210,14 +213,17 @@ export function Studio() {
         </p>
       </section>
       <section className="lg:col-span-5 space-y-4">
-        <div className="panel p-6 text-center space-y-6">
-          <h2 className="font-semibold text-base leading-none tracking-tight">Live preview</h2>
+        <div className="panel p-6 text-center space-y-6 bg-linear-to-b from-blue-50/40 dark:from-blue-950/20">
+          <h2 className="font-semibold text-base leading-none tracking-tight flex items-center gap-2 justify-center">
+            <ScanLine aria-hidden className="size-4 text-primary" />
+            Live preview
+          </h2>
           {matrix ? (
             <svg
               ref={preview}
               role="img"
               aria-label="Static QR preview"
-              className="mx-auto w-full max-w-[280px] shadow-md"
+              className="mx-auto w-full max-w-[280px] shadow-md p-6 rounded-2xl bg-white border border-slate-200"
               viewBox={
                 framed
                   ? "0 0 1024 1152"
@@ -279,35 +285,42 @@ export function Studio() {
           ) : (
             <p role="alert">{result.error}</p>
           )}
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button disabled={!matrix} onClick={() => download("svg")}>
+          <div className="grid grid-cols-2 gap-2.5 [&_button]:px-1 [&_button]:text-xs">
+            <Button
+              className="col-span-2 bg-brand text-paper gap-2"
+              disabled={!matrix}
+              onClick={() => download("svg")}
+            >
+              <Download aria-hidden size={16} />
               Download SVG
             </Button>
             <Button
               variant="outline"
+              className="gap-1 whitespace-normal"
               disabled={!matrix}
               onClick={() => download("png")}
             >
-              Download PNG
+              <FileImage aria-hidden size={16} /> Download PNG
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!matrix}
+              className="gap-1 whitespace-normal"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setMessage("Address copied.");
+                } catch {
+                  setMessage("Select and copy the destination above.");
+                }
+              }}
+            >
+              <Copy aria-hidden size={16} /> Copy address
             </Button>
           </div>
-          <Button
-            variant="outline"
-            disabled={!matrix}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url);
-                setMessage("Address copied.");
-              } catch {
-                setMessage("Select and copy the destination above.");
-              }
-            }}
-          >
-            Copy address
-          </Button>
           <p role="status">{message}</p>
         </div>
-        <p className="rounded-lg border p-4 font-mono text-xs">
+        <p className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 p-4 font-mono text-xs">
           SVG vector · PNG 1024 × {framed ? 1152 : 1024} · Static destination
         </p>
       </section>

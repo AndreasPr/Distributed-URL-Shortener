@@ -39,7 +39,7 @@ export default function Page() {
             </Action>
           </div>
         </Intro>
-        <div className="panel max-w-4xl mx-auto p-4">
+        <div className="panel max-w-4xl mx-auto overflow-hidden [&>[data-slot=tabs]]:gap-0">
           <Panels
             label="Request examples"
             names={["cURL", "MCP", "Node.js", "Python"]}
@@ -47,6 +47,7 @@ export default function Page() {
               <Example
                 key={i}
                 code={code}
+                language={["BASH", "JSON", "JavaScript", "Python"][i]}
                 title={i === 1 ? "MCP tool call" : "Create a link"}
               />
             ))}
@@ -73,27 +74,55 @@ export default function Page() {
           ].map(([title, text], index) => {
             const Icon = [KeyRound, Layers, Terminal, Lock][index];
             return (
-              <div key={title} className="panel p-5 space-y-2">
-                <Icon aria-hidden className="size-9 p-2 rounded-lg bg-muted" />
+              <div key={title} className="panel p-6 space-y-3">
+                <Icon
+                  aria-hidden
+                  className={
+                    "size-9 p-2 rounded-lg " +
+                    [
+                      "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400",
+                      "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400",
+                      "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400",
+                      "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400",
+                    ][index]
+                  }
+                />
                 <h2 className="font-bold text-sm">{title}</h2>
                 <p className="text-xs leading-relaxed">{text}</p>
               </div>
             );
           })}
         </div>
-        <section className="panel p-6 space-y-6">
-          <h2 className="text-xl font-bold tracking-tight">
-            Connect your AI assistant to Relaymark tools
-          </h2>
-          <p className="text-xs sm:text-sm">
+        <section className="p-8 rounded-2xl border border-indigo-200 dark:border-indigo-950/40 bg-indigo-50/40 dark:bg-indigo-950/10 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="text-xl font-bold tracking-tight">
+              Connect your AI assistant to Relaymark tools
+            </h2>
+            <Action href="/app/mcp">AI Agent MCP</Action>
+          </div>
+          <p className="max-w-2xl text-muted-foreground text-xs sm:text-sm">
             Writes need MCP_ALLOW_WRITE=true. The list describes the client.
             Moderation needs a platform admin session. GitHub and Slack
             integrations are optional.
           </p>
           <div className="grid sm:grid-cols-3 gap-4 text-xs">
-            {tools.map((t) => (
-              <div key={t.name} className="rounded-lg border p-3">
-                <strong className="font-mono">{t.name}</strong>
+            {tools.map((t, i) => (
+              <div
+                key={t.name}
+                className="p-4 rounded-xl border border-white/60 dark:border-white/10 bg-white dark:bg-[#0f111a] space-y-1.5"
+              >
+                <strong
+                  className={
+                    "font-mono " +
+                    [
+                      "text-blue-700 dark:text-blue-400",
+                      "text-emerald-700 dark:text-emerald-400",
+                      "text-indigo-700 dark:text-indigo-400",
+                    ][i % 3]
+                  }
+                >
+                  {t.name}
+                </strong>
                 <p>
                   Key scope: {t.required_scope} · {t.writes ? "Write" : "Read"}
                 </p>
@@ -101,9 +130,17 @@ export default function Page() {
             ))}
           </div>
         </section>
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-4 max-w-xl mx-auto">
           <h2 className="font-bold text-xl">Build your first integration</h2>
-          <Action href="/docs">Read the guide</Action>
+          <p className="text-xs text-muted-foreground">
+            Use a scoped key for each integration.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Action href="/app/keys">Manage API keys</Action>
+            <Action href="/docs" outline>
+              Read the guide
+            </Action>
+          </div>
         </div>
       </div>
     </Site>

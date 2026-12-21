@@ -120,7 +120,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="creators">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-primary uppercase">
+                  <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase">
                     Audience Showcase · Creators
                   </span>
                   <h3 className="text-2xl font-bold text-foreground">
@@ -184,7 +184,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="business">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-primary uppercase">
+                  <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
                     Audience Showcase · Small Business
                   </span>
                   <h3 className="text-2xl font-bold text-foreground">
@@ -247,7 +247,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="marketers">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-success uppercase">
+                  <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 uppercase">
                     Audience Showcase · Marketers
                   </span>
                   <h3 className="text-2xl font-bold text-foreground">
@@ -318,7 +318,7 @@ export async function Landing({ nonce }: { nonce: string }) {
             <FeatureRow key="developers">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono font-bold text-warning uppercase">
+                  <span className="text-xs font-mono font-bold text-amber-800 dark:text-amber-400 uppercase">
                     Audience Showcase · Developers
                   </span>
                   <h3 className="text-2xl font-bold text-foreground">
@@ -362,16 +362,16 @@ export async function Landing({ nonce }: { nonce: string }) {
           ]}
         />
       </section>
-      <section className="p-8 sm:p-12 rounded-3xl border border-divider bg-terminal text-paper space-y-8 max-w-5xl mx-auto shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-terminal-border pb-6">
+      <section className="p-8 sm:p-12 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-900 text-white space-y-8 max-w-5xl mx-auto shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-800 pb-6">
           <div className="space-y-2 max-w-xl">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-terminal-muted">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-400">
               API and AI tools
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-paper">
               Building something? Use the API or the MCP server for AI agents.
             </h2>
-            <p className="text-xs sm:text-sm text-terminal-muted leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               Create links from scripts, validate imports and connect your
               assistant to a local MCP server. Set API_ORIGIN to your API
               address and supply your key privately.
@@ -413,7 +413,7 @@ export async function Landing({ nonce }: { nonce: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center text-blue-600 dark:text-blue-400 mb-2">
                 <Link2 className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -427,7 +427,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           </Card>
           <Card id="qr" className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-2">
                 <QrCode className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -441,7 +441,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           </Card>
           <Card id="bio" className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-success-surface dark:bg-success-surface/40 border border-success dark:border-success/40 flex items-center justify-center text-success mb-2">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
                 <Smartphone className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -455,7 +455,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-warning-surface dark:bg-warning-surface/40 border border-warning dark:border-warning/40 flex items-center justify-center text-warning mb-2">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-2">
                 <FileSpreadsheet className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -469,7 +469,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent/40 border border-primary dark:border-primary/40 flex items-center justify-center text-primary mb-2">
+              <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 flex items-center justify-center text-purple-600 dark:text-purple-400 mb-2">
                 <BarChart3 className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
@@ -483,7 +483,7 @@ export async function Landing({ nonce }: { nonce: string }) {
           </Card>
           <Card className="panel gap-0 py-0 ring-0">
             <div className="flex flex-col space-y-1.5 p-5 md:p-6 border-b border-divider dark:border-paper/5">
-              <div className="w-8 h-8 rounded-lg bg-danger-surface dark:bg-danger-surface/40 border border-destructive dark:border-destructive/40 flex items-center justify-center text-destructive mb-2">
+              <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mb-2">
                 <Shield className="w-4 h-4" />
               </div>
               <h3 className="text-base font-semibold leading-none tracking-tight">
