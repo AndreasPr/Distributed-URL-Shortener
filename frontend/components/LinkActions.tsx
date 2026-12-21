@@ -1,6 +1,12 @@
 "use client";
 import { createContext, useContext } from "react";
-type Actions = { workspaceName: string; plan?: string; create: () => void; setCodes: (codes: string[]) => void };
+type Actions = {
+  workspaceName: string;
+  plan?: string;
+  create: () => void;
+  openUtm: () => void;
+  setCodes: (codes: string[]) => void;
+};
 export const LinkActions = createContext<Actions | null>(null);
 export function useLinkActions() {
   const value = useContext(LinkActions);

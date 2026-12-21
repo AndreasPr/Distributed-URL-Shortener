@@ -38,8 +38,8 @@ test("cookie login, workspace switch, forbidden role and rate limit message", as
   await page.getByRole("menuitem", { name: /Team/ }).click();
   await expect(page.getByText("http://127.0.0.1:3199/team-code", { exact: true })).toBeVisible();
   await expect(page.getByText("http://127.0.0.1:3199/personal-code", { exact: true })).toHaveCount(0);
-  await page.getByRole('button',{name:'Create link',exact:true}).click();await page.getByLabel("Long URL").fill("https://example.com/test");
-  await page.getByRole("button", { name: "Shorten", exact: true }).click();
+  await page.getByRole('button',{name:'New Short Link',exact:true}).click();await page.getByLabel("Destination Target URL").fill("https://example.com/test");
+  await page.getByRole("button", { name: "Create Short Link", exact: true }).click();
   await expect(
     page.getByText("Too many requests.", { exact: false }),
   ).toContainText("7");

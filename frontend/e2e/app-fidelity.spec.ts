@@ -201,15 +201,15 @@ for (const theme of ["light", "dark"]) {
         exact: true,
       });
       await create.click();
-      await page.getByLabel("Long URL", { exact: true }).fill("invalid");
-      await page.getByRole("button", { name: "Shorten", exact: true }).click();
+      await page.getByLabel("Destination Target URL", { exact: true }).fill("invalid");
+      await page.getByRole("button", { name: "Create Short Link", exact: true }).click();
       await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
       await check();
       await page.keyboard.press("Escape");
       await expect(create).toBeFocused();
       await create.press("Enter");
       await page
-        .getByLabel("Long URL", { exact: true })
+        .getByLabel("Destination Target URL", { exact: true })
         .fill("https://example.com/test");
       await page.getByText("Add UTM parameters", { exact: true }).click();
       await page.getByLabel("UTM source", { exact: true }).fill("newsletter");
