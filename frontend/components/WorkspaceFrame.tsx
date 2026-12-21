@@ -1,5 +1,6 @@
 "use client";
 import "./app-shell.css";
+import { PublishUsage, SidebarUsage, type UsageSnapshot } from "./SidebarUsage";
 import { LinkActions } from "./LinkActions";
 import dynamic from "next/dynamic";
 
@@ -184,6 +185,7 @@ export default function WorkspaceFrame({
     query.addEventListener("change", reset);
     return () => query.removeEventListener("change", reset);
   }, []);
+  const [usage, setUsage] = useState<UsageSnapshot | null>(null);
   const { workspaceName, plan, picker } = useWorkspaceSwitcher(demo, codes.length);
   const close = () => setMenu(false);
   const section = pathname.includes("/links/")
@@ -334,7 +336,8 @@ export default function WorkspaceFrame({
           </div>
         )}
       </nav>
-      <div className="border-t border-slate-100 bg-slate-50/50 p-3 dark:border-white/5 dark:bg-black/20">
+      <div className="border-t border-slate-100 bg-slate-50/50 p-3 space-y-3 dark:border-white/5 dark:bg-black/20">
+        <SidebarUsage snapshot={usage} workspace={demo ? "sample" : shared?.identity?.workspace_id} />
         <div className="flex items-center justify-between gap-2 pt-1 text-xs">
           {demo ? (
             <Link href="/login" onClick={close}>
@@ -349,6 +352,7 @@ export default function WorkspaceFrame({
     </aside>
   );
   return (
+    <PublishUsage.Provider value={setUsage}>
     <LinkActions.Provider value={{ create, openUtm: () => openForm(true), setCodes, workspaceName, plan }}>
       <a
         href="#main-content"
@@ -529,5 +533,6 @@ export default function WorkspaceFrame({
           </Dialog>
         )}
     </LinkActions.Provider>
+    </PublishUsage.Provider>
   );
 }
