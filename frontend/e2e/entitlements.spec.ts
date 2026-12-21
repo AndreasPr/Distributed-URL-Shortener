@@ -46,8 +46,13 @@ for (const theme of ["light", "dark"]) test(`sidebar reuses the workspace link m
   });
   await login(page);
   const bar = page.getByRole("progressbar",{name:"Links used"});
-  await expect(bar).toHaveCount(0);
-  await page.goto("/settings");
+  await expect(bar).toBeVisible();
+  await page.getByRole("link",{name:"View all links"}).click();
+  await expect(page).toHaveURL(/\/links$/);
+  await expect(bar).toBeVisible();
+  await page.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Settings",exact:true}).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.locator("#usage")).toContainText("19 / 80");
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute("aria-valuemin","0");
   await expect(bar).toHaveAttribute("aria-valuemax","80");
@@ -55,6 +60,12 @@ for (const theme of ["light", "dark"]) test(`sidebar reuses the workspace link m
   await expect(bar).toHaveAttribute("aria-valuetext","19 of 80 links");
   await expect(page.locator(".console-sidebar").getByText("24%",{exact:true})).toBeVisible();
   expect(requests).toBe(1);
+  meter.used=31;
+  await page.getByLabel("Workspace",{exact:true}).click();
+  await page.getByRole("menuitem",{name:/Team/}).click();
+  await expect(bar).toHaveAttribute("aria-valuenow","31");
+  await expect(page.locator("#usage")).toContainText("31 / 80");
+  expect(requests).toBe(2);
   meter.used = null;
   await page.reload();
   await expect(page.locator("#usage")).toContainText("Unavailable / 80");

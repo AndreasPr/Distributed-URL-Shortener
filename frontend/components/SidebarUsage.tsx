@@ -1,27 +1,82 @@
 "use client";
 
-import { createContext } from "react";
-import type { WorkspaceUsage } from "../lib/api";
+import { createContext, useState, useEffect, useContext, useRef } from "react";
+import { apiClient, type WorkspaceUsage } from "../lib/api";
 import { meterPercent } from "../lib/entitlements";
 
-export type UsageSnapshot = {
-  workspace: string;
-  meter: WorkspaceUsage["meters"][number];
+type UsageState = {
+  data: WorkspaceUsage | null;
+  failed: boolean;
+  retry: () => void;
 };
+export const UsageContext = createContext<UsageState | null>(null);
 
-export const PublishUsage = createContext<
-  ((usage: UsageSnapshot | null) => void) | null
->(null);
+export function useShellUsage(workspace?: string): UsageState {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    workspace: string;
+    attempt: number;
+    data: WorkspaceUsage | null;
+  } | null>(null);
+  // Share the in-flight read across strict-mode effect replays. A different
+  // workspace replaces the cache, even when navigating back to a prior one.
+  const pending = useRef<{
+    workspace: string;
+    attempt: number;
+    request: Promise<WorkspaceUsage>;
+  } | null>(null);
+  useEffect(() => {
+    if (!workspace) {
+      pending.current = null;
+      return;
+    }
+    let active = true;
+    if (
+      pending.current?.workspace !== workspace ||
+      pending.current.attempt !== attempt
+    )
+      pending.current = {
+        workspace,
+        attempt,
+        request: apiClient.getWorkspaceUsage(workspace),
+      };
+    pending.current.request
+      .then((data) => {
+        if (active)
+          setResult({
+            workspace,
+            attempt,
+            data: Array.isArray(data?.meters) ? data : null,
+          });
+      })
+      .catch(() => {
+        if (active) setResult({ workspace, attempt, data: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspace, attempt]);
+  const current =
+    workspace && result?.workspace === workspace && result.attempt === attempt
+      ? result
+      : null;
+  return {
+    data: current?.data ?? null,
+    failed: current?.data === null,
+    retry: () => setAttempt((n) => n + 1),
+  };
+}
+export function useConsoleUsage() {
+  const usage = useContext(UsageContext);
+  if (!usage) throw new Error("Workspace usage requires the console shell");
+  return usage;
+}
 
-export function SidebarUsage({
-  snapshot,
-  workspace,
-}: {
-  snapshot: UsageSnapshot | null;
-  workspace?: string;
-}) {
-  if (!snapshot || snapshot.workspace !== workspace) return null;
-  const { used, limit } = snapshot.meter;
+export function SidebarUsage() {
+  const { data } = useConsoleUsage();
+  const meter = data?.meters.find((m) => m.name === "workspace_links");
+  if (!meter) return null;
+  const { used, limit } = meter;
   if (
     used == null ||
     !Number.isFinite(used) ||
