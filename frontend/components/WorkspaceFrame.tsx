@@ -181,7 +181,7 @@ export default function WorkspaceFrame({
     query.addEventListener("change", reset);
     return () => query.removeEventListener("change", reset);
   }, []);
-  const { workspaceName, picker } = useWorkspaceSwitcher(demo, codes.length);
+  const { workspaceName, plan, picker } = useWorkspaceSwitcher(demo, codes.length);
   const close = () => setMenu(false);
   const section = pathname.includes("/links/")
     ? "Link Details"
@@ -346,7 +346,7 @@ export default function WorkspaceFrame({
     </aside>
   );
   return (
-    <LinkActions.Provider value={{ create, setCodes }}>
+    <LinkActions.Provider value={{ create, setCodes, workspaceName, plan }}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-100 focus:bg-card focus:p-4"

@@ -281,5 +281,5 @@ export function useWorkspaceSwitcher(demo: boolean, count: number) {
       )}
     </div>
   );
-  return { workspaceName, picker };
+  return { workspaceName, plan: selected?.plan, picker };
 }
