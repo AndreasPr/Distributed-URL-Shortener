@@ -52,3 +52,14 @@ for(const theme of ['light','dark'])test(`editor and all confirmations axe ${the
 test('existing warning page retains its normal session behavior',async({page,context})=>{
  await login(page);await page.close();page=await context.newPage();const seen:string[]=[];page.on('request',r=>seen.push(r.url()));await page.goto('/warn/fixture');await expect.poll(()=>seen.some(url=>url.startsWith(api+'/auth/v1/user'))).toBe(true);await expect.poll(()=>seen.some(url=>url===api+'/status')).toBe(true);
 });
+
+for(const theme of ['light','dark']) test(`profile studio at 320px in ${theme}`,async({page})=>{
+ await page.addInitScript(value=>localStorage.setItem('relaymark-theme',value),theme);
+ await page.setViewportSize({width:320,height:844});
+ await page.goto('/demo/app/bio');
+ await page.getByRole('button',{name:'forest-emerald'}).click();
+ await expect(page.getByRole('button',{name:'forest-emerald'})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Add link',exact:true}).click();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});
