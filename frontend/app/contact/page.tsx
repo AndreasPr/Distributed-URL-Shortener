@@ -10,7 +10,8 @@ export default function Page() {
     <Site path="/contact">
       <div className="w-full mx-auto max-w-3xl px-4 sm:px-6 py-12 space-y-8">
         <Intro path="/contact" label="Get in touch" />
-        <div className="rounded-xl border bg-muted p-5 text-sm">
+        <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-800/40 bg-blue-50/60 dark:bg-blue-950/20 flex items-center gap-3 text-xs">
+          <Mail aria-hidden className="size-8 rounded-lg bg-blue-600 p-2 text-white shrink-0" />
           Include the short code. Never send credentials, passwords or private
           URLs.
         </div>
