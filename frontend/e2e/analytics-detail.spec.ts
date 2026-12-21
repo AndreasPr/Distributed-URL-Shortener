@@ -63,7 +63,11 @@ for(const theme of ['light','dark']) test(`analytics, detail and health axe and 
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   await page.setViewportSize({width:320,height:900});
   await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
-  if(path!=='/health') {
+  if(path.startsWith('/analytics')) {
+   const chart=page.getByRole('img',{name:/Daily clicks/});
+   await expect(chart).toBeVisible();
+   expect(await chart.evaluate(svg=>svg.getBoundingClientRect().width===svg.parentElement!.getBoundingClientRect().width)).toBe(true);
+  } else if(path!=='/health') {
    // Wait for Recharts' ResizeObserver update, not for the overflow assertion
    // to become true: a persistent layout defect must still fail below.
    await expect.poll(()=>page.getByRole('region',{name:'Click analytics'}).evaluate(region=>{
