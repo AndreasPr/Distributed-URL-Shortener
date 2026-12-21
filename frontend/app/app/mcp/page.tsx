@@ -135,7 +135,7 @@ export default function McpPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <Table>
+              <Table tabIndex={0} aria-label="Tool definitions">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Tool Name</TableHead>
