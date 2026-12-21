@@ -72,3 +72,30 @@ test("identical captures score zero and a small offset beats another page", asyn
     await browser.close();
   }
 });
+
+test("different heights and an inserted notice preserve heading pairs", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const capture = async (height, extra) => {
+      await page.setContent(
+        `<main><section style="height:${height}px"><h2>Plans</h2></section>${extra}<section style="height:180px"><h2>Help</h2></section></main>`,
+      );
+      return captureVisual(page);
+    };
+    const before = await capture(100, "");
+    const after = await capture(250, "<section><h2>Notice</h2></section>");
+    const { pixels } = await compareVisual(browser, before, after);
+    assert.deepEqual(
+      pixels.pairs.map(({ ref, app }) => [ref.name, app.name]),
+      [
+        ["plans", "plans"],
+        ["help", "help"],
+      ],
+    );
+    assert.equal(pixels.unmatched[0].name, "notice");
+    assert.equal(pixels.pairs[1].score, 0);
+  } finally {
+    await browser.close();
+  }
+});

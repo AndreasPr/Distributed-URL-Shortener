@@ -36,12 +36,12 @@ export default function LinkDetail({code}: {code: string}) {
     finally { setBusy(false); }
   }
   async function copy() { try { await navigator.clipboard.writeText(demo ? code : shortLink(code));toast.success('Copied.'); } catch { toast.error('Copy unavailable; select the link to copy it manually.'); } }
-  return <main data-design="v2" className={`${designFont.variable} p-4 sm:p-8`}><div className="mx-auto max-w-5xl space-y-6">
-    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs"><Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href={demo ? "/demo/links" : "/links"}>← Short Links</Link><span aria-hidden="true">/</span><span className="font-mono font-semibold break-all">{code}</span></nav>
-    <h1 className="text-xl sm:text-2xl font-bold font-mono tracking-tight text-primary">Link detail</h1>
+  return <main data-design="v2" className={`${designFont.variable} p-4 sm:p-8`}><div className="space-y-6">
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs"><Link className="inline-flex min-h-11 items-center text-xs font-medium text-slate-600 dark:text-slate-400" href={demo ? "/demo/links" : "/links"}>← Short Links</Link><span aria-hidden="true">/</span><span className="font-mono font-semibold break-all">{code}</span></nav>
+    {(loading || missing || !result) && <h1>Link detail</h1>}
     {loading ? <p role="status">Loading link…</p> : missing ? <section><h2 className="text-xl">Link not found</h2><p>This link is unavailable in your workspace.</p></section> : error ? <div role="alert"><p>{error}</p><Button onClick={retry}>Retry</Button></div> : result && <>
-      <div className="rounded-xl border bg-card p-4 space-y-3">
-        <p className="break-all font-mono">{demo ? code : shortLink(code)}</p><Button onClick={copy}>Copy</Button>
+      <div className="p-6 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] shadow-xs space-y-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2"><h1 aria-label="Link detail" className="min-w-0 break-all text-xl sm:text-2xl font-bold font-mono tracking-tight text-blue-600 dark:text-blue-400">{demo ? code : shortLink(code)}</h1><Button size="sm" variant="outline" onClick={copy}>Copy</Button></div>
         {demo && <p>This is not a working redirect link.</p>}
         <h2 className="text-xl break-words">{result.link.title || code}</h2><div className="flex flex-wrap gap-2">{result.link.tags?.map(tag=><Badge key={tag} variant="secondary">{tag}</Badge>)}</div>
         {result.status.status==='archived' && <p>Archived: redirects are paused. This link still counts toward your workspace cap; delete to free capacity.</p>}

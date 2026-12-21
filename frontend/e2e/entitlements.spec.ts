@@ -20,7 +20,7 @@ for(const theme of ['light','dark'])test(`usage meters and planned tiers ${theme
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
 });
 test('demo usage is marked sample and sends no API requests',async({page})=>{
- const requests:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))requests.push(r.url())});await page.goto('/demo/settings');await expect(page.getByRole('heading',{name:'Workspace usage — Sample'})).toBeVisible();await expect(page.getByRole('progressbar')).toHaveCount(7);expect(requests).toEqual([]);
+ const requests:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))requests.push(r.url())});await page.goto('/demo/settings');await expect(page.getByRole('heading',{name:'Workspace usage — Sample'})).toBeVisible();await expect(page.locator('#usage').getByRole('progressbar')).toHaveCount(7);await expect(page.getByRole('progressbar',{name:'Links used'})).toHaveCount(1);expect(requests).toEqual([]);
 });
 for(const target of ['shorten','bulk','members','keys'])test(`plan limit explained in ${target}`,async({page})=>{
  const path=target==='shorten'?'/shorten':target==='bulk'?'/urls/bulk/validate':target==='keys'?'/api-keys':'/workspaces/*/members';
@@ -31,4 +31,32 @@ for(const target of ['shorten','bulk','members','keys'])test(`plan limit explain
  if(target==='members'){await page.goto('/app/settings/members');await page.getByLabel('Email',{exact:true}).fill('new@example.test');await page.getByRole('button',{name:'Record invitation'}).click();}
  if(target==='keys'){await page.goto('/app/keys');await page.getByRole('button',{name:'Create key',exact:true}).click();await page.getByLabel('Key name').fill('Example');await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();}
  await expect(page.getByRole('alert').filter({hasText:'Plan limit reached'})).toBeVisible();await expect(page.getByRole('link',{name:'View workspace usage'})).toHaveAttribute('href','/settings#usage');
+});
+
+for (const theme of ["light", "dark"]) test(`sidebar reuses the workspace link meter in ${theme}`, async ({page}) => {
+  await page.addInitScript(value => localStorage.setItem("relaymark-theme", value), theme);
+  const data = sampleUsage();
+  const meter = data.meters.find(item => item.name === "workspace_links")!;
+  meter.used = 19;
+  meter.limit = 80;
+  let requests = 0;
+  await page.route(api+"/workspaces/*/usage", route => {
+    requests++;
+    return route.fulfill({json:data});
+  });
+  await login(page);
+  const bar = page.getByRole("progressbar",{name:"Links used"});
+  await expect(bar).toHaveCount(0);
+  await page.goto("/settings");
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute("aria-valuemin","0");
+  await expect(bar).toHaveAttribute("aria-valuemax","80");
+  await expect(bar).toHaveAttribute("aria-valuenow","19");
+  await expect(bar).toHaveAttribute("aria-valuetext","19 of 80 links");
+  await expect(page.locator(".console-sidebar").getByText("24%",{exact:true})).toBeVisible();
+  expect(requests).toBe(1);
+  meter.used = null;
+  await page.reload();
+  await expect(page.locator("#usage")).toContainText("Unavailable / 80");
+  await expect(bar).toHaveCount(0);
 });

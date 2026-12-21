@@ -1,5 +1,6 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {PublishUsage} from './SidebarUsage';
+import {useEffect,useState,useContext} from 'react';
 import {apiClient,type WorkspaceUsage as Usage} from '../lib/api';
 import {useWorkspaceIdentity} from './WorkspaceIdentity';
 import {useDemoMode} from '../lib/auth/demo-route';
@@ -14,6 +15,13 @@ export function WorkspaceUsage(){
   return()=>{active=false};
  },[demo,workspace,attempt]);
  const data=loaded?.workspace===(workspace||"sample")?loaded.result:null;
+ const publish=useContext(PublishUsage);
+ useEffect(()=>{
+  const meter=data?.meters.find(item=>item.name==="workspace_links");
+  if(!publish || !meter)return;
+  publish({workspace:workspace||"sample",meter});
+  return ()=>publish(null);
+ },[data,publish,workspace]);
  // Never display the previous workspace's meters while switching.
  return <section id="usage" aria-label="Workspace usage" className="space-y-4">
  <h2 className="text-xl font-semibold">Workspace usage {demo&&<span>— Sample</span>}</h2>

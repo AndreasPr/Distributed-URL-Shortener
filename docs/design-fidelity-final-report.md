@@ -1,3 +1,509 @@
+# Console fidelity, Run 2b
+
+Baseline `4f9e398` (PR #125). This section supersedes the ordinal strip
+scores below. The earlier reports are retained as historical evidence.
+
+## What was paired incorrectly
+
+I measured the same production build before changing its styling. The
+prototype adds a Page View Mode simulator to each of these screens.
+Pairing sections by position shifted the following comparisons.
+
+| Screen | Old pairings in reference → app order | Correct comparison |
+| --- | --- | --- |
+| Dashboard | Simulator → header, header → statistics, statistics → traffic, traffic → top links and onboarding. Recent links was paired correctly. | Header, statistics, traffic and recent links. Keep the simulator, onboarding block and health outside the mean. |
+| Links | Simulator → header and header → the entire filters and table card. The reference filters and table were left over. | Header, filter controls and table independently. |
+| Detail | Simulator → breadcrumb, breadcrumb → title, summary → metadata alone, tabs → tabs, volume → combined analytics, referrers → edit controls, lifecycle → deletion. | Breadcrumb, complete summary and tabs. Standalone prototype charts have no matching standalone app sections. |
+
+The repaired measurements on unchanged code reduce the mean from 69.82%
+to 53.22% on Dashboard, 92.61% to 60.50% on Links and 75.95% to 61.97%
+on Detail. The 99.76% Links worst strip falls to 94.73%. Pairing explains
+part of the problem. At 390 px the reference table is 577 px high and
+the app list is 8,696 px high. The larger canvas still penalizes every
+extra row and expanded mobile action.
+
+The tool uses section names for these views, headings or landmarks
+elsewhere, then occurrence order within a matching name. When no heading
+or role is available, anonymous blocks match by order. This remains a
+heuristic, especially for different page purposes and repeated anonymous
+containers. The gallery stores raw pairs, individual scores, unmatched
+sides and heights. A separate untouched box matcher still compares DOM
+role paths. The informational thresholds are unchanged.
+
+## Console results
+
+Four variants per page, two themes at 1440×900 and 390×844. View is the
+average masked first viewport. Mean and worst use all matched strips.
+The separate sidebar row uses eight desktop crops from Dashboard, Links,
+Detail and Settings. Each crop compares one 256×900 aside landmark in
+the side-by-side PNG, including text, so its viewport and strip means
+coincide. The drawer is closed on phones. Sidebar boxes include only
+desktop aside descendants and their root. Settings is included because
+it supplies the meter. These are local fixture comparisons.
+
+
+| Screen | View % | Mean % | Worst % | Within | Outside | Unpaired boxes |
+|---|---|---|---|---|---|---|
+| Dashboard | 39.75 → 39.89 | 53.22 → 46.44 | 84.61 → 84.57 | 7 | 51 | 676 |
+| Links | 32.69 → 35.53 | 60.50 → 56.32 | 94.73 → 94.34 | 7 | 67 → 63 | 1128 → 1136 |
+| Detail | 46.43 → 48.24 | 61.97 → 52.28 | 85.34 → 69.58 | 7 | 47 | 324 |
+| Settings | 45.06 → 44.72 | 50.15 | 57.85 | 7 → 8 | 39 → 40 | 374 → 372 |
+| Sidebar | 21.49 → 20.65 | 21.49 → 20.65 | 30.14 → 27.48 | 8 → 9 | 32 → 33 | 516 → 514 |
+
+
+All three page means improved, but all three viewport differences increased.
+The 1440 px statistics band fell from 174 to 142 px against 125 px, and
+the Detail summary fell from 475 to 306 px against 134 px. Changing those
+heights shifts the sections below them. A first pass without a table
+surface raised Links viewport difference to 62.37%. Restoring the bordered
+surface reduced it to 35.53%, still above 32.69%. On phones the table
+shrank from 8,696 to 8,226 px, but filters grew from 292 to 326 px compared
+with the 174 px reference. Four fewer Links misses coincide with eight
+more unmatched boxes. This does not establish four repaired controls.
+The sidebar gained one match and one miss. No page reached parity.
+
+## Adaptations and remaining work
+
+| Area | Reason |
+| --- | --- |
+| Links used | (1) Monthly redirects have no real limit. Display the workspace_links stock meter above the profile, including archived links as reported by entitlements. |
+| Availability | (4) Only show data published by the mounted Settings usage view for the current workspace. There is no new usage request on Dashboard or Links and no cached sample used for real workspaces. MCP remains untouched. |
+| Meter colour | (3) Use stronger text contrast for the count labels and honour reduced motion. |
+| Simulator | (4) Live states follow actual requests. The prototype-only simulator offsets all later cards and controls. |
+| Dashboard labels | (1) Keep scoped clicks, unarchived links, real expiries and self-reported agent creations. Their wrapping affects statistics height. |
+| Traffic | (2) The panel shows attribution counts and explains missing history. No simulated time series or period switch. |
+| Dashboard extras | (4) Preserve onboarding, top links, real status, filtering and import. |
+| Links | (4) Keep active-by-default filters, tags, loaded count and all returned rows. The reference table uses fewer and different records. |
+| Mobile rows | (3) Preserve the readable stacked layout, actionable text and keyboard access. |
+| Inputs and buttons | (3) Retain the console minimum 44 px touch targets where the reference uses smaller controls. |
+| Detail | (4) Preserve status, expiry, review, destination, attribution, ownership actions and the real analytics block. |
+| Navigation | (4) Keep the approved Console label, fixed width, single MCP entry and profile placement, with no top-bar account control. |
+| Pricing | (1) Keep truthful placeholders. |
+
+### Reading residual box differences
+
+The ledger includes every failed structural pair for the three requested
+screens and the Settings sidebar, in both themes and sizes. Matching is
+unchanged at 2 px or 5% for dimensions and exact computed paint. For
+example, a reference simulator button and a real header action can both
+be `/main-1/card-1/button-1`. Shrinking the real control to the simulator
+size would reproduce the wrong component. Unpaired boxes lack a counterpart
+and have no property delta.
+
+| Probe family | Interpretation and disposition |
+| --- | --- |
+| /aside-1 and descendants | Different icon geometry, profile, action order and selected workspace paint. The nav wrapper shifts structural keys. Retain existing account controls (4). Icon geometry and paint remain open. |
+| /header-1 and descendants | Existing console breadcrumb, theme and search controls (4). Header inset, shadow and border differences remain open. |
+| /main-1 | Content length, mobile stacking, actual records and unavailable data (3, 4). Background mismatch remains open. |
+| /main-1/card-* | Simulator offset and different card grouping (4). The first probe on each page is not a semantic pair. Card shadows, radii, gaps and colour differences on meaningful pairs remain open. |
+| /main-1/button-* and icons | Detail tabs and real action buttons have different roles (4). Links controls retain touch height (3). Icon offsets and remaining horizontal sizing differences remain open. |
+| /main-1/badge-* | Actual loaded count wording (4). Residual width and position differences remain open. |
+
+Open items are not approved exceptions. The probe set does not measure
+every CSS property or guarantee pixel parity. In particular a structurally
+unpaired table cannot establish equal row heights.
+
+## Run 2b verification
+
+| Local command | PR #125 | Run 2b |
+| --- | --- | --- |
+| npm run lint | Exit 0 | Exit 0 |
+| npx tsc --noEmit | Exit 0 | Exit 0 |
+| npm test | 109 passed | 109 passed |
+| npm run build | Exit 1, unchanged retry 0 | Exit 1, unchanged retry 0 |
+| npm run test:e2e | 256 passed, 1 skipped | 258 passed, 1 skipped |
+| Isolated injected server error | Skipped in standard build | 1 passed |
+| make frontend-check | Separate gates above | Exit 0 |
+
+Next.js 16.4.3 raised SecurityFatalError in both first builds. A successful
+repeat does not fix the advisory. No dependency changed. No hosted
+requests were necessary for the browser fixtures.
+
+The four `node --test scripts/fidelity/visual.test.mjs` tests pass.
+Identical images score 0%, the five-pixel shift 1.14%, the different
+page 94.99%. The new test matches two sections across different heights
+and preserves a middle orphan. The first attempt returned three orphans
+instead of one on the existing anonymous single-article test. Normalizing
+the bare main fallback fixed it without changing that assertion.
+
+In `frontend/e2e/entitlements.spec.ts`, the existing sample count now
+checks seven bars in the usage section and one separately in the sidebar.
+Two new theme tests supply 19 of 80 via the workspace endpoint fixture,
+check 24%, raw ARIA range and text, missing usage, and one request.
+Snapshots, thresholds, CI settings and dependencies are unchanged.
+
+## Repaired 36-screen comparison
+
+Single values are unchanged at the precision shown. Arrows run from PR #125 to Run 2b. Orphans count unmatched bands on both sides and their summed heights in CSS pixels. A dash means no valid pairs. An orphan has no equivalent pixels to score. Its full height counts as unmatched, outside the paired mean.
+
+| Screen | View % | Mean % | Worst % | Pairs | Orphans | Unmatched px | Within | Outside | Unpaired boxes |
+|---|---|---|---|---|---|---|---|---|---|
+| Flags | 98.36 | — | — | 0 | 28 | 4232 | 0 | 16 | 246 |
+| Customers | 95.15 | 99.92 | 100 | 4 | 16 | 5802 | 0 | 16 | 342 |
+| Overview | 95.13 | 99.25 | 100 | 4 | 20 | 6552 | 0 | 24 | 334 |
+| Queue | 94.74 | — | — | 0 | 24 | 3324 | 0 | 16 | 332 |
+| PublicBio | 82.64 | — | — | 0 | 16 | 8906 | 0 | 16 | 210 |
+| Onboarding | 61.26 → 62.16 | — | — | 0 | 28 | 17164 → 17288 | 0 | 0 | 498 |
+| Webhooks | 55.39 | 50.05 | 57.85 | 4 | 24 | 5604 | 9 | 63 | 322 |
+| Billing | 51.10 | 50.05 | 57.85 | 4 | 24 | 10798 | 9 | 63 | 424 |
+| Analytics | 50.66 | — | — | 0 | 32 | 13566 | 7 | 35 | 350 |
+| Detail | 46.43 → 48.24 | 61.97 → 52.28 | 85.34 → 69.58 | 12 | 24 | 11432 → 11400 | 7 | 47 | 324 |
+| MCP | 46.22 | — | — | 0 | 28 | 13666 | 7 | 35 | 398 |
+| Status | 45.38 | — | — | 0 | 32 | 9114 | 4 | 56 | 106 |
+| Settings | 45.06 → 44.72 | 50.15 | 57.85 | 4 | 24 | 13224 | 7 → 8 | 39 → 40 | 374 → 372 |
+| Usage | 45.06 → 44.72 | 50.15 | 57.85 | 4 | 24 | 13224 | 7 → 8 | 39 → 40 | 374 → 372 |
+| Audit | 44.57 | 50.05 | 57.85 | 4 | 20 | 4730 | 9 | 59 | 296 |
+| Keys | 42.18 | 50.05 | 57.85 | 4 | 24 | 3958 | 9 | 63 | 306 |
+| Signup | 40.63 | 96.13 | 96.46 | 4 | 12 | 1304 | 0 | 0 | 112 |
+| Dashboard | 39.75 → 39.89 | 53.22 → 46.44 | 84.61 → 84.57 | 16 | 12 | 2474 | 7 | 51 | 676 |
+| Login | 38.78 | 96.67 | 96.88 | 4 | 12 | 1304 | 0 | 0 | 112 |
+| Links | 32.69 → 35.53 | 60.50 → 56.32 | 94.73 → 94.34 | 12 | 4 | 282 | 7 | 67 → 63 | 1128 → 1136 |
+| Members | 33.34 | 50.05 | 57.85 | 4 | 20 | 7082 | 9 | 59 | 360 |
+| docs | 32.23 | 53.64 | 64.67 | 2 | 8 | 12698 | 4 | 88 | 346 |
+| developers | 31.52 | 64.26 | 72.06 | 4 | 32 | 12194 | 8 | 84 | 198 |
+| Report | 31.16 | — | — | 0 | 32 | 5208 | 4 | 56 | 74 |
+| Bio | 27.01 | — | — | 0 | 20 | 10154 | 7 | 75 | 262 |
+| Account | 23.11 | 50.05 | 57.85 | 4 | 32 | 8702 | 9 | 59 | 316 |
+| contact | 21.84 | 24.10 | 44.91 | 4 | 16 | 4142 | 4 | 68 | 70 |
+| use-cases | 21.50 | — | — | 0 | 24 | 18874 | 4 | 80 | 254 |
+| qr-codes | 16.05 | — | — | 0 | 32 | 15592 | 4 | 76 | 258 |
+| changelog | 15.83 | — | — | 0 | 16 | 20666 | 4 | 96 | 202 |
+| Landing | 14.81 | 27.13 | 91.61 | 24 | 8 | 4408 | 42 | 210 | 354 |
+| features | 12.30 | 40.06 | 42.14 | 4 | 48 | 20026 | 28 | 176 | 150 |
+| security | 11.64 | — | — | 0 | 28 | 10258 | 14 | 102 | 34 |
+| blog | 10.39 | — | — | 0 | 20 | 6670 | 8 | 80 | 30 |
+| about | 7.29 | 44.37 | 72.99 | 4 | 32 | 9128 | 4 | 96 | 42 |
+| pricing | 5.59 | 38.66 | 94.65 | 20 | 0 | 0 | 8 | 56 | 622 |
+
+## Strip inventory
+
+Each pair lists the reference and app heights in pixels and the difference percentage. Repeated names represent order within one landmark type. Unpaired sections are separate.
+
+### PR #125
+
+| Capture | Reference → app (px) and difference | Unpaired reference | Unpaired app |
+|---|---|---|---|
+| Dashboard-dark-1440 | dashboard header 146 → dashboard header 156 (37.90%) · statistics 125 → statistics 174 (30.77%) · traffic 405 → traffic 222 (66.11%) · recent links 483 → recent links 1207 (66.72%) | simulator 50 | top links and onboarding 258, health 166 |
+| Dashboard-dark-390 | dashboard header 238 → dashboard header 252 (44.42%) · statistics 546 → statistics 648 (33.47%) · traffic 445 → traffic 324 (63.11%) · recent links 527 → recent links 2759 (84.61%) | simulator 91 | top links and onboarding 506, health 166 |
+| Dashboard-light-1440 | dashboard header 146 → dashboard header 156 (37.89%) · statistics 125 → statistics 174 (30.39%) · traffic 405 → traffic 222 (66.09%) · recent links 483 → recent links 1207 (65.88%) | simulator 50 | top links and onboarding 258, health 166 |
+| Dashboard-light-390 | dashboard header 238 → dashboard header 252 (44.36%) · statistics 546 → statistics 648 (33.11%) · traffic 445 → traffic 324 (62.88%) · recent links 527 → recent links 2759 (83.75%) | simulator 91 | top links and onboarding 506, health 166 |
+| Detail-dark-1440 | breadcrumb 16 → breadcrumb 44 (69.58%) · link summary 134 → link summary 475 (85.34%) · tabs 29 → tabs 45 (40.49%) | simulator 50, link click volume over time 345, top referrers 293, link lifecycle & routing history 362 | analytics 1002, actions 112 |
+| Detail-dark-390 | breadcrumb 16 → breadcrumb 44 (64.78%) · link summary 218 → link summary 471 (67.70%) · tabs 29 → tabs 45 (47.12%) | simulator 91, link click volume over time 368, top referrers 841, link lifecycle & routing history 430 | analytics 1710, actions 112 |
+| Detail-light-1440 | breadcrumb 16 → breadcrumb 44 (69.58%) · link summary 134 → link summary 475 (85.34%) · tabs 29 → tabs 45 (38.88%) | simulator 50, link click volume over time 345, top referrers 293, link lifecycle & routing history 362 | analytics 1002, actions 112 |
+| Detail-light-390 | breadcrumb 16 → breadcrumb 44 (64.78%) · link summary 218 → link summary 471 (67.70%) · tabs 29 → tabs 45 (42.35%) | simulator 91, link click volume over time 368, top referrers 841, link lifecycle & routing history 430 | analytics 1710, actions 112 |
+| Links-dark-1440 | links header 44 → links header 44 (40.29%) · filters 86 → filters 64 (51.16%) · table 585 → table 3358 (86.11%) | simulator 50 | — |
+| Links-dark-390 | links header 152 → links header 148 (35.01%) · filters 174 → filters 292 (57.05%) · table 577 → table 8696 (94.73%) | simulator 91 | — |
+| Links-light-1440 | links header 44 → links header 44 (39.49%) · filters 86 → filters 64 (50.94%) · table 585 → table 3358 (85.59%) | simulator 50 | — |
+| Links-light-390 | links header 152 → links header 148 (34.16%) · filters 174 → filters 292 (56.72%) · table 577 → table 8696 (94.69%) | simulator 91 | — |
+
+### Run 2b
+
+| Capture | Reference → app (px) and difference | Unpaired reference | Unpaired app |
+|---|---|---|---|
+| Dashboard-dark-1440 | dashboard header 146 → dashboard header 156 (38.00%) · statistics 125 → statistics 142 (13.46%) · traffic 405 → traffic 367 (56.35%) · recent links 483 → recent links 1306 (69.01%) | simulator 50 | top links and onboarding 258, health 166 |
+| Dashboard-dark-390 | dashboard header 238 → dashboard header 252 (44.26%) · statistics 546 → statistics 552 (6.79%) · traffic 445 → traffic 345 (61.70%) · recent links 527 → recent links 2684 (82.38%) | simulator 91 | top links and onboarding 506, health 166 |
+| Dashboard-light-1440 | dashboard header 146 → dashboard header 156 (37.99%) · statistics 125 → statistics 142 (13.42%) · traffic 405 → traffic 367 (53.81%) · recent links 483 → recent links 1306 (68.81%) | simulator 50 | top links and onboarding 258, health 166 |
+| Dashboard-light-390 | dashboard header 238 → dashboard header 252 (44.21%) · statistics 546 → statistics 552 (6.79%) · traffic 445 → traffic 345 (61.53%) · recent links 527 → recent links 2684 (84.57%) | simulator 91 | top links and onboarding 506, health 166 |
+| Detail-dark-1440 | breadcrumb 16 → breadcrumb 44 (69.58%) · link summary 134 → link summary 306 (61.12%) · tabs 29 → tabs 45 (40.46%) | simulator 50, link click volume over time 345, top referrers 293, link lifecycle & routing history 362 | analytics 986, actions 112 |
+| Detail-dark-390 | breadcrumb 16 → breadcrumb 44 (64.78%) · link summary 218 → link summary 302 (33.66%) · tabs 29 → tabs 45 (47.12%) | simulator 91, link click volume over time 368, top referrers 841, link lifecycle & routing history 430 | analytics 1710, actions 112 |
+| Detail-light-1440 | breadcrumb 16 → breadcrumb 44 (69.58%) · link summary 134 → link summary 306 (61.10%) · tabs 29 → tabs 45 (39.17%) | simulator 50, link click volume over time 345, top referrers 293, link lifecycle & routing history 362 | analytics 986, actions 112 |
+| Detail-light-390 | breadcrumb 16 → breadcrumb 44 (64.78%) · link summary 218 → link summary 302 (33.66%) · tabs 29 → tabs 45 (42.35%) | simulator 91, link click volume over time 368, top referrers 841, link lifecycle & routing history 430 | analytics 1710, actions 112 |
+| Links-dark-1440 | links header 44 → links header 44 (39.39%) · filters 86 → filters 98 (23.07%) · table 585 → table 3603 (86.76%) | simulator 50 | — |
+| Links-dark-390 | links header 152 → links header 148 (34.35%) · filters 174 → filters 326 (50.15%) · table 577 → table 8226 (94.34%) | simulator 91 | — |
+| Links-light-1440 | links header 44 → links header 44 (38.59%) · filters 86 → filters 98 (34.90%) · table 585 → table 3603 (86.36%) | simulator 50 | — |
+| Links-light-390 | links header 152 → links header 148 (33.50%) · filters 174 → filters 326 (60.08%) · table 577 → table 8226 (94.34%) | simulator 91 | — |
+
+## Box probe ledger
+
+Paths are identical on the reference and app sides. Each cell gives the property names followed by reference → app. Equal value pairs share a group. Numeric dimensions are CSS pixels. Border names denote colour in paint and width in geometry. Computed colours and shadows use the dictionary below. A combined row means the same miss in both runs. Pairing uses the original structural box keys, including false matches.
+
+| Run | Capture | Pair | Outside properties |
+|---|---|---|---|
+| Both | Dashboard-dark-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · background C1 → C2 · borderTop, borderRight, borderBottom, borderLeft none → C3 |
+| Both | Dashboard-dark-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Dashboard-dark-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Dashboard-dark-1440 | /header-1 | paddingTop, paddingBottom 0 → 5 · background C4 → C5 |
+| Both | Dashboard-dark-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Dashboard-dark-1440 | /header-1/nav-1 | width 131.15625 → 188.859375 |
+| Before | Dashboard-dark-1440 | /main-1 | height 1369.15625 → 2367.140625 · background C2 → C6 |
+| After | Dashboard-dark-1440 | /main-1 | height 1369.15625 → 2578.5 · background C2 → C6 |
+| Both | Dashboard-dark-1440 | /main-1/card-1 | height 50 → 156 · paddingTop, paddingBottom 8 → 20 · paddingRight, paddingLeft 12 → 20 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · shadow none → C9 |
+| Before | Dashboard-dark-1440 | /main-1/card-1/button-1 | width 79.796875 → 140.21875 · height 24 → 28 · left 1006.578125 → 1105.8125 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Dashboard-dark-1440 | /main-1/card-1/button-1 | width 79.796875 → 145.953125 · height 24 → 28 · left 1006.578125 → 1093.890625 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Dashboard-dark-1440 | /main-1/card-1/button-2 | width 119.421875 → 132.96875 · height 24 → 44 · left 1090.375 → 1254.03125 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · background C2 → C11 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Dashboard-dark-1440 | /main-1/card-1/button-2 | width 119.421875 → 139.15625 · height 24 → 44 · left 1090.375 → 1247.84375 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · background C2 → C11 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Dashboard-dark-1440 | /main-1/card-2 | height 146 → 1207.140625 · top 162 → 994 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 24 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Dashboard-dark-1440 | /main-1/card-2 | height 146 → 98 · left 288 → 309 · top 162 → 1196 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 12 → 8 · rowGap, columnGap 0 → 12 |
+| Before | Dashboard-dark-1440 | /main-1/card-3 | width 268 → 1120 · height 124.65625 → 166 · top 332 → 2225.140625 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Dashboard-dark-1440 | /main-1/card-3 | width 268 → 1120 · height 124.65625 → 166 · top 332 → 2436.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| Both | Dashboard-dark-390 | /header-1 | paddingTop, paddingBottom 0 → 5 · background C4 → C5 |
+| Both | Dashboard-dark-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 |
+| Both | Dashboard-dark-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Dashboard-dark-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Dashboard-dark-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Dashboard-dark-390 | /header-1/nav-1 | width 131.15625 → 188.859375 · left 58 → 66 |
+| Before | Dashboard-dark-390 | /main-1 | height 1974.78125 → 4806.8125 · background C2 → C6 |
+| After | Dashboard-dark-390 | /main-1 | height 1974.78125 → 4657.375 · background C2 → C6 |
+| Both | Dashboard-dark-390 | /main-1/card-1 | height 90.65625 → 252 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · shadow none → C9 |
+| Before | Dashboard-dark-390 | /main-1/card-1/button-1 | width 79.796875 → 140.21875 · height 24 → 28 · top 117.65625 → 147 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Dashboard-dark-390 | /main-1/card-1/button-1 | width 79.796875 → 145.953125 · height 24 → 28 · top 117.65625 → 147 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Dashboard-dark-390 | /main-1/card-1/button-2 | width 93.59375 → 132.96875 · height 40 → 44 · left 116.796875 → 181.21875 · top 109.65625 → 147 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · background C2 → C11 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Dashboard-dark-390 | /main-1/card-1/button-2 | width 93.59375 → 139.15625 · height 40 → 44 · left 116.796875 → 186.953125 · top 109.65625 → 147 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · background C2 → C11 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Dashboard-dark-390 | /main-1/card-2 | height 238 → 2758.8125 · top 186.65625 → 1898 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Dashboard-dark-390 | /main-1/card-2 | width 358 → 316 · height 238 → 326 · left 16 → 37 · top 186.65625 → 1912 · TopLeft, TopRight, BottomLeft, BottomRight 12 → 8 · rowGap, columnGap 0 → 12 |
+| Before | Dashboard-dark-390 | /main-1/card-3 | height 124.65625 → 166 · top 448.65625 → 4680.8125 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Dashboard-dark-390 | /main-1/card-3 | height 124.65625 → 166 · top 448.65625 → 4531.375 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| Both | Dashboard-light-1440 | /aside-1 | borderRight C14 → C15 |
+| Both | Dashboard-light-1440 | /aside-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Dashboard-light-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · background C18 → C2 · borderTop, borderRight, borderBottom, borderLeft none → C15 |
+| Both | Dashboard-light-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Dashboard-light-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Dashboard-light-1440 | /header-1 | paddingTop, paddingBottom 0 → 5 · borderBottom C14 → C15 |
+| Both | Dashboard-light-1440 | /header-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Dashboard-light-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Dashboard-light-1440 | /header-1/nav-1 | width 131.15625 → 188.859375 |
+| Before | Dashboard-light-1440 | /main-1 | height 1369.15625 → 2367.140625 · background C2 → C19 |
+| After | Dashboard-light-1440 | /main-1 | height 1369.15625 → 2578.5 · background C2 → C19 |
+| Both | Dashboard-light-1440 | /main-1/card-1 | height 50 → 156 · paddingTop, paddingBottom 8 → 20 · paddingRight, paddingLeft 12 → 20 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Dashboard-light-1440 | /main-1/card-1/button-1 | width 79.796875 → 140.21875 · height 24 → 28 · left 1006.578125 → 1105.8125 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Dashboard-light-1440 | /main-1/card-1/button-1 | width 79.796875 → 145.953125 · height 24 → 28 · left 1006.578125 → 1093.890625 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Dashboard-light-1440 | /main-1/card-1/button-2 | width 119.421875 → 132.96875 · height 24 → 44 · left 1090.375 → 1254.03125 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · background C2 → C22 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Dashboard-light-1440 | /main-1/card-1/button-2 | width 119.421875 → 139.15625 · height 24 → 44 · left 1090.375 → 1247.84375 · top 101 → 112 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · background C2 → C22 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Dashboard-light-1440 | /main-1/card-2 | height 146 → 1207.140625 · top 162 → 994 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 24 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Dashboard-light-1440 | /main-1/card-2 | height 146 → 98 · left 288 → 309 · top 162 → 1196 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 12 → 8 · rowGap, columnGap 0 → 12 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Dashboard-light-1440 | /main-1/card-3 | width 268 → 1120 · height 124.65625 → 166 · top 332 → 2225.140625 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Dashboard-light-1440 | /main-1/card-3 | width 268 → 1120 · height 124.65625 → 166 · top 332 → 2436.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| Both | Dashboard-light-390 | /header-1 | paddingTop, paddingBottom 0 → 5 · borderBottom C14 → C15 |
+| Both | Dashboard-light-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Dashboard-light-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Dashboard-light-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Dashboard-light-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Dashboard-light-390 | /header-1/nav-1 | width 131.15625 → 188.859375 · left 58 → 66 |
+| Before | Dashboard-light-390 | /main-1 | height 1974.78125 → 4806.8125 · background C2 → C19 |
+| After | Dashboard-light-390 | /main-1 | height 1974.78125 → 4657.375 · background C2 → C19 |
+| Both | Dashboard-light-390 | /main-1/card-1 | height 90.65625 → 252 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Dashboard-light-390 | /main-1/card-1/button-1 | width 79.796875 → 140.21875 · height 24 → 28 · top 117.65625 → 147 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Dashboard-light-390 | /main-1/card-1/button-1 | width 79.796875 → 145.953125 · height 24 → 28 · top 117.65625 → 147 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Dashboard-light-390 | /main-1/card-1/button-2 | width 93.59375 → 132.96875 · height 40 → 44 · left 116.796875 → 181.21875 · top 109.65625 → 147 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · background C2 → C22 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Dashboard-light-390 | /main-1/card-1/button-2 | width 93.59375 → 139.15625 · height 40 → 44 · left 116.796875 → 186.953125 · top 109.65625 → 147 · paddingTop, paddingBottom 4 → 0 · paddingRight, paddingLeft 10 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 4 → 8 · rowGap, columnGap 0 → 4 · background C2 → C22 · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Dashboard-light-390 | /main-1/card-2 | height 238 → 2758.8125 · top 186.65625 → 1898 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Dashboard-light-390 | /main-1/card-2 | width 358 → 316 · height 238 → 326 · left 16 → 37 · top 186.65625 → 1912 · TopLeft, TopRight, BottomLeft, BottomRight 12 → 8 · rowGap, columnGap 0 → 12 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Dashboard-light-390 | /main-1/card-3 | height 124.65625 → 166 · top 448.65625 → 4680.8125 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Dashboard-light-390 | /main-1/card-3 | height 124.65625 → 166 · top 448.65625 → 4531.375 · paddingTop, paddingRight, paddingBottom, paddingLeft 20 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 0 → 16 · shadow C9 → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| Both | Detail-dark-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C3 |
+| Both | Detail-dark-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Detail-dark-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Detail-dark-1440 | /header-1 | background C4 → C5 |
+| Both | Detail-dark-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Detail-dark-1440 | /header-1/nav-1 | width 175.640625 → 192.515625 |
+| Before | Detail-dark-1440 | /main-1 | height 1436.96875 → 1838 · background C2 → C6 |
+| After | Detail-dark-1440 | /main-1 | height 1436.96875 → 1653 · background C2 → C6 |
+| Before | Detail-dark-1440 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 288 → 495.84375 · top 360 → 655 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| After | Detail-dark-1440 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 288 → 447.84375 · top 360 → 486 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| Before | Detail-dark-1440 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 473.53125 → 336 · top 360 → 1750 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Detail-dark-1440 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 473.53125 → 288 · top 360 → 1565 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Detail-dark-1440 | /main-1/card-1 | width 1120 → 1024 · height 50 → 419 · left 288 → 336 · top 88 → 212 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · borderTop, borderRight, borderBottom, borderLeft C3 → C25 |
+| After | Detail-dark-1440 | /main-1/card-1 | height 50 → 306 · top 88 → 156 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · shadow none → C9 |
+| Before | Detail-dark-1440 | /main-1/card-1/button-1 | width 79.796875 → 57.1875 · height 24 → 44 · left 1006.578125 → 353 · top 101 → 265 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C8 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Detail-dark-1440 | /main-1/card-1/button-1 | width 79.796875 → 54.171875 · height 24 → 28 · left 1006.578125 → 431.796875 · top 101 → 183 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Both | Detail-dark-390 | /header-1 | background C4 → C5 |
+| Both | Detail-dark-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 |
+| Both | Detail-dark-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Detail-dark-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Detail-dark-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Detail-dark-390 | /header-1/nav-1 | width 175.640625 → 192.515625 · left 58 → 66 |
+| Before | Detail-dark-390 | /main-1 | height 2168.625 → 2510 · background C2 → C6 |
+| After | Detail-dark-390 | /main-1 | height 2168.625 → 2341 · background C2 → C6 |
+| Before | Detail-dark-390 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 16 → 175.84375 · top 468.65625 → 635 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| After | Detail-dark-390 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 16 → 175.84375 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| Before | Detail-dark-390 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 201.53125 → 16 · top 468.65625 → 2438 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Detail-dark-390 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 201.53125 → 16 · top 468.65625 → 2269 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C26 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Detail-dark-390 | /main-1/card-1 | height 90.65625 → 419 · top 72 → 192 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · borderTop, borderRight, borderBottom, borderLeft C3 → C25 |
+| After | Detail-dark-390 | /main-1/card-1 | height 90.65625 → 302 · top 72 → 140 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C7 → C8 · shadow none → C9 |
+| Before | Detail-dark-390 | /main-1/card-1/button-1 | width 79.796875 → 57.1875 · height 24 → 44 · top 117.65625 → 245 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C8 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Detail-dark-390 | /main-1/card-1/button-1 | width 79.796875 → 54.171875 · height 24 → 28 · left 33 → 141.328125 · top 117.65625 → 165 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Both | Detail-light-1440 | /aside-1 | borderRight C14 → C15 |
+| Both | Detail-light-1440 | /aside-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Detail-light-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C15 |
+| Both | Detail-light-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Detail-light-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Detail-light-1440 | /header-1 | borderBottom C14 → C15 |
+| Both | Detail-light-1440 | /header-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Detail-light-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Detail-light-1440 | /header-1/nav-1 | width 175.640625 → 192.515625 |
+| Before | Detail-light-1440 | /main-1 | height 1436.96875 → 1838 · background C2 → C19 |
+| After | Detail-light-1440 | /main-1 | height 1436.96875 → 1653 · background C2 → C19 |
+| Before | Detail-light-1440 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 288 → 495.84375 · top 360 → 655 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| After | Detail-light-1440 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 288 → 447.84375 · top 360 → 486 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| Before | Detail-light-1440 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 473.53125 → 336 · top 360 → 1750 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Detail-light-1440 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 473.53125 → 288 · top 360 → 1565 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Detail-light-1440 | /main-1/card-1 | width 1120 → 1024 · height 50 → 419 · left 288 → 336 · top 88 → 212 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · borderTop, borderRight, borderBottom, borderLeft C14 → C10 |
+| After | Detail-light-1440 | /main-1/card-1 | height 50 → 306 · top 88 → 156 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Detail-light-1440 | /main-1/card-1/button-1 | width 79.796875 → 57.1875 · height 24 → 44 · left 1006.578125 → 353 · top 101 → 265 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C21 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Detail-light-1440 | /main-1/card-1/button-1 | width 79.796875 → 54.171875 · height 24 → 28 · left 1006.578125 → 431.796875 · top 101 → 183 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Both | Detail-light-390 | /header-1 | borderBottom C14 → C15 |
+| Both | Detail-light-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Detail-light-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Detail-light-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Detail-light-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Detail-light-390 | /header-1/nav-1 | width 175.640625 → 192.515625 · left 58 → 66 |
+| Before | Detail-light-390 | /main-1 | height 2168.625 → 2510 · background C2 → C19 |
+| After | Detail-light-390 | /main-1 | height 2168.625 → 2341 · background C2 → C19 |
+| Before | Detail-light-390 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 16 → 175.84375 · top 468.65625 → 635 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| After | Detail-light-390 | /main-1/button-1 | width 169.53125 → 41.84375 · height 28 → 44 · left 16 → 175.84375 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderLeft none → C10 · borderBottom C27 → C10 |
+| Before | Detail-light-390 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 201.53125 → 16 · top 468.65625 → 2438 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| After | Detail-light-390 | /main-1/button-2 | width 126.078125 → 47.390625 · height 28 → 44 · left 201.53125 → 16 · top 468.65625 → 2269 · paddingRight, paddingLeft 0 → 10 · paddingBottom 10 → 0 · TopLeft, TopRight, BottomLeft, BottomRight 0 → 8 · background C2 → C19 · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Before | Detail-light-390 | /main-1/card-1 | height 90.65625 → 419 · top 72 → 192 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · borderTop, borderRight, borderBottom, borderLeft C14 → C10 |
+| After | Detail-light-390 | /main-1/card-1 | height 90.65625 → 302 · top 72 → 140 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 0 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Detail-light-390 | /main-1/card-1/button-1 | width 79.796875 → 57.1875 · height 24 → 44 · top 117.65625 → 245 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C21 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Detail-light-390 | /main-1/card-1/button-1 | width 79.796875 → 54.171875 · height 24 → 28 · left 33 → 141.328125 · top 117.65625 → 165 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 4 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C10 |
+| Both | Links-dark-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C3 |
+| Both | Links-dark-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Links-dark-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Links-dark-1440 | /header-1 | paddingTop, paddingBottom 0 → 5 · background C4 → C5 |
+| Both | Links-dark-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Links-dark-1440 | /header-1/nav-1 | width 138.390625 → 156.265625 |
+| Before | Links-dark-1440 | /main-1 | height 901.40625 → 3760.140625 · background C2 → C6 |
+| After | Links-dark-1440 | /main-1 | height 901.40625 → 3972.5 · background C2 → C6 |
+| Before | Links-dark-1440 | /main-1/badge-1 | width 47.484375 → 76.53125 · height 16 → 24 · top 168 → 90 · rowGap, columnGap 4 → 0 · background C28 → C29 · borderTop, borderRight, borderBottom, borderLeft C3 → none |
+| After | Links-dark-1440 | /main-1/badge-1 | width 47.484375 → 61.703125 · top 168 → 94 · rowGap, columnGap 4 → 0 · background C28 → C29 · borderTop, borderRight, borderBottom, borderLeft C3 → none |
+| Before | Links-dark-1440 | /main-1/button-1 | width 129.375 → 115.875 · height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| After | Links-dark-1440 | /main-1/button-1 | height 36 → 44 · top 166 → 88 · rowGap, columnGap 8 → 4 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| Before | Links-dark-1440 | /main-1/button-1/icon-1 | top 176 → 103 |
+| After | Links-dark-1440 | /main-1/button-1/icon-1 | top 176 → 102 |
+| Before | Links-dark-1440 | /main-1/button-2 | height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| After | Links-dark-1440 | /main-1/button-2 | height 36 → 44 · top 166 → 88 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| Both | Links-dark-1440 | /main-1/button-2/icon-1 | top 176 → 102 |
+| Before | Links-dark-1440 | /main-1/button-3 | width 156.765625 → 146.125 · height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C27 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Links-dark-1440 | /main-1/button-3 | height 36 → 44 · top 166 → 88 · rowGap, columnGap 8 → 4 · background C27 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Links-dark-1440 | /main-1/button-3/icon-1 | top 176 → 103 |
+| After | Links-dark-1440 | /main-1/button-3/icon-1 | top 176 → 102 |
+| Before | Links-dark-1440 | /main-1/card-1 | height 50 → 3628.140625 · top 88 → 156 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 16 · background C7 → C8 · shadow none → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Links-dark-1440 | /main-1/card-1 | height 50 → 98 · top 88 → 156 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · background C7 → C8 · shadow none → C9 |
+| Before | Links-dark-1440 | /main-1/card-1/button-1 | width 79.796875 → 1070 · height 24 → 44 · left 1006.578125 → 313 · top 101 → 3715.140625 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C8 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Both | Links-dark-390 | /header-1 | paddingTop, paddingBottom 0 → 5 · background C4 → C5 |
+| Both | Links-dark-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 |
+| Both | Links-dark-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Links-dark-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 |
+| Both | Links-dark-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Links-dark-390 | /header-1/nav-1 | width 138.390625 → 156.265625 · left 58 → 66 |
+| Before | Links-dark-390 | /main-1 | height 1098.0625 → 9422.25 · background C2 → C6 |
+| After | Links-dark-390 | /main-1 | height 1098.0625 → 8936.25 · background C2 → C6 |
+| Before | Links-dark-390 | /main-1/badge-1 | width 47.484375 → 76.53125 · height 16 → 24 · top 192.65625 → 74 · rowGap, columnGap 4 → 0 · background C28 → C29 · borderTop, borderRight, borderBottom, borderLeft C3 → none |
+| After | Links-dark-390 | /main-1/badge-1 | width 47.484375 → 61.703125 · top 192.65625 → 78 · rowGap, columnGap 4 → 0 · background C28 → C29 · borderTop, borderRight, borderBottom, borderLeft C3 → none |
+| Before | Links-dark-390 | /main-1/button-1 | width 129.375 → 115.875 · height 36 → 44 · top 258.65625 → 124 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| After | Links-dark-390 | /main-1/button-1 | height 36 → 44 · top 258.65625 → 124 · rowGap, columnGap 8 → 4 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| Before | Links-dark-390 | /main-1/button-1/icon-1 | left 33 → 27 · top 268.65625 → 139 |
+| After | Links-dark-390 | /main-1/button-1/icon-1 | top 268.65625 → 138 |
+| Before | Links-dark-390 | /main-1/button-2 | height 36 → 44 · left 153.375 → 139.875 · top 258.65625 → 124 · paddingRight, paddingLeft 16 → 10 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| After | Links-dark-390 | /main-1/button-2 | height 36 → 44 · top 258.65625 → 124 · background C2 → C8 · borderTop, borderRight, borderBottom, borderLeft C30 → C10 |
+| Before | Links-dark-390 | /main-1/button-2/icon-1 | left 170.375 → 150.875 · top 268.65625 → 138 |
+| After | Links-dark-390 | /main-1/button-2/icon-1 | top 268.65625 → 138 |
+| Before | Links-dark-390 | /main-1/button-3 | width 156.765625 → 146.125 · height 36 → 44 · top 302.65625 → 176 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C27 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Links-dark-390 | /main-1/button-3 | height 36 → 44 · top 302.65625 → 176 · rowGap, columnGap 8 → 4 · background C27 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Links-dark-390 | /main-1/button-3/icon-1 | left 32 → 27 · top 312.65625 → 191 |
+| After | Links-dark-390 | /main-1/button-3/icon-1 | top 312.65625 → 190 |
+| Before | Links-dark-390 | /main-1/card-1 | height 90.65625 → 9218.25 · top 72 → 244 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 16 · background C7 → C8 · shadow none → C12 · borderTop, borderRight, borderBottom, borderLeft C3 → C13 |
+| After | Links-dark-390 | /main-1/card-1 | height 90.65625 → 326 · top 72 → 244 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · background C7 → C8 · shadow none → C9 |
+| Before | Links-dark-390 | /main-1/card-1/button-1 | width 79.796875 → 324 · height 24 → 44 · top 117.65625 → 9401.25 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C8 → C11 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Both | Links-light-1440 | /aside-1 | borderRight C14 → C15 |
+| Both | Links-light-1440 | /aside-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Links-light-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C15 |
+| Both | Links-light-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Links-light-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Links-light-1440 | /header-1 | paddingTop, paddingBottom 0 → 5 · borderBottom C14 → C15 |
+| Both | Links-light-1440 | /header-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Links-light-1440 | /header-1/button-2 | paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Links-light-1440 | /header-1/nav-1 | width 138.390625 → 156.265625 |
+| Before | Links-light-1440 | /main-1 | height 901.40625 → 3760.140625 · background C2 → C19 |
+| After | Links-light-1440 | /main-1 | height 901.40625 → 3972.5 · background C2 → C19 |
+| Before | Links-light-1440 | /main-1/badge-1 | width 47.484375 → 76.53125 · height 16 → 24 · top 168 → 90 · rowGap, columnGap 4 → 0 · background C31 → C32 · borderTop, borderRight, borderBottom, borderLeft C14 → none |
+| After | Links-light-1440 | /main-1/badge-1 | width 47.484375 → 61.703125 · top 168 → 94 · rowGap, columnGap 4 → 0 · background C31 → C32 · borderTop, borderRight, borderBottom, borderLeft C14 → none |
+| Before | Links-light-1440 | /main-1/button-1 | width 129.375 → 115.875 · height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| After | Links-light-1440 | /main-1/button-1 | height 36 → 44 · top 166 → 88 · rowGap, columnGap 8 → 4 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| Before | Links-light-1440 | /main-1/button-1/icon-1 | top 176 → 103 |
+| After | Links-light-1440 | /main-1/button-1/icon-1 | top 176 → 102 |
+| Before | Links-light-1440 | /main-1/button-2 | height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| After | Links-light-1440 | /main-1/button-2 | height 36 → 44 · top 166 → 88 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| Both | Links-light-1440 | /main-1/button-2/icon-1 | top 176 → 102 |
+| Before | Links-light-1440 | /main-1/button-3 | width 156.765625 → 146.125 · height 36 → 44 · top 166 → 88 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C27 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Links-light-1440 | /main-1/button-3 | height 36 → 44 · top 166 → 88 · rowGap, columnGap 8 → 4 · background C27 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Links-light-1440 | /main-1/button-3/icon-1 | top 176 → 103 |
+| After | Links-light-1440 | /main-1/button-3/icon-1 | top 176 → 102 |
+| Before | Links-light-1440 | /main-1/card-1 | height 50 → 3628.140625 · top 88 → 156 · paddingTop, paddingBottom 8 → 24 · paddingRight, paddingLeft 12 → 24 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 16 · background C20 → C21 · shadow none → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Links-light-1440 | /main-1/card-1 | height 50 → 98 · top 88 → 156 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Links-light-1440 | /main-1/card-1/button-1 | width 79.796875 → 1070 · height 24 → 44 · left 1006.578125 → 313 · top 101 → 3715.140625 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C21 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Both | Links-light-390 | /header-1 | paddingTop, paddingBottom 0 → 5 · borderBottom C14 → C15 |
+| Both | Links-light-390 | /header-1/button-1 | width, height 30 → 38 · top 12.5 → 8.5 · paddingTop, paddingRight, paddingBottom, paddingLeft 6 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Links-light-390 | /header-1/button-1/icon-1 | left 23 → 27 |
+| Both | Links-light-390 | /header-1/button-2 | left 288 → 336 · paddingTop, paddingRight, paddingBottom, paddingLeft 8 → 0 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Links-light-390 | /header-1/button-2/icon-1 | left 299 → 347 |
+| Both | Links-light-390 | /header-1/nav-1 | width 138.390625 → 156.265625 · left 58 → 66 |
+| Before | Links-light-390 | /main-1 | height 1098.0625 → 9422.25 · background C2 → C19 |
+| After | Links-light-390 | /main-1 | height 1098.0625 → 8936.25 · background C2 → C19 |
+| Before | Links-light-390 | /main-1/badge-1 | width 47.484375 → 76.53125 · height 16 → 24 · top 192.65625 → 74 · rowGap, columnGap 4 → 0 · background C31 → C32 · borderTop, borderRight, borderBottom, borderLeft C14 → none |
+| After | Links-light-390 | /main-1/badge-1 | width 47.484375 → 61.703125 · top 192.65625 → 78 · rowGap, columnGap 4 → 0 · background C31 → C32 · borderTop, borderRight, borderBottom, borderLeft C14 → none |
+| Before | Links-light-390 | /main-1/button-1 | width 129.375 → 115.875 · height 36 → 44 · top 258.65625 → 124 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| After | Links-light-390 | /main-1/button-1 | height 36 → 44 · top 258.65625 → 124 · rowGap, columnGap 8 → 4 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| Before | Links-light-390 | /main-1/button-1/icon-1 | left 33 → 27 · top 268.65625 → 139 |
+| After | Links-light-390 | /main-1/button-1/icon-1 | top 268.65625 → 138 |
+| Before | Links-light-390 | /main-1/button-2 | height 36 → 44 · left 153.375 → 139.875 · top 258.65625 → 124 · paddingRight, paddingLeft 16 → 10 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| After | Links-light-390 | /main-1/button-2 | height 36 → 44 · top 258.65625 → 124 · background C2 → C21 · borderTop, borderRight, borderBottom, borderLeft C33 → C10 |
+| Before | Links-light-390 | /main-1/button-2/icon-1 | left 170.375 → 150.875 · top 268.65625 → 138 |
+| After | Links-light-390 | /main-1/button-2/icon-1 | top 268.65625 → 138 |
+| Before | Links-light-390 | /main-1/button-3 | width 156.765625 → 146.125 · height 36 → 44 · top 302.65625 → 176 · paddingRight, paddingLeft 16 → 10 · rowGap, columnGap 8 → 4 · background C27 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| After | Links-light-390 | /main-1/button-3 | height 36 → 44 · top 302.65625 → 176 · rowGap, columnGap 8 → 4 · background C27 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Before | Links-light-390 | /main-1/button-3/icon-1 | left 32 → 27 · top 312.65625 → 191 |
+| After | Links-light-390 | /main-1/button-3/icon-1 | top 312.65625 → 190 |
+| Before | Links-light-390 | /main-1/card-1 | height 90.65625 → 9218.25 · top 72 → 244 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · TopLeft, TopRight, BottomLeft, BottomRight 8 → 12 · rowGap, columnGap 10 → 16 · background C20 → C21 · shadow none → C23 · borderTop, borderRight, borderBottom, borderLeft C14 → C24 |
+| After | Links-light-390 | /main-1/card-1 | height 90.65625 → 326 · top 72 → 244 · paddingTop, paddingBottom 8 → 16 · paddingRight, paddingLeft 12 → 16 · background C20 → C21 · shadow none → C9 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Before | Links-light-390 | /main-1/card-1/button-1 | width 79.796875 → 324 · height 24 → 44 · top 117.65625 → 9401.25 · paddingTop, paddingBottom 4 → 0 · rowGap, columnGap 0 → 6 · background C21 → C22 · shadow C9 → none · borderTop, borderRight, borderBottom, borderLeft none → C2 |
+| Both | Settings-dark-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C3 |
+| Both | Settings-dark-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| Both | Settings-dark-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+| Both | Settings-light-1440 | /aside-1 | borderRight C14 → C15 |
+| Both | Settings-light-1440 | /aside-1/button-1 | background C16 → C17 · borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Settings-light-1440 | /aside-1/button-2 | width 231 → 28 · height 32 → 28 · left 12 → 215 · top 165 → 860 · paddingTop, paddingBottom 8 → 0 · paddingRight, paddingLeft 12 → 0 · borderTop, borderRight, borderBottom, borderLeft none → C15 |
+| Both | Settings-light-1440 | /aside-1/button-2/icon-1 | left 24 → 222 · top 173 → 867 |
+| After | Settings-light-1440 | /aside-1/card-1 | borderTop, borderRight, borderBottom, borderLeft C14 → C15 |
+| Both | Settings-light-1440 | /aside-1/icon-1 | width, height 16 → 32 · left, top 24 → 16 |
+
+### Computed paint values
+
+- C1 `oklab(0.282 -0.00327904 -0.0909409 / 0.4)`
+- C2 `rgba(0, 0, 0, 0)`
+- C3 `oklab(0.999994 0.0000455678 0.0000200868 / 0.1)`
+- C4 `oklab(0.135129 0.000419982 -0.00934917 / 0.95)`
+- C5 `lab(2.20073 0.155039 -1.66189 / 0.95)`
+- C6 `rgb(7, 8, 12)`
+- C7 `oklab(0.16211 0.00259976 -0.0167582 / 0.8)`
+- C8 `rgb(15, 17, 26)`
+- C9 `rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`
+- C10 `rgb(148, 163, 184)`
+- C11 `rgb(147, 197, 253)`
+- C12 `rgba(0, 0, 0, 0.4) 0px 1px 3px 0px`
+- C13 `rgba(255, 255, 255, 0.1)`
+- C14 `oklch(0.929 0.013 255.508)`
+- C15 `lab(91.7353 -0.998765 -4.76968)`
+- C16 `oklch(0.984 0.003 247.858)`
+- C17 `lab(98.1434 -0.369519 -1.05966)`
+- C18 `oklch(0.97 0.014 254.604)`
+- C19 `rgb(248, 250, 252)`
+- C20 `oklab(0.999994 0.0000455677 0.0000200868 / 0.8)`
+- C21 `rgb(255, 255, 255)`
+- C22 `rgb(29, 78, 216)`
+- C23 `rgba(15, 23, 42, 0.07) 0px 1px 3px 0px`
+- C24 `rgb(226, 232, 240)`
+- C25 `rgb(100, 116, 139)`
+- C26 `oklab(0.710649 -0.00800472 -0.0341742 / 0.3)`
+- C27 `oklch(0.546 0.245 262.881)`
+- C28 `oklab(0.999994 0.0000455678 0.0000200868 / 0.05)`
+- C29 `rgb(20, 24, 36)`
+- C30 `oklab(0.999994 0.0000455678 0.0000200868 / 0.15)`
+- C31 `oklch(0.968 0.007 247.896)`
+- C32 `rgb(241, 245, 249)`
+- C33 `oklch(0.869 0.022 252.894)`
+
 # Console fidelity, run 2
 
 Baseline `82bc419` (PR #124). Run 1 and the earlier route inventory follow this section.
