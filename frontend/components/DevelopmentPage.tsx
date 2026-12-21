@@ -40,9 +40,7 @@ export function DevelopmentPage({
   return (
     <main
       data-design="v2"
-      className={
-        designFont.variable + (admin ? " mx-auto max-w-7xl p-4 sm:p-8" : "")
-      }
+      className={designFont.variable}
     >
       <div className="space-y-6">
         {!admin && <SettingsNav />}

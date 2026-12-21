@@ -12,7 +12,7 @@ import { EmptyState } from "../../../../components/ui/empty-state";
 export default function AuditPage() {
   const shared = useWorkspaceIdentity();
   const identity = shared?.identity;
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
+  return <main data-design="v2" className={`${designFont.variable} space-y-6`}>
     <SettingsNav /><h2 className="text-lg font-bold">Workspace audit</h2>
     {!identity ? <p role="status">{shared?.error || "Checking workspace permissions…"}</p>
       : !["owner", "admin"].includes(identity.role) ? <p>Only workspace owners and admins can read the audit log. Ask an owner or admin for access.</p>

@@ -20,7 +20,7 @@ const roles: MemberRole[] = ["viewer", "member", "admin", "owner"];
 const control = "min-h-11 rounded-md border bg-background px-3 py-2";
 export default function MembersPage() {
   const shared = useWorkspaceIdentity();
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-7xl min-w-0 space-y-6 p-4 sm:p-8`}>
+  return <main data-design="v2" className={`${designFont.variable} min-w-0 space-y-6`}>
     <SettingsNav />
     {shared?.identity ? <Members key={shared.identity.workspace_id} /> : <p role="status">{shared?.error || "Checking workspace permissions…"}</p>}
   </main>;

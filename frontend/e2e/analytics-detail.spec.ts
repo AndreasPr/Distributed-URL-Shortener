@@ -1,3 +1,4 @@
+import {sampleUsage} from '../lib/entitlements';
 import {recordRequestEvidence} from './helpers/request-evidence';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -79,4 +80,58 @@ for(const theme of ['light','dark']) test(`analytics, detail and health axe and 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.screenshot({path:`/tmp/analytics-${theme}-${path.split('?')[0].replaceAll('/','-')}.png`,fullPage:true});
  }
+});
+
+test('console routes share the reference content gutters', async ({page}) => {
+  test.setTimeout(120000);
+  await fixture(page);
+  await page.route(origin+'/workspaces/*/usage', r=>r.fulfill({json:sampleUsage()}));
+  await page.route(origin+'/me', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json:{...await response.json(), platform_admin:true}});
+  });
+  await page.route(origin+'/workspaces/*/members', r=>r.fulfill({json:{members:[],pending_invites:[]}}));
+  await page.route(origin+'/workspaces/*/audit?*', r=>r.fulfill({json:[]}));
+  await page.route(origin+'/workspaces/*/bio', r=>r.fulfill({json:{page:null}}));
+  await page.route(origin+'/admin/flags', r=>r.fulfill({json:{flags:[],events:[],read_only_mode:false}}));
+  await page.route(origin+'/admin/flagged*', r=>r.fulfill({json:[]}));
+  await login(page);
+  for (const theme of ['light','dark']) {
+    await page.evaluate(value=>localStorage.setItem('relaymark-theme',value),theme);
+    for (const path of [
+      '/dashboard','/links','/links/one','/analytics?code=one','/app/bio','/app/mcp',
+      '/app/keys','/app/settings/members','/app/settings/audit','/account',
+      '/settings','/settings#usage','/app/settings/webhooks','/app/settings/billing',
+      '/app/admin/overview','/app/admin/customers','/flagged','/app/admin/flags',
+      '/design','/api-keys','/app/members',
+    ]) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+      const main = page.locator('#main-content > main[data-design="v2"]');
+      await expect(main.locator('h1')).toBeVisible();
+      for (const [width,height,padding] of [[390,844,16],[768,1024,24],[1440,900,32],[320,844,16]]) {
+        await page.setViewportSize({width,height});
+        const label = theme+' '+path+' '+width;
+        const metrics = await main.evaluate(node => {
+          const shell=node.parentElement!;
+          const style=getComputedStyle(shell);
+          const page=getComputedStyle(node);
+          const box=shell.getBoundingClientRect();
+          const first=node.firstElementChild!.getBoundingClientRect();
+          const content=node.getBoundingClientRect();
+          return {padding:style.padding, max:style.maxWidth, inner:page.padding,
+            top:content.top-box.top, bottom:box.bottom-content.bottom,
+            inset:first.left-box.left, left:box.left, overflow:document.documentElement.scrollWidth-innerWidth};
+        });
+        expect(metrics.padding,label).toBe(padding+'px');
+        expect(metrics.max,label).toBe('1280px');
+        expect(metrics.inner,label).toBe('0px');
+        expect(metrics.left,label).toBe(width>=1024 ? 256 : 0);
+        expect(metrics.inset,label).toBeGreaterThanOrEqual(padding);
+        expect(metrics.top,label).toBeGreaterThanOrEqual(padding);
+        expect(metrics.bottom,label).toBeGreaterThanOrEqual(padding);
+        expect(metrics.overflow,label).toBeLessThanOrEqual(0);
+      }
+    }
+  }
 });

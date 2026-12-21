@@ -365,7 +365,7 @@ export default function WorkspaceFrame({
         className={demo ? undefined : "flex items-start"}
       >
         {desktop && sidebar}
-        <div className="min-h-screen min-w-0 flex-1 lg:pl-64">
+        <div className={demo ? "min-h-screen min-w-0 flex-1 lg:pl-64" : "flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64"}>
           <header
             {...scope}
             className={
@@ -498,7 +498,13 @@ export default function WorkspaceFrame({
               yourself with make demo.
             </aside>
           )}
-          <div key={generation} id="main-content" tabIndex={-1}>
+          <div
+            key={generation}
+            id="main-content"
+            tabIndex={-1}
+            data-demo={demo || undefined}
+            className={demo ? undefined : "flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-7xl mx-auto"}
+          >
             {children}
           </div>
         </div>

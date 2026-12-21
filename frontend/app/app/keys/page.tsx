@@ -24,7 +24,7 @@ const scopeDescriptions = {
 export default function Keys() {
   const shared = useWorkspaceIdentity();
   const identity = shared?.identity;
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-7xl min-w-0 space-y-6 p-4 sm:p-8`}>
+  return <main data-design="v2" className={`${designFont.variable} min-w-0 space-y-6`}>
     <SettingsNav />
     {!identity ? <p role="status">{shared?.error || "Checking workspace permissions…"}</p>
       : !["owner", "admin"].includes(identity.role) ? <section aria-label="Key access"><p>{forbidden}</p></section>

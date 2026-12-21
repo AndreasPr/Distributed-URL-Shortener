@@ -12,7 +12,7 @@ const forbidden = 'This page is for platform administrators'
 export default function FlaggedPage() {
   const demo = useDemoMode(), shared = useWorkspaceIdentity()
   const permitted = demo || shared?.identity?.platform_admin === true
-  return <main data-moderation="" data-design="v2" className={`${designFont.variable} mx-auto max-w-6xl space-y-5 p-4 sm:p-8`}>
+  return <main data-moderation="" data-design="v2" className={`${designFont.variable} space-y-5`}>
     <h1 className="text-3xl font-semibold">Flagged URLs</h1>
     <p>{demo ? 'Sample review queue; decisions stay in this tab until reload.' : 'A verified platform-admin session is required to review flagged links.'} Destinations are shown as text to avoid accidental visits.</p>
     {!demo && !shared?.identity ? <p role="status">{shared?.error || 'Checking permissions…'}</p> : !permitted ? <p>{forbidden}</p> : <Queue />}

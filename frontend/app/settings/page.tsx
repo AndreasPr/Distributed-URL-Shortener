@@ -13,7 +13,7 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, clientReady, serverReady);
   return (
-    <main data-design="v2" className={`${designFont.variable} mx-auto max-w-5xl space-y-6 p-4 sm:p-8`}>
+    <main data-design="v2" className={`${designFont.variable} space-y-6`}>
       <SettingsNav />
       <h2 className="text-lg font-bold">Settings</h2>
       <section className="space-y-4 rounded-xl border bg-card p-6">

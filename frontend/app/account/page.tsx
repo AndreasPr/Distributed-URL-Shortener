@@ -55,7 +55,7 @@ export default function Account() {
     } catch (error) { setMessage((error as Error).message); }
     finally { setBusy(false); setGlobalOpen(false); }
   }
-  return <main data-design="v2" className={`${designFont.variable} mx-auto max-w-3xl p-4 sm:p-8 space-y-6`}>
+  return <main data-design="v2" className={`${designFont.variable} space-y-6`}>
     <SettingsNav />
     <h2 className="text-lg font-bold">Account</h2>
     <p role="status" aria-live="polite">{message || shared?.error}</p>
