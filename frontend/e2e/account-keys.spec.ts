@@ -94,7 +94,10 @@ test('account export, trusted verification and deletion confirmation without del
  await login(page);await page.goto('/account');await expect(page.getByText('Email not verified',{exact:false})).toBeVisible();
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export my data'}).click();expect((await download).suggestedFilename()).toBe('relaymark-data.json');await expect(page.locator('main [role="status"]')).toContainText('Your export has been downloaded.');
  await page.route(`${api}/me/export`,route=>route.fulfill({status:503,json:{detail:'offline'}}));await page.getByRole('button',{name:'Export my data'}).click();await expect(page.locator('main [role="status"]')).toContainText('temporarily unavailable');
+  await page.getByRole("button", {name:"Delete Account", exact:true}).click();
  const remove=page.getByRole('button',{name:'Delete account',exact:true});await expect(remove).toBeDisabled();await page.getByLabel('Type DELETE to confirm').fill('delete');await expect(remove).toBeDisabled();await page.getByLabel('Type DELETE to confirm').fill('DELETE');await expect(remove).toBeEnabled();await page.getByLabel('Type DELETE to confirm').clear();await expect(remove).toBeDisabled();expect(deletions).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
  await expect(page.getByText('Your profile and links are purged after 30 days when cleanup runs.',{exact:false})).toBeVisible();await expect(page.locator('main [role="status"]')).toHaveCount(1);
 });
 test('global sign-out only happens after confirmation and retains expiry warning',async({page})=>{
@@ -120,4 +123,16 @@ for(const theme of ['light','dark']) test(`account, keys and all dialogs axe and
  await page.getByRole('button',{name:'Generate New Key',exact:true}).click();await expect(page.getByRole('dialog')).toHaveAttribute('data-design','v2');await check('create');await page.keyboard.press('Escape');
  await create(page,'admin');await check('secret');await page.getByRole('button',{name:'Dismiss secret'}).click();await noSecret(page);
  await page.getByRole('button',{name:'Revoke Build script'}).click();await check('revoke');await page.keyboard.press('Escape');
+});
+
+test('profile saves the display name through the identity provider', async ({page}) => {
+ await login(page);
+ await page.goto('/account');
+ const field = page.getByLabel('Display name', {exact:true});
+ await expect(field).toHaveValue('Test owner');
+ await field.fill('Updated profile');
+ const update = page.waitForRequest(r => r.url().includes('/auth/v1/user') && r.method()==='PUT');
+ await page.getByRole('button',{name:'Save profile'}).click();
+ expect((await update).postDataJSON().data.display_name).toBe('Updated profile');
+ await expect(page.locator('main [role="status"]')).toContainText('Profile saved.');
 });
