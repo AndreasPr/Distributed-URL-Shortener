@@ -132,7 +132,7 @@ export async function captureVisual(page, id) {
   });
   try {
     const boxes = await page.evaluate(inspect);
-    const strips = await page.evaluate(() => {
+    const strips = await page.evaluate((screen) => {
       const visible = (el) =>
         el.getBoundingClientRect().height > 0 &&
         el.getBoundingClientRect().width > 0;
@@ -151,18 +151,94 @@ export async function captureVisual(page, id) {
       }
       if (!sections.length) sections = [main ?? document.body];
       // A grid of sibling cards occupies one horizontal band.
+      // A filter card and its table can share a single wrapper.
+      if (screen === "Links")
+        sections = sections
+          .flatMap((el) =>
+            el.querySelector("#link-search") && el.querySelector("table")
+              ? [
+                  el.querySelector("#link-search").closest("label")
+                    .parentElement,
+                  el.querySelector("section[aria-label='Recent links']"),
+                ]
+              : [el],
+          )
+          .filter(Boolean);
+      function describe(el) {
+        const text = el.innerText.trim().replace(/\s+/g, " ").toLowerCase();
+        const has = (selector) =>
+          el.matches(selector) || !!el.querySelector(selector);
+        if (
+          /page view mode|page state simulator|populated.*loading skeleton/.test(
+            text,
+          )
+        )
+          return "simulator";
+        if (screen === "Dashboard") {
+          if (/workspace dashboard/.test(text)) return "dashboard header";
+          if (/total monthly clicks|clicks on listed links/.test(text))
+            return "statistics";
+          if (/redirect traffic/.test(text)) return "traffic";
+          if (/recent short links|recent urls/.test(text))
+            return "recent links";
+          if (/top links by clicks/.test(text))
+            return "top links and onboarding";
+          if (/status at page load/.test(text)) return "health";
+        }
+        if (screen === "Links") {
+          if (has("h1")) return "links header";
+          if (has("select,input[type=search]")) return "filters";
+          if (has("table") || /target destination|showing .*links/.test(text))
+            return "table";
+        }
+        if (screen === "Detail") {
+          if (/performance & analytics/.test(text)) return "tabs";
+          if (
+            has("#performance") ||
+            /clicks over time|click activity|total clicks/.test(text)
+          )
+            return "analytics";
+          if (has("nav") || text.startsWith("short links /"))
+            return "breadcrumb";
+          if (has("h1") || /safety review/.test(text)) return "link summary";
+          if (/edit|delete link|archive/.test(text)) return "actions";
+        }
+        const heading = el.matches("h1,h2,h3")
+          ? el
+          : el.querySelector("h1,h2,h3");
+        return (
+          heading?.innerText ||
+          el.getAttribute("aria-label") ||
+          (has("table")
+            ? "table"
+            : has("form")
+              ? "form"
+              : el.matches("section,article,div,main")
+                ? "block"
+                : el.tagName)
+        )
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, " ")
+          .slice(0, 70);
+      }
       const bands = [];
       for (const el of sections) {
         const rect = el.getBoundingClientRect();
         const top = Math.max(0, Math.round(rect.top + scrollY));
         const bottom = Math.round(rect.bottom + scrollY);
         const last = bands.at(-1);
-        if (last && top < last.bottom)
+        const name = describe(el);
+        if (
+          last &&
+          (top < last.bottom ||
+            (name === last.name && ["link summary", "actions"].includes(name)))
+        )
           last.bottom = Math.max(last.bottom, bottom);
-        else if (bottom > top) bands.push({ top, bottom });
+        else if (bottom > top) bands.push({ name, top, bottom });
       }
       return bands;
-    });
+    }, id?.split("-")[0]);
     const options = {
       animations: "disabled",
       style: mask,
@@ -246,9 +322,19 @@ export async function compareVisual(browser, ref, app, id) {
           }
           return (100 * diff) / (width * h);
         }
-        const strips = bands[0]
-          .slice(0, bands[1].length)
-          .map((band, i) => score(a, b, band, bands[1][i]));
+        const remaining = [...bands[1]];
+        const pairs = [];
+        const unmatched = [];
+        for (const ref of bands[0]) {
+          const index = remaining.findIndex((band) => band.name === ref.name);
+          if (index < 0) unmatched.push({ side: "reference", ...ref });
+          else {
+            const [app] = remaining.splice(index, 1);
+            pairs.push({ ref, app, score: score(a, b, ref, app) });
+          }
+        }
+        unmatched.push(...remaining.map((band) => ({ side: "app", ...band })));
+        const strips = pairs.map((pair) => pair.score);
         const viewportPixels = await Promise.all(
           views.map(async (data) => {
             const image = new Image();
@@ -277,7 +363,13 @@ export async function compareVisual(browser, ref, app, id) {
             ? strips.reduce((s, n) => s + n, 0) / strips.length
             : null,
           worst: strips.length ? Math.max(...strips) : null,
-          unpaired: Math.abs(bands[0].length - bands[1].length),
+          pairs,
+          unmatched,
+          unpaired: unmatched.length,
+          unmatchedHeight: unmatched.reduce(
+            (n, band) => n + band.bottom - band.top,
+            0,
+          ),
           different,
           width,
           height,
