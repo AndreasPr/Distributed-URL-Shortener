@@ -18,7 +18,8 @@ async function fixture(page:Page,status='active',rows:typeof link[]=[link]) {
 test('analytics selector, query, manual search, table, empty and retry',async({page})=>{
  await fixture(page);await login(page);await page.goto('/analytics?code=one');await expect(page.getByRole('region',{name:'Click analytics'})).toBeVisible();
  await page.getByRole('button',{name:'Show as table'}).click();await expect(page.getByRole('table')).toBeVisible();await expect(page.getByRole('row')).toHaveCount(31);
- await page.getByLabel('Visible window').selectOption('7');await expect(page.getByRole('row')).toHaveCount(8);
+ await page.getByRole('button',{name:'7 Days',exact:true}).click();await expect(page.locator('main svg circle[stroke-width="2"]')).toHaveCount(7);await expect(page.getByRole('row')).toHaveCount(8);
+ await page.getByRole('button',{name:'90 Days',exact:true}).click();await expect(page.getByRole('row')).toHaveCount(91);
  await page.getByLabel('Latest links').selectOption('one');await expect(page.getByText('Time zone:',{exact:false})).toBeVisible();
  let fail=true;await page.route(`${origin}/analytics/empty`,route=>route.fulfill(fail?{status:503,json:{detail:'offline'}}:{json:{short_code:'empty',total_clicks:0,timestamps:[]}}));
  await page.getByRole('textbox',{name:'Short code'}).fill('empty');await page.getByRole('button',{name:'Search',exact:true}).click();await expect(page.locator('main [role="alert"]')).toContainText('temporarily unavailable');fail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('No clicks recorded',{exact:true})).toBeVisible();
