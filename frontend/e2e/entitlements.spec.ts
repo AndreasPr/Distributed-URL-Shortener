@@ -29,7 +29,7 @@ for(const target of ['shorten','bulk','members','keys'])test(`plan limit explain
  if(target==='shorten'){await page.getByRole('button',{name:'New Short Link',exact:true}).click();await page.getByLabel('Destination Target URL',{exact:true}).fill('https://example.com');await page.getByRole('button',{name:'Create Short Link',exact:true}).click();}
  if(target==='bulk'){await page.getByRole('button',{name:'Import CSV'}).click();await page.getByLabel('Choose UTF-8 CSV (up to 256 KB)').setInputFiles({name:'links.csv',mimeType:'text/csv',buffer:Buffer.from('long_url\nhttps://example.com\n')});await page.getByRole('button',{name:'Check with server'}).click();}
  if(target==='members'){await page.goto('/app/settings/members');await page.getByLabel('Email',{exact:true}).fill('new@example.test');await page.getByRole('button',{name:'Record invitation'}).click();}
- if(target==='keys'){await page.goto('/app/keys');await page.getByRole('button',{name:'Create key',exact:true}).click();await page.getByLabel('Key name').fill('Example');await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();}
+ if(target==='keys'){await page.goto('/app/keys');await page.getByRole('button',{name:'Generate New Key',exact:true}).click();await page.getByLabel('Key name').fill('Example');await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();}
  await expect(page.getByRole('alert').filter({hasText:'Plan limit reached'})).toBeVisible();await expect(page.getByRole('link',{name:'View workspace usage'})).toHaveAttribute('href','/settings#usage');
 });
 

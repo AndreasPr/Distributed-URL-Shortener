@@ -26,7 +26,7 @@ async function keys(page:Page) {
  return {posts,revokes:()=>revokes};
 }
 async function create(page:Page,scope='write') {
- await page.getByRole('button',{name:'Create key',exact:true}).click();
+ await page.getByRole('button',{name:'Generate New Key',exact:true}).click();
  await page.getByLabel('Key name',{exact:true}).fill('Automation');await page.getByRole('dialog').getByLabel('Scopes',{exact:true}).selectOption(scope);
  await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();await expect(page.getByRole('dialog',{name:'Save your API key'})).toBeVisible();
 }
@@ -55,7 +55,7 @@ test('create, copy failure/success, dismiss, route unmount and scope mappings',a
 test('revoke cancel preserves key, confirmation revokes named key',async({page})=>{
  const state=await keys(page);await login(page);await page.goto('/app/keys');const button=page.getByRole('button',{name:'Revoke Build script'});
  await button.click();await expect(page.getByRole('dialog')).toContainText('Build script');await page.getByRole('button',{name:'Cancel',exact:true}).click();expect(state.revokes()).toBe(0);await expect(button).toBeFocused();
- await button.click();await page.getByRole('button',{name:'Confirm revoke'}).click();await expect(page.getByText('Revoked',{exact:true})).toBeVisible();expect(state.revokes()).toBe(1);await expect(button).toHaveCount(0);await expect(page.getByRole('heading',{name:'Workspace keys'})).toBeFocused();
+ await button.click();await page.getByRole('button',{name:'Confirm revoke'}).click();await expect(page.getByText('Revoked',{exact:true})).toBeVisible();expect(state.revokes()).toBe(1);await expect(button).toHaveCount(0);await expect(page.getByRole('heading',{name:/API Authentication Tokens/})).toBeFocused();
 });
 for(const role of ['member','viewer','owner']) test(`permissions explain denial: ${role}`,async({page})=>{
  let me=0;await page.route(`${api}/me`,async route=>{me++;const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),role}});});
@@ -70,7 +70,7 @@ for(const role of ['member','viewer','owner']) test(`permissions explain denial:
  await page.keyboard.press('Escape');
  await expect(picker).toBeFocused();
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'API keys',exact:true}).click();
- await expect(page.getByLabel('Key access')).toContainText('Only workspace owners and admins');await expect(page.getByRole('button',{name:'Create key',exact:true})).toHaveCount(0);expect(me).toBe(1);
+ await expect(page.getByLabel('Key access')).toContainText('Only workspace owners and admins');await expect(page.getByRole('button',{name:'Generate New Key',exact:true})).toHaveCount(0);expect(me).toBe(1);
 });
 test('workspace change clears visible secret and reloads with new workspace header',async({page})=>{
  await keys(page);await login(page);await page.goto('/app/keys');await create(page);
@@ -82,7 +82,7 @@ test('late create response after unmount cannot reveal the secret on another pag
  await page.route(`${api}/api-keys`,async route=>{
   if(route.request().method()!=='POST') return route.fulfill({json:[]});started();await held;await route.fulfill({status:201,json:{id:2,name:'Late',prefix:'fixture2',scopes:['read'],key:secret}});
  });
- await page.getByRole('button',{name:'Create key',exact:true}).click();await page.getByLabel('Key name').fill('Late');await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();await start;
+ await page.getByRole('button',{name:'Generate New Key',exact:true}).click();await page.getByLabel('Key name').fill('Late');await page.getByRole('dialog').getByRole('button',{name:'Create key',exact:true}).click();await start;
  await page.locator('a[href="/settings"]').first().evaluate(element=>(element as HTMLElement).click());await expect(page).toHaveURL(/settings$/);release();await noSecret(page);await page.goto('/app/keys');await noSecret(page);
 });
 test('account export, trusted verification and deletion confirmation without deleting',async({page})=>{
@@ -117,7 +117,7 @@ for(const theme of ['light','dark']) test(`account, keys and all dialogs axe and
  }
  await page.goto('/account');await expect(page.getByLabel('Display name')).toHaveValue('Test owner');await check('profile');await page.getByRole('button',{name:'Sign out everywhere',exact:true}).click();await check('sessions');await page.keyboard.press('Escape');
  await page.goto('/app/keys');await expect(page.getByRole('button',{name:'Revoke Build script'})).toBeVisible();await check('keys');
- await page.getByRole('button',{name:'Create key',exact:true}).click();await expect(page.getByRole('dialog')).toHaveAttribute('data-design','v2');await check('create');await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Generate New Key',exact:true}).click();await expect(page.getByRole('dialog')).toHaveAttribute('data-design','v2');await check('create');await page.keyboard.press('Escape');
  await create(page,'admin');await check('secret');await page.getByRole('button',{name:'Dismiss secret'}).click();await noSecret(page);
  await page.getByRole('button',{name:'Revoke Build script'}).click();await check('revoke');await page.keyboard.press('Escape');
 });
