@@ -27,8 +27,8 @@ export default function ShortenForm({
   cancel?: () => void;
 } = {}) {
   const [advanced, setAdvanced] = useState(utmMode);
-  const errorId = quick ? "quick-error" : "shorten-error";
-  const fieldId = quick ? "quick-url" : "long-url";
+  const errorId = quick ? "dashboard-quick-error" : "shorten-error";
+  const fieldId = quick ? "dashboard-quick-url" : "long-url";
   const demo = useDemoMode();
   const shared = useWorkspaceIdentity();
   const controls = useSyncExternalStore(
@@ -190,7 +190,7 @@ export default function ShortenForm({
           <div className={modal ? "grid sm:grid-cols-2 gap-3" : undefined}>
             {modal && (
               <div className="text-sm font-medium">
-                Short domain
+                Routing Domain
                 <p className="mt-2 rounded-lg border bg-muted px-3 py-3 text-xs break-all">
                   {demo
                     ? "Sample only"
@@ -199,12 +199,28 @@ export default function ShortenForm({
               </div>
             )}
             <div>
-              <label
-                htmlFor="custom-alias"
-                className="block text-sm font-medium mb-2"
+              <div
+                className={
+                  modal ? "flex items-center justify-between gap-2" : undefined
+                }
               >
-                {modal ? "Custom Slug (Optional)" : "Custom alias (optional)"}
-              </label>
+                <label
+                  htmlFor="custom-alias"
+                  className="block text-sm font-medium mb-2"
+                >
+                  {modal ? "Custom Slug (Optional)" : "Custom alias (optional)"}
+                </label>
+                {modal && (
+                  <button
+                    type="button"
+                    className="flex min-h-11 items-center gap-1 text-xs text-primary hover:underline"
+                    onClick={() => setAlias(crypto.randomUUID().slice(0, 8))}
+                  >
+                    <Sparkles aria-hidden size={12} />
+                    Random
+                  </button>
+                )}
+              </div>
               <Input
                 id="custom-alias"
                 value={alias}
@@ -219,7 +235,7 @@ export default function ShortenForm({
                 minLength={3}
                 maxLength={32}
                 pattern={"[A-Za-z0-9_\\-]+"}
-                placeholder="my-link"
+                placeholder={modal ? "my-custom-slug" : "my-link"}
               />
             </div>
           </div>
@@ -246,6 +262,11 @@ export default function ShortenForm({
                 : "space-y-4"
             }
           >
+            {modal && (
+              <h3 className="text-xs font-semibold">
+                Attribution &amp; Security Rules
+              </h3>
+            )}
             {modal && (
               <UTMFields
                 expanded={modal}

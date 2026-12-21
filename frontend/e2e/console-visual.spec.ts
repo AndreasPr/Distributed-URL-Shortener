@@ -53,3 +53,35 @@ test("workspace list supplies the plan without fabricating redirect quota", asyn
   );
   await expect(page.getByText("Success!", { exact: true })).toBeVisible();
 });
+
+test("Links filters, campaign preview and CSV chooser use the existing flows", async ({
+  page,
+}) => {
+  await page.goto("/demo/links");
+  await expect(
+    page.getByRole("heading", { name: /Short Links Management/ }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Status", { exact: true })
+    .selectOption({ label: "All Statuses" });
+  await expect(page).toHaveURL(/status=all/);
+  await page.getByLabel("Created via", { exact: true }).selectOption("agent");
+  await expect(page).toHaveURL(/created_via=agent/);
+  await page
+    .getByLabel("Created via", { exact: true })
+    .selectOption({ label: "All Creators" });
+  await expect(page).not.toHaveURL(/created_via/);
+  await page.getByRole("button", { name: "UTM Builder" }).click();
+  await page.getByLabel("Destination Target URL").fill("https://example.com/");
+  await page.getByRole("button", { name: "Random", exact: true }).click();
+  await expect(page.getByLabel("Custom Slug")).toHaveValue(/^[a-f0-9]{8}$/);
+  await page.getByLabel("UTM source").fill("newsletter");
+  await expect(page.getByLabel("Final URL preview")).toHaveValue(
+    /utm_source=newsletter/,
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Import CSV" }).click();
+  await expect(
+    page.getByLabel("Choose UTF-8 CSV (up to 256 KB)"),
+  ).toBeAttached();
+});

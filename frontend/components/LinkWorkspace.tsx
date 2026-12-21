@@ -10,19 +10,27 @@ import { apiClient, type URLEntry } from "../lib/api";
 import { designFont } from "../lib/design-font";
 import { linkStats } from "../lib/link-dates";
 import { Card } from "./ui/card";
-import { Activity, BarChart3, Bot, Link2, Plus, Zap } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  Bot,
+  SlidersHorizontal,
+  Link2,
+  Plus,
+  Zap,
+} from "lucide-react";
 import ShortenForm from "./ShortenForm";
 import { Onboarding } from "./Onboarding";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { useLinkActions } from "./LinkActions";
-import URLTable from "./URLTable";
+import URLTable, { ImportAction } from "./URLTable";
 export default function LinkWorkspace({
   overview = false,
 }: {
   overview?: boolean;
 }) {
   const shared = useWorkspaceIdentity();
-  const { setCodes, create, workspaceName, plan } = useLinkActions();
+  const { setCodes, create, openUtm, workspaceName, plan } = useLinkActions();
   const demo = useDemoMode();
   const router = useRouter(),
     pathname = usePathname(),
@@ -148,8 +156,13 @@ export default function LinkWorkspace({
                 data-overview={overview}
                 className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-tight"
               >
-                {overview ? "Workspace Dashboard" : "Links"}
-                {(demo || plan) && (
+                {overview ? "Workspace Dashboard" : "Short Links Management"}
+                {!overview && !error && !loading && (
+                  <span className="rounded-md bg-muted px-2 py-1 text-xs font-mono">
+                    {urls.length} loaded
+                  </span>
+                )}
+                {overview && (demo || plan) && (
                   <span className="text-[10px] px-1.5 py-0.5 font-medium rounded bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50 font-mono">
                     {demo ? "Sample" : plan?.toUpperCase()}
                   </span>
@@ -168,10 +181,19 @@ export default function LinkWorkspace({
                   </Link>
                 </Button>
               )}
+              {!overview && canCreate && (
+                <>
+                  <Button variant="outline" size="sm" onClick={openUtm}>
+                    <SlidersHorizontal aria-hidden size={14} />
+                    UTM Builder
+                  </Button>
+                  <ImportAction reload={() => void reload()} />
+                </>
+              )}
               {canCreate && (
                 <Button data-create-link="" size="sm" onClick={create}>
                   <Plus aria-hidden size={14} />
-                  {overview ? "New Short Link" : "Create link"}
+                  {overview ? "New Short Link" : "Create Short Link"}
                 </Button>
               )}
             </div>
@@ -377,7 +399,7 @@ export default function LinkWorkspace({
               </Link>
             </div>
           )}
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-4 grid gap-3 text-xs font-medium sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr] [&_input]:mt-1 [&_select]:mt-1">
             <label htmlFor="link-search">
               Search links
               <Input
@@ -397,7 +419,7 @@ export default function LinkWorkspace({
               >
                 <option value="active">Active</option>
                 <option value="archived">Archived</option>
-                <option value="all">All</option>
+                <option value="all">All Statuses</option>
               </select>
             </div>
             <label htmlFor="link-tag">
@@ -417,7 +439,7 @@ export default function LinkWorkspace({
                 value={filters.created_via || ""}
                 onChange={(e) => changeFilters({ created_via: e.target.value })}
               >
-                <option value="">All origins</option>
+                <option value="">All Creators</option>
                 <option value="human">Human</option>
                 <option value="api">API</option>
                 <option value="agent">Agent (self-reported)</option>
@@ -455,6 +477,7 @@ export default function LinkWorkspace({
             </div>
           )}
           <URLTable
+            showImport={overview}
             entries={preview ? urls.slice(0, 5) : urls}
             loading={loading && !urls.length}
             error={error}

@@ -260,7 +260,7 @@ test('console branding, breadcrumb, profile and responsive drawer', async ({ pag
     await page.goto(path);
     await expect(bar.getByLabel('Breadcrumb')).toHaveText(new RegExp('Personal */ *' + section));
     if (path === '/dashboard' || path === '/links') {
-      const create = page.getByRole('main').getByRole('button', { name: path === '/dashboard' ? 'New Short Link' : 'Create link', exact: true });
+      const create = page.getByRole('main').getByRole('button', { name: path === '/dashboard' ? 'New Short Link' : 'Create Short Link', exact: true });
       await create.focus();
       await page.keyboard.press('Enter');
       await expect(page.getByLabel('Destination Target URL', { exact: true })).toBeVisible();

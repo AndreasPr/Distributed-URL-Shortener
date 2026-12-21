@@ -197,7 +197,7 @@ for (const theme of ["light", "dark"]) {
       );
       await check();
       const create = page.getByRole("button", {
-        name: "Create link",
+        name: "Create Short Link",
         exact: true,
       });
       await create.click();
@@ -211,7 +211,7 @@ for (const theme of ["light", "dark"]) {
       await page
         .getByLabel("Destination Target URL", { exact: true })
         .fill("https://example.com/test");
-      await page.getByText("Add UTM parameters", { exact: true }).click();
+      await page.getByRole("button", { name: /Show Advanced Options/ }).click();
       await page.getByLabel("UTM source", { exact: true }).fill("newsletter");
       await expect(page.getByLabel("Final URL preview")).toHaveValue(
         /utm_source=newsletter/,
