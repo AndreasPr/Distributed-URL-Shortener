@@ -1,4 +1,246 @@
-# Console destinations and screen comparison
+# Relaymark screen comparison
+
+## Visual clone, run 1
+
+Base `27be4b4` (PR #123). The older comparison below uses a different baseline
+and different probes. The [route inventory](#route-inventory-and-deviations)
+still describes the product decisions. Only the marketing surfaces were
+restyled. Console and workspace work in runs 2 and 3 has not started.
+
+### How to read the scores
+
+Run `npm run fidelity:gallery` from `frontend` with the three local processes
+described under [Measurement](#measurement). Use the default gallery mode,
+without the older flag that drops four routes. The reference runs in a
+scratch copy. Both browsers block external traffic. Fixture sign-in and
+intercepted API responses supply data. No live site or account is involved.
+
+Each row combines light and dark at 1440×900 and 390×844. Lowest visual
+agreement comes first, sorted by baseline pixel difference. The percentage
+is total differing pixels divided by total compared pixels across all four
+renders. Full pages align at the top left. Extra height counts as a difference.
+Text is transparent and media are flat boxes. Wrapping, card counts, margins,
+and heights still move later content. A one-channel difference counts.
+`fidelity-gallery/visual.json` contains the four individual percentages,
+12-column by 8-row percentage grids, box measurements and property misses.
+The matching `*-heat.png` files show differing pixels in red.
+
+**Box order is paired / within / outside / unpaired.** Pairing uses role and
+ordinal under the nearest measured ancestor, never label text. Dimensions,
+absolute position, padding, gaps, border widths, corner radii and SVG sizes
+allow 2 px or 5% of the reference, whichever is larger. Computed background,
+shadow and visible border colours must match exactly. Unpaired counts include
+both sides. Different landmark nesting can prevent even similar components
+from pairing. Zero paired is inconclusive. These selectors cannot identify
+every unmarked custom container. No score affects CI.
+
+| Screen | Different pixels %, before → after | Boxes, before → after |
+| --- | ---: | ---: |
+| Flags | 97.02 → 97.02 | 16/0/16/254 → 16/0/16/254 |
+| Customers | 93.99 → 93.99 | 16/0/16/350 → 16/0/16/350 |
+| Queue | 93.97 → 93.97 | 16/0/16/340 → 16/0/16/340 |
+| Overview | 93.92 → 93.92 | 24/0/24/342 → 24/0/24/342 |
+| PublicBio | 90.81 → 90.81 | 16/0/16/210 → 16/0/16/210 |
+| Onboarding | 89.36 → 89.36 | 0/0/0/454 → 0/0/0/454 |
+| Links | 87.55 → 87.55 | 46/7/39/1172 → 46/7/39/1172 |
+| Billing | 80.81 → 80.81 | 58/0/58/460 → 58/0/58/460 |
+| changelog | 69.23 → 57.26 | 100/0/100/142 → 100/0/100/210 |
+| Dashboard | 68.96 → 68.96 | 54/7/47/640 → 54/7/47/640 |
+| MCP | 65.28 → 65.28 | 42/7/35/402 → 42/7/35/402 |
+| Analytics | 61.37 → 61.37 | 42/7/35/354 → 42/7/35/354 |
+| Settings | 60.52 → 60.52 | 46/7/39/378 → 46/7/39/378 |
+| Usage | 60.52 → 60.52 | 46/7/39/378 → 46/7/39/378 |
+| Webhooks | 60.01 → 60.01 | 58/0/58/358 → 58/0/58/358 |
+| Detail | 59.92 → 59.92 | 54/7/47/328 → 54/7/47/328 |
+| features | 57.59 → 33.26 | 204/18/186/146 → 204/20/184/158 |
+| Audit | 57.57 → 57.57 | 54/0/54/332 → 54/0/54/332 |
+| use-cases | 55.56 → 42.14 | 100/0/100/214 → 84/0/84/262 |
+| Landing | 53.23 → 28.95 | 232/34/198/374 → 252/68/184/362 |
+| docs | 51.73 → 43.01 | 92/0/92/298 → 92/0/92/354 |
+| Bio | 50.66 → 50.66 | 82/7/75/266 → 82/7/75/266 |
+| Status | 49.88 → 59.93 | 60/0/60/114 → 60/0/60/114 |
+| Keys | 49.71 → 49.71 | 58/0/58/342 → 58/0/58/342 |
+| developers | 48.83 → 32.38 | 84/4/80/198 → 92/4/88/206 |
+| Members | 47.43 → 47.43 | 54/0/54/396 → 54/0/54/396 |
+| qr-codes | 46.46 → 45.90 | 80/0/80/250 → 80/0/80/266 |
+| Report | 41.39 → 39.54 | 60/0/60/82 → 60/0/60/82 |
+| about | 39.07 → 33.41 | 100/0/100/50 → 100/0/100/50 |
+| security | 38.59 → 41.36 | 116/0/116/42 → 116/12/104/42 |
+| Account | 38.20 → 38.20 | 54/0/54/352 → 54/0/54/352 |
+| pricing | 37.28 → 21.97 | 64/0/64/614 → 64/2/62/630 |
+| contact | 36.07 → 31.09 | 68/0/68/82 → 72/0/72/78 |
+| blog | 33.23 → 16.17 | 88/0/88/38 → 88/2/86/38 |
+| Signup | 31.52 → 31.52 | 0/0/0/120 → 0/0/0/120 |
+| Login | 30.85 → 30.85 | 0/0/0/120 → 0/0/0/120 |
+
+### Remaining misses by screen
+
+The last column identifies the most frequent mismatched box properties,
+counting each box once per property family. These are measured symptoms.
+They do not establish that every pixel miss is caused by those properties.
+The state count covers only files referenced by this run, excluding stale captures.
+
+| Screen | Views below 3% (of 4) | State shots | Most frequent differences |
+| --- | ---: | ---: | --- |
+| Flags | 0 | 40 | top (16), height (12), left (12) |
+| Customers | 0 | 40 | top (16), height (12), left (12) |
+| Queue | 0 | 56 | top (16), height (12), left (12) |
+| Overview | 0 | 28 | top (24), left (20), height (16) |
+| PublicBio | 0 | 34 | height (16), padding (12), top (12) |
+| Onboarding | 0 | 36 | No matching structural keys |
+| Links | 0 | 88 | padding (20), top (20), border (18) |
+| Billing | 0 | 48 | top (48), height (36), width (30) |
+| changelog | 0 | 36 | top (94), height (80), border (58) |
+| Dashboard | 0 | 96 | top (28), border (26), height (26) |
+| MCP | 0 | 56 | top (16), left (14), padding (12) |
+| Analytics | 0 | 80 | top (16), border (14), height (14) |
+| Settings | 0 | 60 | top (20), height (18), padding (16) |
+| Usage | 0 | 60 | top (20), height (18), padding (16) |
+| Webhooks | 0 | 44 | top (48), height (36), width (28) |
+| Detail | 0 | 76 | top (28), border (26), height (26) |
+| features | 0 | 40 | top (136), height (96), border (82) |
+| Audit | 0 | 72 | top (44), height (32), columnGap (24) |
+| use-cases | 0 | 52 | top (84), height (62), width (46) |
+| Landing | 0 | 56 | height (118), border (92), background (72) |
+| docs | 0 | 40 | top (92), height (60), border (46) |
+| Bio | 0 | 64 | border (54), left (54), height (52) |
+| Status | 0 | 36 | top (60), height (44), left (22) |
+| Keys | 0 | 64 | top (48), height (36), width (28) |
+| developers | 0 | 44 | top (86), height (62), border (42) |
+| Members | 0 | 72 | top (44), height (32), columnGap (24) |
+| qr-codes | 0 | 64 | top (76), height (60), left (40) |
+| Report | 0 | 64 | top (60), height (44), left (20) |
+| about | 0 | 40 | top (100), height (76), border (46) |
+| security | 0 | 40 | top (92), height (72), border (46) |
+| Account | 0 | 76 | top (44), height (28), columnGap (24) |
+| pricing | 0 | 52 | top (52), height (42), left (26) |
+| contact | 0 | 52 | top (70), height (50), width (30) |
+| blog | 0 | 40 | top (76), height (66), border (46) |
+| Signup | 0 | 24 | No matching structural keys |
+| Login | 0 | 24 | No matching structural keys |
+
+Capture inventory across all four variants per screen (counts, not pass rates)
+
+- **reference** card-focus 24, card-hover 64, empty 52, input-focus 52, input-hover 52, loading 52, nav-focus 132, nav-hover 132, open 86, populated 52, primary-focus 124, primary-hover 124.
+- **actual** card-focus 44, card-hover 88, input-focus 52, input-hover 52, nav-focus 144, nav-hover 144, open 104, primary-focus 112, primary-hover 112.
+- **lists** empty 32, pending 32, populated 32.
+
+**The target was missed on all 36 screens.** None of the 144 variants fell
+below 3%. Of 2,300 structurally paired boxes, 164 passed all property checks.
+The four admin views, public bio, and onboarding have substantial structural
+differences. Login, signup and onboarding had no pairable box paths.
+Unchanged app values are baselines for future work, not a parity claim.
+
+Two scores regressed. In light desktop Status, the real main area remained
+1,036 px tall against 1,323 px in the reference. The compact footer fell from
+485 to 317 px against 385 px, increasing the missing area at the bottom.
+On light mobile Security, the main area fell from 1,700 to 1,550 px against
+2,054 px, and the footer fell from 1,005 to 700 px against 769 px. These
+height differences contribute to the result. They do not explain every
+changed pixel. All desktop marketing pages using the fixture banner also
+start the main area 37 px lower than a reference with no banner.
+
+Follow-up work should check the footer's overall height without restoring
+the oversized link padding, security card density, QR layout, documentation
+section heights and use-case panels. Keep the protected health contract.
+Run 2 (dashboard, links and sidebar) and run 3 (bio, analytics, MCP,
+keys, members and account) remain unstarted. The test-only synchronization
+below makes no change to account UI.
+
+### Decisions and remaining differences
+
+These reasons explain intentional differences only. They do not excuse
+remaining paint or geometry misses. See the route inventory for individual
+unsupported features and real contracts.
+
+| Surface | Difference kept and reason |
+| --- | --- |
+| Shared chrome | 4. The real reliability banner occupies space above the header and moves all subsequent boxes. Console stays the primary label. |
+| Navigation | 3. Actions that navigate retain link semantics. Buttons and main controls retain keyboard focus indicators and 44 px targets. Footer text links use compact line spacing. |
+| Landing | 4. Real anonymous availability, API examples and sample panels control height. The copy action confirms a successful clipboard write for two seconds and provides a fallback on denial. |
+| Landing and Features | 3. Darker light-theme text shades protect contrast on small labels. Decorative tiles use the reference hues. |
+| Pricing and landing plans | 2. The real Free limits and planned tiers replace prices, paid features and discounts. Contact links go to /contact. Annual billing stays unavailable. |
+| QR | 4. Static SVG, PNG, preview and clipboard actions retain the existing generator, contrast controls and error handling. |
+| Use cases | 1. Real workflows and sample scenarios replace invented outcomes. |
+| Developers | 4. Radix keyboard tabs expose the four working examples. The generated tool list determines how many tiles are present. |
+| Docs | 4. Sidebar links double as the table of contents for six real sections. There is no invented spec version. |
+| Blog and changelog | 1. Real categories and merged changes replace estimates, avatars and sample versions. |
+| About and security | 1. No fabricated people, credentials or trust marks. |
+| Contact | 2. Real report and configured contact paths replace simulated form submission. |
+| Status, report and authentication | 3, 4. Real sign-in, CAPTCHA and service checks remain. No auth or server changes. |
+| Bio and onboarding | 4. A public fixture profile and the embedded onboarding checklist have different hierarchies from their reference marketing and standalone screens. |
+| Admin and remaining console | 2, 4. The real shell and fixtures retain current functionality, planned placeholders, no collapse or top-bar account control, and one MCP destination. No legal pages added. |
+
+### Verification record
+
+The baseline gallery initially encountered a drawer covering the simulator.
+The completed run captures simulator states first. Signup's reference resets
+to login on reload. Its baseline was recaptured against master after the
+adapter was corrected to select signup again for mobile.
+
+The state manifest in each JSON row records available hover and keyboard
+focus shots, open menus and simulator states. Keyboard focus is recorded
+only if Tab returned to the target with visible focus. A card can use a
+focusable descendant. A missing capture is not evidence that the state
+is inaccessible. Menu and simulator captures exercise visual states through
+DOM activation. Playwright tests separately exercise keyboard behaviour.
+Dashboard, Links, Keys, Audit, Members, Queue, Flags and Analytics also
+have pending, empty and populated response captures at both sizes and
+themes. A pending request does not imply a visible skeleton. Static lists
+and nested lists without their own fixture are not comprehensively covered.
+
+- Added `visual-public.spec.ts` for landing Copy and Copied, developer tab
+  navigation, documentation anchors, QR copying and invalid-input actions.
+- Changed only the planned-tier case in `marketing.spec.ts` to check a real
+  contact destination, missing checkout controls and no price numbers.
+- Added two local `visual.test.mjs` checks for pairing and tolerances.
+- The first edited browser run had 250 passes, four privacy image failures
+  and one conditional skip. Reviewed the four diffs against fresh master
+  captures. No comparison threshold changed.
+
+| Refreshed privacy image | Reason |
+| --- | --- |
+| privacy-light-1280.png | White marketing canvas and compact footer reduce height from 2412 to 2245 px. |
+| privacy-dark-1280.png | Compact footer reduces height from 2412 to 2245 px. |
+| privacy-light-390.png | White canvas and stacked compact columns reduce height from 3882 to 3577 px. |
+| privacy-dark-390.png | Stacked compact columns reduce height from 3882 to 3577 px. |
+
+**Test synchronization.** After the final public adjustments, two full runs
+each had 253 passes, one conditional skip and one failure at the global
+sign-out dialog. Traces put click initiation 74 and 84 ms before the
+profile request began. In `frontend/e2e/account-keys.spec.ts` the test now
+waits for the fixture email to become visible within the Profile region
+before clicking. Existing assertions, timeouts, production files and
+Playwright settings are unchanged by this fix. The complete spec ran with
+`--repeat-each=10 --workers=1 --max-failures=1`. All 120 tests passed in
+2.6 minutes, including all ten sign-out cases.
+
+The synthetic mask check used the project's inline style policy. Changing
+only the text and SVG paint produced zero differences. A 10×20 px rectangle
+outside the media mask changed exactly 200 pixels and one entire grid cell.
+A stricter experimental nonce-only **style** policy blocked screenshot
+styles. The script does not establish masking under that different policy.
+A rectangle initially overlapping the mask changed only its uncovered area.
+
+| Check | Base | Final |
+| --- | --- | --- |
+| ESLint and TypeScript | exit 0 | exit 0 |
+| Unit suite | 109 passed | 109 passed |
+| Production build | exit 1 then 0 | exit 1 then 0 |
+| Clean make frontend-check | — | exit 0 |
+| Isolated injected-error build test | separate fixture | 1 passed |
+| Structural comparison tests | new | 2 passed |
+| Gallery | 144 comparisons | 144 comparisons, 1,894 state captures |
+| Full Playwright | 250 passed, 1 skipped | 254 passed, 1 skipped, exit 0 |
+
+Next.js 16.4.3 reported a security advisory on the first build attempts.
+Unchanged retries succeeded. The advisory remains unresolved. Fixture
+logs also included broken pipes during browser navigation. The final
+ordinary suite used six workers and no retries. The conditional skip is
+the injected server-error test, which passed in a separate production
+build. No live services or deployed behaviour were verified.
+
+## Previous console destination pass
 
 Baseline master was 5914d56. This is a local layout comparison with a
 fixture identity provider. Reference content is design input only.
