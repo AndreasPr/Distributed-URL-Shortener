@@ -3,7 +3,13 @@ import { publicMetadata } from "../../components/marketing/metadata";
 export const metadata = publicMetadata("/use-cases");
 import { Intro } from "../../components/marketing/Intro";
 import { Action, Label } from "../../components/marketing/Parts";
-import { Users, Mail, QrCode, Calendar } from "lucide-react";
+import { CheckCircle2, Share2, Mail, Printer, Calendar } from "lucide-react";
+const colors = [
+  "text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-950/40",
+  "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40",
+  "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40",
+  "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40",
+];
 const cases = [
   [
     "Social media campaigns",
@@ -53,7 +59,7 @@ export default function Page() {
         <Intro path="/use-cases" wide label="Use cases" />
         <div className="space-y-10">
           {cases.map(([title, sub, story, a, b, url, name, note], i) => {
-            const Icon = [Users, Mail, QrCode, Calendar][i];
+            const Icon = [Share2, Mail, Printer, Calendar][i];
             return (
               <section
                 key={title}
@@ -61,7 +67,10 @@ export default function Page() {
               >
                 <div className="lg:col-span-7 space-y-4">
                   <div className="flex items-center gap-2">
-                    <Icon className="size-9 p-2 rounded-lg bg-muted" />
+                    <Icon
+                      aria-hidden
+                      className={"size-9 shrink-0 p-2 rounded-lg " + colors[i]}
+                    />
                     <div>
                       <h2 className="text-xl font-bold tracking-tight">
                         {title}
@@ -71,16 +80,26 @@ export default function Page() {
                       </p>
                     </div>
                   </div>
-                  <p className="text-xs sm:text-sm leading-relaxed">{story}</p>
-                  <ul className="text-xs space-y-2 list-disc pl-5">
-                    <li>{a}</li>
-                    <li>{b}</li>
+                  <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                    {story}
+                  </p>
+                  <p className="pt-2 text-xs font-semibold">What you can do</p>
+                  <ul className="text-xs text-muted-foreground space-y-1.5">
+                    {[a, b].map((item) => (
+                      <li key={item} className="flex gap-2">
+                        <CheckCircle2
+                          aria-hidden
+                          className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        />
+                        {item}
+                      </li>
+                    ))}
                   </ul>
                   <Action href={url}>
                     {i === 2 ? "Create a QR code" : "Try the demo"}
                   </Action>
                 </div>
-                <div className="lg:col-span-5 p-5 rounded-xl border bg-muted text-sm space-y-4">
+                <div className="lg:col-span-5 p-5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] text-sm space-y-3">
                   <Label>Sample</Label>
                   <div className="space-y-2 text-xs">
                     <strong>Scenario · {name}</strong>
