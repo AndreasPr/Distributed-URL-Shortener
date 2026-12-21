@@ -2,8 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import dynamic from "next/dynamic";
-const CodeBlock = dynamic(() => import("../ui/code-block").then(m => m.CodeBlock));
+import { CodePanel } from "./CodePanel";
 import { contentFor } from "../../lib/content/public-pages";
 import { createExample } from "../../lib/marketing";
 import { freeDefaults as free } from "../../lib/entitlements";
@@ -25,10 +24,11 @@ export function Action({
   return (
     <Button
       asChild
+      variant={outline ? "outline" : "default"}
       className={
         (large ? "px-6 text-sm " : "px-4 text-xs ") +
         (outline
-          ? "border bg-card text-foreground hover:bg-muted"
+          ? "border-slate-200! dark:border-white/10! bg-white! dark:bg-white/5! text-slate-900! dark:text-slate-100! shadow-xs hover:bg-slate-50! dark:hover:bg-white/10!"
           : "bg-brand text-paper hover:bg-brand-hover")
       }
     >
@@ -50,9 +50,7 @@ export function Label({
     <Badge
       className={
         "text-[10px] font-semibold tracking-wider " +
-        (neutral
-          ? "bg-muted text-muted-foreground"
-          : "bg-accent text-primary")
+        (neutral ? "bg-muted text-muted-foreground" : "bg-accent text-primary")
       }
     >
       {children}
@@ -98,7 +96,8 @@ export function Example({
 }) {
   return (
     <div className="example min-w-0">
-      <CodeBlock caption={caption}
+      <CodePanel
+        caption={caption}
         title={(code === curl ? "BASH" : "JSON") + " · " + title}
         code={code}
       />
