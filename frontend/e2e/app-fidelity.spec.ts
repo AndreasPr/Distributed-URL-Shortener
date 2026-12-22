@@ -47,7 +47,7 @@ for (const origins of [
       const rows = origins.map((created_via, i) => ({
         short_code: "code" + i,
         long_url: "https://example.com",
-        created_at: "2026-01-01",
+        created_at: new Date().toISOString(),
         click_count: i,
         expires_at:
           i === 0 ? new Date(Date.now() + 86400000).toISOString() : null,
@@ -80,6 +80,11 @@ for (const origins of [
             .getByRole("listitem")
             .first(),
         ).toContainText(rows.at(-1)!.short_code);
+      if (rows.length) {
+        const plot=page.getByRole("img",{name:"Daily link creations by source"});
+        await expect(plot.locator("circle")).toHaveCount(14);
+        await expect(plot.locator("circle").last()).toHaveAttribute("aria-label",new RegExp("Links "+rows.length+" People 1 API keys 1 Agents .reported. "+origins.filter(x=>x==="agent").length));
+      } else await expect(page.getByText("No links created in this window")).toBeVisible();
       expect(requests.filter((p) => p === "/urls")).toHaveLength(1);
       expect(speculative).toEqual([]);
       expect(requests.filter(path=>/^\/workspaces\/[^/]+\/usage$/.test(path))).toHaveLength(1);

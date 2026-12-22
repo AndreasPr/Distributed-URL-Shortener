@@ -1,4 +1,5 @@
 "use client";
+import { CreationChart } from "./CreationChart";
 import {useConsoleUsage} from "./SidebarUsage";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,7 +14,7 @@ import { linkStats } from "../lib/link-dates";
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from "./ui/card";
 import {
   ArrowRight,
-  Activity,
+
   BarChart3,
   Bot,
   SlidersHorizontal,
@@ -273,84 +274,7 @@ export default function LinkWorkspace({
                 </Card>
               ))}
             </section>
-            <section
-              className="traffic-panel rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] shadow-xs"
-              aria-label="Redirect traffic and agent attribution"
-            >
-              <div className="p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Activity className="size-4 text-primary" aria-hidden />
-                  Redirect Traffic &amp; Agent Attribution
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Monthly workspace traffic and agent invocation history are
-                  unavailable.
-                </p>
-              </div>
-              <div className="p-5 md:p-6">
-                <div className="grid gap-5 min-h-48 sm:min-h-56 items-center md:grid-cols-3">
-                  <div className="md:col-span-2">
-                    <p className="text-xs text-muted-foreground mb-3">
-                      Creation source ·{" "}
-                      {loading || error ? "Loaded links" : subset}
-                    </p>
-                    <ul className="space-y-2 text-xs">
-                      {(["human", "api", "agent", "unknown"] as const).map(
-                        (origin, index) => {
-                          const count = urls.filter(
-                            (row) => (row.created_via ?? "unknown") === origin,
-                          ).length;
-                          const color = [
-                            "bg-blue-600",
-                            "bg-emerald-600",
-                            "bg-indigo-500",
-                            "bg-slate-500",
-                          ][index];
-                          return (
-                            <li
-                              key={origin}
-                              className="grid grid-cols-[8rem_1fr_auto] items-center gap-3"
-                            >
-                              <span className="flex items-center gap-2">
-                                <span
-                                  className={"size-2 rounded-full " + color}
-                                />
-                                {
-                                  [
-                                    "Human",
-                                    "API",
-                                    "Agent (reported)",
-                                    "Unknown",
-                                  ][index]
-                                }
-                              </span>
-                              <span className="rounded-full h-2 bg-muted overflow-hidden">
-                                <span
-                                  className={"block h-full " + color}
-                                  style={{
-                                    width:
-                                      loading || error || !urls.length
-                                        ? "0%"
-                                        : (100 * count) / urls.length + "%",
-                                  }}
-                                />
-                              </span>
-                              <span className="font-mono">
-                                {loading || error ? "—" : count}
-                              </span>
-                            </li>
-                          );
-                        },
-                      )}
-                    </ul>
-                  </div>
-                  <div className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground flex items-center">
-                    Open an individual link for its click history. Agent labels
-                    are self-reported.
-                  </div>
-                </div>
-              </div>
-            </section>
+            <CreationChart entries={urls} now={now} loading={loading} error={!!error} demo={demo} />
             <div className="min-w-0">
               <section
                 aria-label="Top links by clicks"
