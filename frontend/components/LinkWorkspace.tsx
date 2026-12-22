@@ -9,8 +9,9 @@ import { useDemoMode } from "../lib/auth/demo-route";
 import { apiClient, type URLEntry } from "../lib/api";
 import { designFont } from "../lib/design-font";
 import { linkStats } from "../lib/link-dates";
-import { Card } from "./ui/card";
+import { Card, CardTitle, CardHeader, CardContent, CardDescription } from "./ui/card";
 import {
+  ArrowRight,
   Activity,
   BarChart3,
   Bot,
@@ -398,18 +399,6 @@ export default function LinkWorkspace({
           </>
         )}
         <div className="min-w-0 space-y-6">
-          {overview && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Recent Short Links</h2>
-              <Link
-                className="inline-flex min-h-11 items-center text-sm font-medium underline"
-                prefetch={false}
-                href={linkPath}
-              >
-                View all links
-              </Link>
-            </div>
-          )}
           <div className="link-filters rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] shadow-xs p-4 grid gap-3 text-xs font-medium sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr] [&_input]:mt-1 [&_select]:mt-1">
             <label htmlFor="link-search">
               Search links
@@ -488,6 +477,17 @@ export default function LinkWorkspace({
               </Button>
             </div>
           )}
+          <Card className="min-w-0">
+            {overview && <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base"><h2>Recent Short Links</h2></CardTitle>
+                <CardDescription>Recently created short links and their destinations</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link prefetch={false} href={linkPath}>View all links <ArrowRight className="w-3.5 h-3.5" /></Link>
+              </Button>
+            </CardHeader>}
+            <CardContent className="min-w-0">
           <URLTable
             showImport={overview}
             entries={preview ? urls.slice(0, 5) : urls}
@@ -500,6 +500,8 @@ export default function LinkWorkspace({
             filtered={filtered}
             clearFilters={clearFilters}
           />
+            </CardContent>
+          </Card>
           {!preview && hasMore && !error && (
             <Button
               className="mt-4 min-h-11"

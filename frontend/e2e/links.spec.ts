@@ -11,6 +11,11 @@ test('copy, clipboard failure, delete cancel and already-gone refresh without st
   await page.route('http://127.0.0.1:3199/urls', route => route.fulfill({json:rows}));
   await page.route('http://127.0.0.1:3199/urls/one', route => { deleted++; rows=[]; return route.fulfill({status:404,json:{detail:'Not found'}}); });
   await login(page); await context.grantPermissions(['clipboard-read','clipboard-write']);
+  const recent=page.getByRole('region',{name:'Recent links'});
+  const open=recent.getByRole('link',{name:'Open one',exact:true});
+  await expect(open).toHaveAttribute('href','http://127.0.0.1:3199/one');
+  await expect(open).toHaveAttribute('target','_blank');
+  await expect(recent.getByRole('columnheader',{name:'Creator'})).toBeVisible();
   await page.getByRole('button',{name:'Copy one',exact:true}).click(); expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('http://127.0.0.1:3199/one');
   await page.evaluate(() => Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:()=>Promise.reject(new Error('denied'))}));
   await page.getByRole('button',{name:'Copy one',exact:true}).click(); await expect(page.getByText('Copy unavailable; select the link to copy it manually.')).toBeVisible();
