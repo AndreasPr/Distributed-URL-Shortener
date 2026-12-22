@@ -1,4 +1,5 @@
 "use client";
+import {useConsoleUsage} from "./SidebarUsage";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { readLinkFilters } from "../lib/link-management";
@@ -29,6 +30,7 @@ export default function LinkWorkspace({
 }: {
   overview?: boolean;
 }) {
+  const used = useConsoleUsage().data?.meters.find(m => m.name === "workspace_links")?.used;
   const shared = useWorkspaceIdentity();
   const { setCodes, create, openUtm, workspaceName, plan } = useLinkActions();
   const demo = useDemoMode();
@@ -181,7 +183,9 @@ export default function LinkWorkspace({
                 <Button asChild variant="outline" size="sm">
                   <Link prefetch={false} href={linkPath}>
                     <Link2 aria-hidden size={14} />
-                    Browse All Links
+                    Browse All Links{used != null && Number.isSafeInteger(used) && used >= 0
+                      ? <span title="Workspace usage at last load, including archived links"> ({used})</span>
+                      : !loading && !error && <span> ({urls.length} loaded)</span>}
                   </Link>
                 </Button>
               )}
