@@ -115,10 +115,11 @@ test('audit failure is not mistaken for an empty history',async({page})=>{
  await login(page);await page.goto('/app/settings/audit');await expect(page.locator('main').getByRole('alert')).toContainText('You do not have permission');await expect(page.getByText('No audit events yet')).toHaveCount(0);
  fail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('API key created')).toBeVisible();
 });
-test('onboarding is memory-only, resets on workspace switch and explains viewer role',async({page,context})=>{
+test('dashboard omits onboarding and retains viewer permissions across workspace changes',async({page,context})=>{
  const state=await fixture(page);await context.grantPermissions(['clipboard-read','clipboard-write']);await login(page);
- await page.getByRole('button',{name:'Copy personal-code',exact:true}).click();await expect(page.getByLabel('First-run checklist').getByLabel('Completed',{exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'Copy personal-code',exact:true}).click();await expect(page.getByLabel('First-run checklist')).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Get started'})).toHaveCount(0);
  state.setRole('viewer');await page.getByLabel('Workspace',{exact:true}).click();await page.getByRole('menuitem',{name:/Team/}).click();
- await expect(page.getByLabel('First-run checklist')).toContainText('Your viewer role can read links and analytics, but cannot create links.');
- await expect(page.getByLabel('First-run checklist').getByLabel('Completed',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('This workspace is read-only for viewers.',{exact:false})).toBeVisible();
+ await expect(page.getByLabel('First-run checklist')).toHaveCount(0);
 });

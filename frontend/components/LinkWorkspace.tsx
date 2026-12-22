@@ -21,7 +21,6 @@ import {
   Zap,
 } from "lucide-react";
 import ShortenForm from "./ShortenForm";
-import { Onboarding } from "./Onboarding";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { useLinkActions } from "./LinkActions";
 import URLTable, { ImportAction } from "./URLTable";
@@ -348,10 +347,10 @@ export default function LinkWorkspace({
                 </div>
               </div>
             </section>
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="min-w-0">
               <section
                 aria-label="Top links by clicks"
-                className="min-w-0 rounded-xl border bg-card p-5 lg:col-span-2"
+                className="min-w-0 rounded-xl border bg-card p-5"
               >
                 <h2>Top links by clicks</h2>
                 <p className="mb-4 text-xs text-muted-foreground">
@@ -394,7 +393,6 @@ export default function LinkWorkspace({
                   </ol>
                 )}
               </section>
-              <Onboarding />
             </div>
           </>
         )}
