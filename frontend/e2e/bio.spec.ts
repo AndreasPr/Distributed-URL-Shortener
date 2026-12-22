@@ -24,9 +24,19 @@ for(const theme of ['light','dark'])test(`public bio phone and axe ${theme}`,asy
 test('editor saves publishes reorders unpublishes and deletes; preview is plain text',async({page})=>{
  let data:Record<string,unknown>|null=null;let status=200;
  await page.route(api+'/workspaces/*/bio',async r=>{if(status!==200)return r.fulfill({status,json:{detail:{code:'plan_limit_reached',limit:'bio_links'}}});if(r.request().method()==='PUT'){const body=r.request().postDataJSON();data=body.delete?null:{...body,disabled:false,views:[],links:body.links.map((l:{title:string;short_code?:string;active:boolean},i:number)=>({...l,short_code:l.short_code||`code-${i}`,status:'active',clicks:0}))}}await r.fulfill({json:{page:data}})});
- await login(page);await page.goto('/app/bio');await page.getByLabel('Handle',{exact:true}).fill('my-page');await page.getByLabel('Display name',{exact:true}).fill('<script>Hello</script>');await page.getByRole('button',{name:'Add link',exact:true}).click();await page.getByLabel('Title 1',{exact:true}).fill('First');await page.getByLabel('Destination 1',{exact:true}).fill('https://example.com');await page.getByRole('button',{name:'Add link',exact:true}).click();await page.getByLabel('Title 2',{exact:true}).fill('Second');await page.getByLabel('Destination 2',{exact:true}).fill('https://example.org');
- await page.getByRole('button',{name:'Move link 2 up'}).focus();await page.keyboard.press('Enter');await expect(page.getByLabel('Title 1',{exact:true})).toHaveValue('Second');
- await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('status')).toContainText('Page saved');
+ await login(page);await page.goto('/app/bio');await page.getByLabel('Handle',{exact:true}).fill('my-page');await page.getByLabel('Display name',{exact:true}).fill('<script>Hello</script>');
+ for(const title of ['First','Second','Temporary']){
+   await page.getByLabel('Button title').fill(title);
+   await page.getByLabel('Target URL').fill('https://example.com/'+title);
+   await page.getByRole('button',{name:'Add link',exact:true}).click();
+ }
+ await page.getByRole('button',{name:'Remove link 3'}).click();
+ await expect(page.getByText('Profile Buttons (2)')).toBeVisible();
+ await page.getByRole('button',{name:'Move link 2 up'}).focus();await page.keyboard.press('Enter');
+ await page.getByRole('button',{name:'Edit link 1'}).click();
+ await expect(page.getByLabel('Title 1',{exact:true})).toHaveValue('Second');
+ await page.getByLabel('Title 1',{exact:true}).fill('Updated');
+ await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('status')).toContainText('Page saved');await expect(page.getByText('Updated',{exact:true}).first()).toBeVisible();
  for(const action of ['Publish','Unpublish','Delete page']){await page.getByRole('button',{name:action,exact:true}).click();const dialog=page.getByRole('dialog');expect((await new AxeBuilder({page}).include('[role="dialog"]').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);await dialog.getByRole('button',{name:'Confirm',exact:true}).click();await expect(dialog).toHaveCount(0)}
  expect(data).toBeNull();status=402;await page.getByLabel('Handle',{exact:true}).fill('retry-page');await page.getByLabel('Display name',{exact:true}).fill('Retry');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('Plan limit reached');
 });
@@ -39,7 +49,7 @@ for(const role of ['viewer','member'])test(`bio editor read-only ${role}`,async(
  await page.unrouteAll({behavior:'wait'});
 });
 test('demo editor is local and owner editor retains the service banner',async({page})=>{
- const seen:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))seen.push(r.url())});await page.goto('/demo/app/bio');await expect(page.getByText('Sample — changes stay in memory', {exact:false})).toBeVisible();await page.getByLabel('Display name',{exact:true}).fill('Local edit');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('status')).toContainText('Page saved');expect(seen).toEqual([]);
+ const seen:string[]=[];page.on('request',r=>{if(r.url().startsWith(api))seen.push(r.url())});await page.goto('/demo/app/bio');await expect(page.getByText('Sample — changes stay in memory', {exact:false})).toBeVisible();await page.getByLabel('Display name',{exact:true}).fill('Local edit');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('main').getByRole('status')).toContainText('Page saved');await expect(page.getByText('Updated',{exact:true}).first()).toBeVisible();expect(seen).toEqual([]);
  await page.route(api+'/status',r=>r.fulfill({json:{signups_enabled:true,link_creation_enabled:false,llm_enabled:true,read_only_mode:false}}));await page.route(api+'/workspaces/*/bio',r=>r.fulfill({json:{page:null}}));await login(page);await page.goto('/app/bio');await expect(page.getByText('Link creation is temporarily disabled.',{exact:true})).toBeVisible();
 });
 for(const theme of ['light','dark'])test(`editor and all confirmations axe ${theme}`,async({page})=>{
