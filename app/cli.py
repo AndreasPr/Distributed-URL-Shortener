@@ -124,7 +124,9 @@ def main() -> None:
             "--workspace", type=UUID, default=UUID(DEFAULT_WORKSPACE_ID)
         )
     plan = sub.add_parser(
-        "plan", help="Local platform operator plan assignment (no billing)"
+        "plan",
+        help="Assign Pro or Team only as an operator comp",
+        description="Operator comps only. No subscription history allowed.",
     )
     plan.add_argument("action", choices=["set"])
     plan.add_argument("--workspace", required=True, type=UUID)
@@ -132,7 +134,22 @@ def main() -> None:
     bio = sub.add_parser("bio")
     bio.add_argument("action", choices=["disable", "enable"])
     bio.add_argument("--handle", required=True)
+    billing = sub.add_parser("billing")
+    billing.add_argument("action", choices=["verify"])
+    billing.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.command == "billing":
+        from app.services.billing.stripe_client import BillingError
+        from app.services.billing.stripe_client import verify
+
+        try:
+            if not verify(dry_run=args.dry_run):
+                parser.error("Price verification failed")
+        except BillingError:
+            parser.error(
+                "Check billing configuration and provider availability"
+            )
+        return
     if args.command == "bio":
         from app.services.bio_pages import set_disabled
 
@@ -161,7 +178,7 @@ def main() -> None:
         except Exception:
             # Keep database details out of plan command errors.
             parser.error("Plan change failed; check database availability")
-        print(json.dumps({"plan": "free", "changed": True}))
+        print(json.dumps({"plan": args.plan, "changed": True}))
         return
     if args.command == "purge":
         from app.services.data_rights import purge_due

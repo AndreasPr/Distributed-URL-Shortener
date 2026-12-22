@@ -25,6 +25,7 @@ from sqlalchemy.sql import ColumnElement
 from app.api.principal import Principal
 from app.core.config import settings
 from app.models.api_key import APIKey
+from app.models.billing import BillingSubscription
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import Workspace
 from app.models.identity import WorkspaceInvite
@@ -79,15 +80,41 @@ def plans() -> dict[str, Plan]:
         settings.FREE_BIO_PAGES,
         settings.FREE_BIO_LINKS,
     )
-    # Planned values deliberately mirror Free placeholders; they are NOT
-    # pricing.
-    return {
+    result = {
         "free": free,
         **{
             name: replace(free, id=name, status="planned")
             for name in ("pro", "team", "developer")
         },
     }
+
+    if not settings.BILLING_ENABLED:
+        return result
+    result["pro"] = Plan(
+        settings.PRO_DAILY_LINKS,
+        settings.PRO_WORKSPACE_LINKS,
+        settings.PRO_WORKSPACE_MEMBERS,
+        settings.PRO_WORKSPACE_API_KEYS,
+        settings.PRO_BULK_ROWS,
+        free.bulk_enabled and settings.PRO_BULK_ENABLED,
+        free.password_enabled and settings.PRO_PASSWORD_ENABLED,
+        1,
+        settings.PRO_BIO_LINKS,
+        id="pro",
+    )
+    result["team"] = Plan(
+        settings.TEAM_DAILY_LINKS,
+        settings.TEAM_WORKSPACE_LINKS,
+        settings.TEAM_WORKSPACE_MEMBERS,
+        settings.TEAM_WORKSPACE_API_KEYS,
+        settings.TEAM_BULK_ROWS,
+        free.bulk_enabled and settings.TEAM_BULK_ENABLED,
+        free.password_enabled and settings.TEAM_PASSWORD_ENABLED,
+        1,
+        settings.TEAM_BIO_LINKS,
+        id="team",
+    )
+    return result
 
 
 def resolve_plan(name: str = "free") -> Plan:
@@ -102,6 +129,95 @@ def resolve_plan(name: str = "free") -> Plan:
     table = plans()
     candidate = table.get(name, table["free"])
     return candidate if candidate.status == "active" else table["free"]
+
+
+@dataclass(frozen=True)
+class Price:
+    """Describe one test catalog entry for comparison with Stripe.
+
+    Attributes:
+        plan: Paid tier identifier.
+        interval: Recurring month or year.
+        amount: Integer USD cents per interval.
+        price_id: Deployment-specific Stripe reference.
+        currency: ISO currency in Stripe notation.
+    """
+
+    plan: str
+    interval: str
+    amount: int
+    price_id: str
+    currency: str = "usd"
+
+
+def prices() -> tuple[Price, ...]:
+    """Expose configured recurring prices only on billing deployments."""
+    if not settings.BILLING_ENABLED:
+        return ()
+    return (
+        Price(
+            "pro",
+            "month",
+            settings.PRO_MONTHLY_CENTS,
+            settings.STRIPE_PRICE_PRO_MONTHLY,
+        ),
+        Price(
+            "pro",
+            "year",
+            settings.PRO_YEARLY_CENTS,
+            settings.STRIPE_PRICE_PRO_YEARLY,
+        ),
+        Price(
+            "team",
+            "month",
+            settings.TEAM_MONTHLY_CENTS,
+            settings.STRIPE_PRICE_TEAM_MONTHLY,
+        ),
+        Price(
+            "team",
+            "year",
+            settings.TEAM_YEARLY_CENTS,
+            settings.STRIPE_PRICE_TEAM_YEARLY,
+        ),
+    )
+
+
+def effective_plan(
+    db: Session, workspace: Workspace, *, now: datetime | None = None
+) -> Plan:
+    """Resolve access without modifying the subscription or stored plan.
+
+    Args:
+        db: Session for the authorized tenant.
+        workspace: Stored plan owner. A paid assignment without a row is
+            an operator comp. Terminal subscription rows must be retained.
+        now: Optional UTC clock for the exclusive grace deadline.
+
+    Returns:
+        Free for missing eligibility, disabled billing or the system tenant.
+        Paid capacity requires matching tiers and a current subscription
+        or an operator assignment.
+    """
+    if workspace.id == ANONYMOUS_WORKSPACE_ID:
+        return resolve_plan()
+    plan = resolve_plan(workspace.plan)
+    if plan.id == "free":
+        return plan
+    sub = db.get(BillingSubscription, workspace.id)
+    if sub is None:
+        return plan
+    if sub.plan == plan.id:
+        if sub.status in {"active", "trialing"}:
+            return plan
+        if sub.status == "past_due" and sub.past_due_since is not None:
+            clock = now or datetime.now(timezone.utc)
+            if clock.tzinfo:
+                clock = clock.astimezone(timezone.utc).replace(tzinfo=None)
+            if clock < sub.past_due_since + timedelta(
+                days=settings.BILLING_PAST_DUE_GRACE_DAYS
+            ):
+                return plan
+    return resolve_plan()
 
 
 # Heterogeneous asdict values and declaration kwargs share one catalog.
@@ -277,7 +393,7 @@ def enforce_members(db: Session, workspace: Workspace) -> None:
     Raises:
         HTTPException: Members and invitations fill the available slots (402).
     """
-    if member_count(db, workspace.id) >= resolve_plan(workspace.plan).members:
+    if member_count(db, workspace.id) >= effective_plan(db, workspace).members:
         raise limit_error("members")
 
 
@@ -291,7 +407,7 @@ def enforce_api_keys(db: Session, workspace: Workspace) -> None:
     Raises:
         HTTPException: No key slot remains under the current plan (402).
     """
-    if key_count(db, workspace.id) >= resolve_plan(workspace.plan).api_keys:
+    if key_count(db, workspace.id) >= effective_plan(db, workspace).api_keys:
         raise limit_error("api_keys")
 
 
@@ -377,6 +493,11 @@ def set_workspace_plan(db: Session, workspace_id: str, plan_id: str) -> None:
         raise ValueError("Workspace not found")
     if workspace.id == ANONYMOUS_WORKSPACE_ID:
         raise ValueError("This workspace cannot be modified")
+    if (
+        plan_id != "free"
+        and db.get(BillingSubscription, workspace.id) is not None
+    ):
+        raise ValueError("Operator comps require no subscription history")
     old = workspace.plan
     workspace.plan = plan_id
     db.add(
@@ -483,7 +604,7 @@ def workspace_usage(
         if page
         else 0
     )
-    plan = resolve_plan(workspace.plan)
+    plan = effective_plan(db, workspace)
     owner = principal.user_id
     if principal.api_key_id is not None:
         owner = db.scalar(
@@ -578,11 +699,11 @@ def workspace_usage(
     )
 
 
-def enforce_bio_limits(plan_id: str, links: int, existing: bool) -> None:
+def enforce_bio_limits(plan: Plan, links: int, existing: bool) -> None:
     """Check profile creation and replacement against separate limits.
 
     Args:
-        plan_id: Stored workspace plan, resolved with the Free fallback.
+        plan: Effective workspace policy.
         links: Number of entries in the replacement profile.
         existing: Whether a page already occupies the workspace slot.
 
@@ -590,7 +711,6 @@ def enforce_bio_limits(plan_id: str, links: int, existing: bool) -> None:
         HTTPException: The plan disallows a new page or the submitted list
             exceeds the entry allowance (402).
     """
-    plan = resolve_plan(plan_id)
     if not existing and plan.bio_pages < 1:
         raise limit_error("bio_pages")
     if links > plan.bio_links:

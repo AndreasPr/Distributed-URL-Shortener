@@ -506,8 +506,11 @@ class BulkRequest(BaseModel):
                 range, including an empty batch.
         """
         from app.services.entitlements import enforce_bulk_rows
+        from app.services.entitlements import plans
 
         if not isinstance(value, list):
             raise ValueError("Invalid bulk row count")
-        enforce_bulk_rows(len(value))
+        enforce_bulk_rows(
+            len(value), max(plans().values(), key=lambda p: p.bulk_rows)
+        )
         return value

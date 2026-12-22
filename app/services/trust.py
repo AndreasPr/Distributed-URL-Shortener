@@ -26,9 +26,9 @@ from app.models.trust import DeniedDomain
 from app.models.url import URL
 from app.models.url_verdict import URLVerdict
 from app.services.api_keys import utcnow
+from app.services.entitlements import effective_plan
 from app.services.entitlements import enforce_daily
 from app.services.entitlements import enforce_workspace_links
-from app.services.entitlements import resolve_plan
 
 
 def audit(
@@ -169,7 +169,7 @@ def consume_creations(
     membership = db.get(WorkspaceMember, (workspace_id, user.id))
     if membership is None or membership.role == "viewer":
         raise HTTPException(403, "Workspace creation permission required")
-    plan = resolve_plan(workspace.plan)
+    plan = effective_plan(db, workspace)
     today = utcnow().date()
     usage = db.get(DailyCreation, (user.id, today))
     enforce_daily(plan, usage.count if usage else 0, count, utcnow())

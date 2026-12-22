@@ -34,7 +34,7 @@ from app.models.identity import WorkspaceInvite
 from app.models.identity import WorkspaceMember
 from app.services.api_keys import utcnow
 from app.services.data_rights import disable_user_links
-from app.services.entitlements import resolve_plan
+from app.services.entitlements import effective_plan
 from app.services.entitlements import workspace_usage
 from app.services.entitlements import WorkspaceUsage
 from app.services.trust import audit
@@ -127,22 +127,26 @@ def workspace_for(
     return workspace
 
 
-def serialize_workspace(workspace: Workspace) -> dict[str, str | datetime]:
+def serialize_workspace(
+    db: Session, workspace: Workspace
+) -> dict[str, str | datetime]:
     """Present the effective plan alongside workspace metadata.
 
     Args:
+        db: Session for resolving subscription eligibility.
         workspace: Tenant row visible to the caller.
 
     Returns:
         Identifiers, display name, creation time and resolved plan ID and
         status. The stored plan is left unchanged.
     """
+    plan = effective_plan(db, workspace)
     return {
         "id": workspace.id,
         "name": workspace.name,
         "slug": workspace.slug,
-        "plan": resolve_plan(workspace.plan).id,
-        "plan_status": resolve_plan(workspace.plan).status,
+        "plan": plan.id,
+        "plan_status": plan.status,
         "created_at": workspace.created_at,
     }
 
@@ -214,7 +218,7 @@ def workspaces(
     else:
         query = query.where(Workspace.id == principal.workspace_id)
     rows = db.scalars(query.order_by(Workspace.created_at, Workspace.id))
-    return [serialize_workspace(row) for row in rows]
+    return [serialize_workspace(db, row) for row in rows]
 
 
 @router.post("/workspaces", status_code=201, response_model=None)
@@ -262,7 +266,7 @@ def create_workspace(
         db.rollback()
         raise HTTPException(409, "Workspace slug already exists") from exc
     db.refresh(row)
-    return serialize_workspace(row)
+    return serialize_workspace(db, row)
 
 
 @router.get("/workspaces/{workspace_id}/members", response_model=None)

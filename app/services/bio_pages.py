@@ -487,6 +487,7 @@ def save_page(
     from app.services.link_attribution import creation_attribution
 
     attribution = creation_attribution(principal, headers)
+    from app.services.entitlements import effective_plan
     from app.services.entitlements import enforce_bio_limits
 
     changed_codes = []
@@ -530,7 +531,9 @@ def save_page(
                     headers={"Retry-After": "300"},
                 )
             enforce_bio_limits(
-                workspace.plan, len(payload.links), page is not None
+                effective_plan(db, workspace),
+                len(payload.links),
+                page is not None,
             )
             refs = [
                 link.short_code for link in payload.links if link.short_code

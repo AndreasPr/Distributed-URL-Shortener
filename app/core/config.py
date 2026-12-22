@@ -72,7 +72,193 @@ def validate_production_redis_url(value: str) -> None:
     )
 
 
-class Settings:
+def billing_flag(name: str, default: bool = False) -> bool:
+    """Parse a billing switch without including invalid input in errors."""
+    raw = os.getenv(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw not in {"true", "false", "1", "0"}:
+        raise ValueError(f"Invalid {name}")
+    return raw in {"true", "1"}
+
+
+def billing_number(name: str, default: int, maximum: int = 100000000) -> int:
+    """Bound enabled catalog values and redact even conversion failures."""
+    raw = os.getenv(name) or str(default)
+    if not re.fullmatch(r"[0-9]{1,9}", raw) or not 1 <= int(raw) <= maximum:
+        raise ValueError(f"Invalid {name}")
+    return int(raw)
+
+
+class BillingSettings:
+    """Read deployment-owned billing options once, without network access.
+
+    Disabled deployments ignore credentials and optional overrides.
+    """
+
+    BILLING_ENABLED = billing_flag("BILLING_ENABLED")
+    STRIPE_SECRET_KEY = (
+        os.getenv("STRIPE_SECRET_KEY") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_WEBHOOK_SECRET = (
+        os.getenv("STRIPE_WEBHOOK_SECRET") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_API_VERSION = (
+        os.getenv("STRIPE_API_VERSION") or "2026-12-16.endive"
+        if BILLING_ENABLED
+        else "2026-12-16.endive"
+    )
+    STRIPE_PRICE_PRO_MONTHLY = (
+        os.getenv("STRIPE_PRICE_PRO_MONTHLY") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_PRICE_PRO_YEARLY = (
+        os.getenv("STRIPE_PRICE_PRO_YEARLY") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_PRICE_TEAM_MONTHLY = (
+        os.getenv("STRIPE_PRICE_TEAM_MONTHLY") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_PRICE_TEAM_YEARLY = (
+        os.getenv("STRIPE_PRICE_TEAM_YEARLY") or "" if BILLING_ENABLED else ""
+    )
+    STRIPE_ALLOW_LIVE = (
+        billing_flag("STRIPE_ALLOW_LIVE") if BILLING_ENABLED else False
+    )
+    BILLING_PAST_DUE_GRACE_DAYS = (
+        billing_number("BILLING_PAST_DUE_GRACE_DAYS", 7, 365)
+        if BILLING_ENABLED
+        else 7
+    )
+    PRO_DAILY_LINKS = (
+        billing_number("PRO_DAILY_LINKS", 200, 99999999)
+        if BILLING_ENABLED
+        else 200
+    )
+    PRO_WORKSPACE_LINKS = (
+        billing_number("PRO_WORKSPACE_LINKS", 5000, 99999999)
+        if BILLING_ENABLED
+        else 5000
+    )
+    PRO_WORKSPACE_MEMBERS = (
+        billing_number("PRO_WORKSPACE_MEMBERS", 10, 100000)
+        if BILLING_ENABLED
+        else 10
+    )
+    PRO_WORKSPACE_API_KEYS = (
+        billing_number("PRO_WORKSPACE_API_KEYS", 10, 100000)
+        if BILLING_ENABLED
+        else 10
+    )
+    PRO_BULK_ROWS = (
+        billing_number("PRO_BULK_ROWS", 1000, 100000)
+        if BILLING_ENABLED
+        else 1000
+    )
+    PRO_BIO_LINKS = (
+        billing_number("PRO_BIO_LINKS", 25, 100) if BILLING_ENABLED else 25
+    )
+    PRO_MONTHLY_CENTS = (
+        billing_number("PRO_MONTHLY_CENTS", 900, 99999999)
+        if BILLING_ENABLED
+        else 900
+    )
+    PRO_YEARLY_CENTS = (
+        billing_number("PRO_YEARLY_CENTS", 9000, 99999999)
+        if BILLING_ENABLED
+        else 9000
+    )
+    PRO_BULK_ENABLED = (
+        billing_flag("PRO_BULK_ENABLED", True) if BILLING_ENABLED else True
+    )
+    PRO_PASSWORD_ENABLED = (
+        billing_flag("PRO_PASSWORD_ENABLED", True) if BILLING_ENABLED else True
+    )
+    TEAM_DAILY_LINKS = (
+        billing_number("TEAM_DAILY_LINKS", 1000, 99999999)
+        if BILLING_ENABLED
+        else 1000
+    )
+    TEAM_WORKSPACE_LINKS = (
+        billing_number("TEAM_WORKSPACE_LINKS", 50000, 99999999)
+        if BILLING_ENABLED
+        else 50000
+    )
+    TEAM_WORKSPACE_MEMBERS = (
+        billing_number("TEAM_WORKSPACE_MEMBERS", 50, 100000)
+        if BILLING_ENABLED
+        else 50
+    )
+    TEAM_WORKSPACE_API_KEYS = (
+        billing_number("TEAM_WORKSPACE_API_KEYS", 50, 100000)
+        if BILLING_ENABLED
+        else 50
+    )
+    TEAM_BULK_ROWS = (
+        billing_number("TEAM_BULK_ROWS", 5000, 100000)
+        if BILLING_ENABLED
+        else 5000
+    )
+    TEAM_BIO_LINKS = (
+        billing_number("TEAM_BIO_LINKS", 50, 100) if BILLING_ENABLED else 50
+    )
+    TEAM_MONTHLY_CENTS = (
+        billing_number("TEAM_MONTHLY_CENTS", 2900, 99999999)
+        if BILLING_ENABLED
+        else 2900
+    )
+    TEAM_YEARLY_CENTS = (
+        billing_number("TEAM_YEARLY_CENTS", 29000, 99999999)
+        if BILLING_ENABLED
+        else 29000
+    )
+    TEAM_BULK_ENABLED = (
+        billing_flag("TEAM_BULK_ENABLED", True) if BILLING_ENABLED else True
+    )
+    TEAM_PASSWORD_ENABLED = (
+        billing_flag("TEAM_PASSWORD_ENABLED", True) if BILLING_ENABLED else True
+    )
+
+    STRIPE_MODE = "disabled"
+    if BILLING_ENABLED:
+        if not re.fullmatch(
+            r"(?:sk|rk)_(?:test|live)_[a-zA-Z0-9]+", STRIPE_SECRET_KEY
+        ):
+            raise ValueError("Invalid STRIPE_SECRET_KEY")
+        STRIPE_MODE = STRIPE_SECRET_KEY.split("_")[1]
+        if STRIPE_MODE == "live" and not STRIPE_ALLOW_LIVE:
+            raise ValueError("Live billing requires STRIPE_ALLOW_LIVE")
+        if not re.fullmatch(r"whsec_[a-zA-Z0-9]+", STRIPE_WEBHOOK_SECRET):
+            raise ValueError("Invalid STRIPE_WEBHOOK_SECRET")
+        if not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[.][a-z]+)?", STRIPE_API_VERSION
+        ):
+            raise ValueError("Invalid STRIPE_API_VERSION")
+        prices = {
+            STRIPE_PRICE_PRO_MONTHLY,
+            STRIPE_PRICE_PRO_YEARLY,
+            STRIPE_PRICE_TEAM_MONTHLY,
+            STRIPE_PRICE_TEAM_YEARLY,
+        }
+        if len(prices) != 4 or not all(
+            re.fullmatch(r"price_[A-Za-z0-9]+", v) for v in prices
+        ):
+            raise ValueError("Four distinct Stripe price IDs required")
+
+
+def billing_url(origin: str, name: str, enabled: bool) -> str:
+    """Restrict checkout returns to the configured web origin."""
+    value = (os.getenv(name) if enabled else None) or "/settings#usage"
+    if value.startswith("/"):
+        value = origin + value
+    if (
+        not value.startswith(origin + "/")
+        or "\\" in value
+        or not value.isprintable()
+    ):
+        raise ValueError(f"Invalid {name}")
+    return value
+
+
+class Settings(BillingSettings):
     """Read process defaults before constructing clients or serving traffic.
 
     Invalid combinations can raise ValueError during import. Treat these
@@ -298,6 +484,12 @@ class Settings:
         or parsed_web.fragment
     ):
         raise ValueError("PUBLIC_WEB_URL must be an exact HTTP(S) origin")
+    BILLING_SUCCESS_URL = billing_url(
+        PUBLIC_WEB_URL, "BILLING_SUCCESS_URL", BillingSettings.BILLING_ENABLED
+    )
+    BILLING_CANCEL_URL = billing_url(
+        PUBLIC_WEB_URL, "BILLING_CANCEL_URL", BillingSettings.BILLING_ENABLED
+    )
     APP_ROLE = os.getenv("APP_ROLE", "api")
     if APP_ROLE not in {"api", "worker", "all"}:
         raise ValueError("APP_ROLE must be api, worker or all")

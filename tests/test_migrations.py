@@ -46,7 +46,7 @@ def test_migrations_on_empty_sqlite():
                 connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                == "0016"
+                == "0017"
             )
     finally:
         engine.dispose()
