@@ -8,10 +8,10 @@ import { designFont } from '../lib/design-font';
 import { useDemoMode } from '../lib/auth/demo-route';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
-export function QrDialog({code,passwordProtected=false}: {code: string; passwordProtected?: boolean}) {
+export function QrDialog({code,passwordProtected=false,icon}: {icon?: React.ReactNode; code: string; passwordProtected?: boolean}) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button variant="outline" className="min-h-11" aria-label={`QR code for ${code}`}>QR</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant={icon?"ghost":"outline"} title={icon?"QR code":undefined} className={icon?"p-1.5 rounded hover:bg-slate-100 dark:hover:bg-white/10 text-muted-foreground hover:text-slate-900 dark:hover:text-white transition-colors":"min-h-11"} aria-label={`QR code for ${code}`}>{icon ?? "QR"}</Button></DialogTrigger>
     {open && <QrContents code={code} passwordProtected={passwordProtected} />}
   </Dialog>;
 }

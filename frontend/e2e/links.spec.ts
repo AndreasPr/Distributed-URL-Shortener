@@ -45,3 +45,24 @@ for (const theme of ['light','dark']) test(`dashboard and delete dialog axe, pho
 test('demo create refreshes list and deletion is local',async ({page}) => {
   await page.goto('/demo/dashboard'); await page.getByRole('button',{name:'New Short Link',exact:true}).click();await page.getByLabel('Destination Target URL',{exact:true}).fill('https://example.com/new'); await page.getByLabel('Custom Slug').fill('local-new'); await page.getByRole('button',{name:'Create Short Link',exact:true}).click(); await expect(page.getByRole('dialog')).toContainText('local-new');await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Delete local-new',exact:true})).toBeVisible(); await page.getByRole('button',{name:'Delete local-new',exact:true}).click(); await page.getByRole('button',{name:'Confirm delete',exact:true}).click(); await expect(page.getByRole('button',{name:'Delete local-new',exact:true})).toHaveCount(0);
 });
+
+for(const theme of ['light','dark']) test('link row keyboard actions and selection '+theme,async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await page.addInitScript(t=>localStorage.setItem('relaymark-theme',t),theme);
+ await page.route('http://127.0.0.1:3199/urls',r=>r.fulfill({json:[row]}));
+ await login(page);
+ await page.goto('/links');
+ const table=page.getByRole('region',{name:'Recent links'});
+ const select=table.getByRole('checkbox',{name:'Select one'});
+ await select.focus();
+ for(const name of ['one','Copy one','Open one','QR code for one','Analytics for one','Edit one','Archive one','Delete one','Details for one']){
+   await page.keyboard.press('Tab');
+   await expect(page.locator(':focus')).toHaveAccessibleName(name);
+ }
+ await select.check();
+ await table.getByRole('button',{name:'Copy selected (1)'}).click();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('http://127.0.0.1:3199/one');
+ await page.setViewportSize({width:320,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});
