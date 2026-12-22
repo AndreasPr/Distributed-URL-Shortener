@@ -194,11 +194,11 @@ class URLService:
             SQLAlchemyError: The database could not complete the write.
         """
         from app.services.link_passwords import hash_password
-        from app.services.link_passwords import require_enabled
+        from app.services.link_passwords import require_workspace_enabled
 
         encoded = None
         if password is not None:
-            require_enabled()
+            require_workspace_enabled(db, workspace_id)
             encoded = hash_password(password)
         with tracer.start_as_current_span("url.shorten") as span:
             if workspace_id != ANONYMOUS_WORKSPACE_ID:
@@ -572,10 +572,10 @@ class URLService:
         if "password" in fields:
             from app.services.link_passwords import attempts
             from app.services.link_passwords import hash_password
-            from app.services.link_passwords import require_enabled
+            from app.services.link_passwords import require_workspace_enabled
 
             if patch.password is not None:
-                require_enabled()
+                require_workspace_enabled(db, principal.workspace_id)
             encoded = (
                 hash_password(patch.password)
                 if patch.password is not None

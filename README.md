@@ -162,6 +162,23 @@ npm run dev
 
 Redirects, health and liveness are public. Link creation/deletion require write scope; listing and analytics require read scope; flagged-link review is admin-only. Public redirects and writes are rate-limited. Metrics are exposed locally and restricted to internal access in Kubernetes. See [security](docs/security.md) and [deployment troubleshooting](docs/DEPLOYMENT.md).
 
+## Optional billing environment
+
+The backend [billing foundation](docs/billing.md) defaults to disabled.
+Use test mode only. No checkout or webhook route is available yet.
+
+| Backend variable | Default or purpose |
+| --- | --- |
+| BILLING_ENABLED | false |
+| STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | Private environment only, both required when enabled |
+| STRIPE_ALLOW_LIVE | false, leave disabled |
+| STRIPE_API_VERSION | 2026-12-16.endive |
+| STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY | Pro test price IDs |
+| STRIPE_PRICE_TEAM_MONTHLY, STRIPE_PRICE_TEAM_YEARLY | Team test price IDs |
+| BILLING_PAST_DUE_GRACE_DAYS | 7 elapsed days |
+| BILLING_SUCCESS_URL, BILLING_CANCEL_URL | Both default to /settings#usage on PUBLIC_WEB_URL |
+| PRO_* and TEAM_* | [Editable test limits and USD cent amounts](docs/billing.md) |
+
 ## Record a local demo
 
 `make demo` starts an isolated Redis Streams/FakeProvider stack, including the frontend,
@@ -223,7 +240,7 @@ Retain failed runs and disclose environment, sample size and provider errors. A 
 - AWS production deployment: Terraform was **validated, not deployed**; NAT, RDS, ElastiCache, ALB and other resources would cost money if applied. No automatic apply workflow exists.
 - Guaranteed lossless click publication across API crashes or prolonged broker outages: bounded queues/retries can abandon events, and timed-out acknowledgements can be ambiguous.
 - Guaranteed malicious-link prevention, destination crawling, and autonomous LLM tools. Real provider use requires checking current availability, privacy and quotas.
-- A hosted frontend, global CDN, tenant billing, and a fully managed production operations service.
+- A hosted frontend, global CDN, live payment collection, and a fully managed production operations service.
 
 ## Documentation index
 

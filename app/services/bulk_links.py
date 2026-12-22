@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.abuse.persistence import enqueue_created
 from app.api.principal import Principal
+from app.core.config import settings
 from app.models.identity import User
 from app.models.identity import Workspace
 from app.models.identity import WorkspaceMember
@@ -31,9 +32,9 @@ from app.schemas.url_schema import BulkRow
 from app.schemas.url_schema import RESERVED_CODES
 from app.schemas.url_schema import URLCreate
 from app.services.api_keys import utcnow
+from app.services.entitlements import effective_plan
 from app.services.entitlements import enforce_bulk_enabled
 from app.services.entitlements import enforce_bulk_rows
-from app.services.entitlements import resolve_plan
 from app.services.trust import audit
 from app.services.trust import consume_creations
 from app.services.trust import creation_user
@@ -81,13 +82,17 @@ def failure(row: int, code: str) -> dict[str, object]:
     }
 
 
-def allowance(db: Session, user: User, workspace_id: str) -> dict[str, int]:
+def allowance(
+    db: Session, user: User, workspace_id: str, *, row_count: int, lock: bool
+) -> dict[str, int]:
     """Estimate remaining capacity without reserving slots.
 
     Args:
         db: Session used to read membership, usage and link inventory.
         user: Verified creator charged across workspaces for the UTC day.
         workspace_id: Tenant whose plan and non-deleted links determine stock.
+        row_count: Submitted batch size checked against this same snapshot.
+        lock: Serialize billing changes with committed imports.
 
     Returns:
         Batch size limit and remaining daily and tenant slots, floored at zero.
@@ -95,11 +100,30 @@ def allowance(db: Session, user: User, workspace_id: str) -> dict[str, int]:
     Raises:
         HTTPException: Missing workspace or insufficient membership (403).
     """
-    workspace = db.get(Workspace, workspace_id)
+    workspace = (
+        db.get(Workspace, workspace_id, with_for_update=True)
+        if lock and settings.BILLING_ENABLED
+        else db.get(Workspace, workspace_id)
+    )
     member = db.get(WorkspaceMember, (workspace_id, user.id))
     if workspace is None or member is None or member.role == "viewer":
         raise HTTPException(403, "Workspace creation permission required")
-    plan = resolve_plan(workspace.plan)
+    plan = effective_plan(db, workspace)
+    if settings.BILLING_ENABLED:
+        enforce_bulk_enabled(plan)
+        try:
+            enforce_bulk_rows(row_count, plan)
+        except ValueError:
+            raise HTTPException(
+                422,
+                {
+                    "code": "invalid_bulk_request",
+                    "message": (
+                        "Use a rows array within the configured limit "
+                        "and no extra fields."
+                    ),
+                },
+            ) from None
     usage = db.get(DailyCreation, (user.id, utcnow().date()))
     total = (
         db.scalar(
@@ -224,10 +248,13 @@ def run_bulk(
     from app.services.link_attribution import creation_attribution
 
     attribution = creation_attribution(principal, headers)
-    enforce_bulk_enabled()
-    enforce_bulk_rows(len(rows))
+    if not settings.BILLING_ENABLED:
+        enforce_bulk_enabled()
+        enforce_bulk_rows(len(rows))
     user = creation_user(db, principal, lock=commit)
-    limits = allowance(db, user, principal.workspace_id)
+    limits = allowance(
+        db, user, principal.workspace_id, row_count=len(rows), lock=commit
+    )
     results, clean = validate_rows(db, rows)
     response = {**limits, "rows": results}
     if not commit:

@@ -27,8 +27,10 @@ from app.llm.limits import GLOBAL_LIMITS
 from app.models.api_key import APIKey
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import User
+from app.models.identity import Workspace
 from app.models.url import URL
 from app.observability.metrics import redis_usage_errors
+from app.services.entitlements import effective_plan
 
 
 def require_usage_admin(
@@ -129,6 +131,7 @@ def usage_snapshot(db: Session) -> dict[str, object]:
         UTC observation time, resource readings and limitations. Daily Redis
         commands extrapolate the current rate over a full day.
     """
+    largest_limit = settings.FREE_WORKSPACE_LINKS
     db_size = links = largest_workspace = None
     try:
         if db.get_bind().dialect.name == "postgresql":
@@ -149,7 +152,7 @@ def usage_snapshot(db: Session) -> dict[str, object]:
             or 0
         )
         grouped = (
-            select(func.count(URL.id).label("count"))
+            select(URL.workspace_id, func.count(URL.id).label("count"))
             .where(
                 URL.deleted_at.is_(None),
                 URL.workspace_id != ANONYMOUS_WORKSPACE_ID,
@@ -157,9 +160,21 @@ def usage_snapshot(db: Session) -> dict[str, object]:
             .group_by(URL.workspace_id)
             .subquery()
         )
-        largest_workspace = int(
-            db.scalar(select(func.max(grouped.c.count))) or 0
-        )
+        if settings.BILLING_ENABLED:
+            largest = db.execute(
+                select(Workspace, grouped.c.count)
+                .join(grouped, Workspace.id == grouped.c.workspace_id)
+                .order_by(grouped.c.count.desc(), Workspace.id)
+                .limit(1)
+            ).first()
+            largest_workspace = 0
+            if largest:
+                largest_workspace = int(largest[1])
+                largest_limit = effective_plan(db, largest[0]).total
+        else:
+            largest_workspace = int(
+                db.scalar(select(func.max(grouped.c.count))) or 0
+            )
     except Exception:
         # Return partial usage if database introspection fails.
         db.rollback()
@@ -216,7 +231,7 @@ def usage_snapshot(db: Session) -> dict[str, object]:
             measurement(
                 "largest_workspace_links",
                 largest_workspace,
-                settings.FREE_WORKSPACE_LINKS,
+                largest_limit,
                 "links",
             ),
         ],

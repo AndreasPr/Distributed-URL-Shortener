@@ -84,3 +84,8 @@ counter/materialization work. Pending invitations reserve capacity until removed
 by existing operational tooling; no new cancellation feature is introduced.
 Operator credentials remain privileged; CLI access is not delegated to browsers.
 Free-tier values and planned placeholders are not a billing contract.
+
+## Follow-up
+
+[ADR 0071](0071-billing-foundation.md) activates Pro and Team behind
+`BILLING_ENABLED`. The original Free fallback remains the default.

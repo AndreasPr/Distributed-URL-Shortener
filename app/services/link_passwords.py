@@ -16,9 +16,11 @@ import time
 
 from fastapi import HTTPException
 from prometheus_client import Counter
+from sqlalchemy.orm import Session
 
 from app.cache import redis_client as cache
 from app.core.config import settings
+from app.models.identity import Workspace
 
 N, R, P = 2**15, 8, 1
 MAXMEM = 64 * 1024 * 1024
@@ -59,15 +61,31 @@ def unavailable() -> HTTPException:
 
 
 def require_enabled() -> None:
+    """Apply the original deployment-wide password switch."""
+    from app.services.entitlements import enforce_password_set
+
+    enforce_password_set()
+
+
+def require_workspace_enabled(db: Session, workspace_id: str) -> None:
     """Check whether the caller may set or replace a link password.
+
+    Args:
+        db: Session for reading subscription status.
+        workspace_id: Authorized owner of the short link.
 
     Raises:
         HTTPException: Setting passwords is paused (503). Unlocking and
             removal do not require this check.
     """
+    from app.services.entitlements import effective_plan
     from app.services.entitlements import enforce_password_set
 
-    enforce_password_set()
+    if not settings.BILLING_ENABLED:
+        require_enabled()
+        return
+    tenant = db.get(Workspace, workspace_id)
+    enforce_password_set(effective_plan(db, tenant) if tenant else None)
 
 
 def validate_password(value: str) -> str:

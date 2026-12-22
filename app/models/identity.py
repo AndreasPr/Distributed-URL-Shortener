@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
 from app.models.base import Base
+import app.models.billing  # noqa: F401 - register billing metadata
 
 DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
 ANONYMOUS_WORKSPACE_ID = "00000000-0000-0000-0000-000000000002"
