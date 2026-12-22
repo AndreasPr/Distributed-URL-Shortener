@@ -1,6 +1,7 @@
 """No external services: real SDK exporters/readers with in-memory fake\
  transport."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -202,6 +203,10 @@ def test_request_metrics_and_error_summary_no_raw_paths(monkeypatch):
         {"route": "/{code}", "status_class": "4xx"},
     )
     assert count.add.call_args_list[1].args[1]["route"] == "other"
+    assert [call.args[1] for call in latency.record.call_args_list] == [
+        {"route": "/{code}"},
+        {"route": "other"},
+    ]
     assert error.call_count == 2
     assert "private-code" not in str(count.mock_calls) + str(
         latency.mock_calls
@@ -222,41 +227,66 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
     meter = provider.get_meter("test")
     count = meter.create_counter("relaymark_requests")
     latency = meter.create_histogram("relaymark_request_duration", unit="s")
+    monkeypatch.setattr(cm, "_request_count", count)
+    monkeypatch.setattr(cm, "_request_latency", latency)
+    monkeypatch.setattr(cm, "record_error", Mock())
+    # Synthetic routes fill even the slots normally excluded for probes.
+    routes = tuple(f"/route-{i}/{{id}}" for i in range(cm.MAX_ROUTES))
+    # Exercise tomorrow's registration without enabling any handler today.
+    routes += cm.RESERVED_BILLING_TEMPLATES
+    monkeypatch.setattr(cm, "MAX_ROUTES", len(routes))
+
+    async def respond(scope, receive, send):
+        await send({"type": "http.response.start", "status": scope["status"]})
+
+    async def discard(message):
+        pass
+
+    async def exercise():
+        middleware = cm.CloudRequestMetrics(respond, routes)
+        for template in (*routes, "/unknown/{id}"):
+            path = template.replace("{id}", "private").replace(
+                "{invoice_id}", "private"
+            )
+            for status in range(100, 600, 100):
+                scope = {"type": "http", "path": path, "status": status}
+                await middleware(scope, Mock(), discard)
+
     try:
-        # Exhaust every supported route/status combination, not just
-        # observed traffic.
-        for route in [f"/route-{i}/{{id}}" for i in range(cm.MAX_ROUTES)] + [
-            "other"
-        ]:
-            for status in range(1, 6):
-                attrs = {"route": route, "status_class": f"{status}xx"}
-                count.add(1, attrs)
-                latency.record(0.1, attrs)
+        asyncio.run(exercise())
         data = reader.get_metrics_data()
         series = 0
         for resource in data.resource_metrics:
             for scope in resource.scope_metrics:
                 for metric in scope.metrics:
-                    for point in metric.data.data_points:
-                        assert set(point.attributes) == {
-                            "route",
-                            "status_class",
-                        }
-                        series += (
-                            len(point.bucket_counts) + 2
-                            if hasattr(point, "bucket_counts")
-                            else 1
-                        )
+                    points = metric.data.data_points
+                    assert {p.attributes["route"] for p in points} == {
+                        *routes,
+                        "other",
+                    }
+                    if metric.name == "relaymark_requests":
+                        assert len(points) == 59 * 5
+                        for point in points:
+                            assert set(point.attributes) == {
+                                "route",
+                                "status_class",
+                            }
+                            assert point.value == 1
+                        series += len(points)
+                    else:
+                        assert metric.name == "relaymark_request_duration"
+                        assert len(points) == 59
+                        for point in points:
+                            assert set(point.attributes) == {"route"}
+                            assert point.count == 5
+                            assert tuple(point.explicit_bounds) == cm.BOUNDS
+                            series += len(point.bucket_counts) + 2
+        # 59 routes incl. other x (5 counters + 5 buckets + sum + count)
+        # plus 32 fixed series. Ten reservations are already charged.
         assert series + 32 == cm.SERIES_BUDGET < 2000
-        assert cm.MAX_ROUTES == 48
         assert cm.BOUNDS == (0.025, 0.1, 0.5, 2.0)
-        assert cm.SERIES_BUDGET == 1992
-        from app.main import app
-
-        routes = {getattr(r, "path", "other") for r in app.routes}
-        assert (
-            len(routes) == cm.MAX_ROUTES
-        ), "Review cardinality before adding routes"
+        assert cm.SERIES_BUDGET == 740
+        assert 2000 - cm.SERIES_BUDGET >= 150
     finally:
         provider.shutdown()
 
@@ -495,8 +525,6 @@ def test_real_exporter_401_messages_are_throttled_and_body_is_not_logged(
 
 
 def test_pre_routing_rejections_have_template_labels(monkeypatch):
-    import asyncio
-
     count = Mock()
     monkeypatch.setattr(cm, "_request_count", count)
     monkeypatch.setattr(cm, "_request_latency", None)
@@ -565,8 +593,22 @@ def test_all_registered_templates_fit_before_sorted_truncation():
         if item.cls is cm.CloudRequestMetrics
     )
     templates = set(registration.kwargs["routes"])
-    assert len(templates) <= cm.MAX_ROUTES, (
-        "Redesign the series budget before adding routes. "
-        f"Would drop {sorted(templates)[cm.MAX_ROUTES:]}"
-    )
     assert templates == {r.path for r in app.routes}
+    _check_allowance(templates)
+
+
+def _check_allowance(templates):
+    reserved = set(cm.RESERVED_BILLING_TEMPLATES)
+    assert len(reserved) == len(cm.RESERVED_BILLING_TEMPLATES) == 10
+    assert not templates & reserved, "Remove implemented reservations"
+    assert len(templates) == cm.MAX_ROUTES == 48, (
+        "Unreserved route change: consume a reservation and update the "
+        f"allowance test (registered={len(templates)}, limit={cm.MAX_ROUTES})"
+    )
+
+
+def test_unreserved_route_fails_allowance():
+    from app.main import app
+
+    with pytest.raises(AssertionError, match="Unreserved route change"):
+        _check_allowance({r.path for r in app.routes} | {"/unreserved"})

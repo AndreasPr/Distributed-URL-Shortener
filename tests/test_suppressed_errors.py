@@ -21,7 +21,7 @@ def counters():
         for metric in REGISTRY.collect()
         if metric.type == "counter"
         for s in metric.samples
-        if s.name.endswith("_total")
+        if s.name.endswith("_total") and not s.name.startswith("python_gc_")
     }
 
 
