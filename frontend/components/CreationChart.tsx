@@ -87,7 +87,7 @@ export function CreationChart({
               {/* Responsive SVG Line Chart */}
               <div className="relative w-full overflow-hidden">
                 <svg
-                  role="img"
+                  role="group"
                   aria-label="Daily link creations by source"
                   viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                   className="w-full h-48 sm:h-56 select-none"
@@ -140,6 +140,7 @@ export function CreationChart({
                   {/* Interactive Points */}
                   {points.map((p, idx) => (
                     <circle
+                      role="img"
                       tabIndex={0}
                       aria-label={
                         p.data.day + " " + sources.map(([key, label]) => label + " " + p.data[key]).join(", ")

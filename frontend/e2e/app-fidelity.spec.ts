@@ -81,7 +81,7 @@ for (const origins of [
             .first(),
         ).toContainText(rows.at(-1)!.short_code);
       if (rows.length) {
-        const plot=page.getByRole("img",{name:"Daily link creations by source"});
+        const plot=page.getByRole("group",{name:"Daily link creations by source"});
         await expect(plot.locator("circle")).toHaveCount(14);
         await expect(plot.locator("circle").last()).toHaveAttribute("aria-label",new RegExp("Links "+rows.length+", People 1, API keys 1, Agents .reported. "+origins.filter(x=>x==="agent").length));
       } else await expect(page.getByText("No links created in this window")).toBeVisible();
