@@ -91,3 +91,5 @@ Current overview: [engineering design](../design.md).
 - [0053 — Settings navigation and page-local key secrets](0053-settings-and-key-secret-lifecycle.md)
 
 - [0065 — App fidelity measurement and loaded-link statistics](0065-app-fidelity-measurement.md)
+
+- [0070 — Budget hosted request counters and latency separately](0070-cloud-metrics-budget.md)
