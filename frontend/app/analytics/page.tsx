@@ -375,28 +375,28 @@ function Ranking({
         ) : !ranked.length ? (
           <EmptyState title="No links to rank" description="The ranking appears once links are available." />
         ) : (
-          <table aria-label="Top performing links" className="w-full text-left table-fixed text-xs border rounded-lg">
+          <table aria-label="Top performing links" className="w-full text-left table-fixed text-xs border border-slate-200 dark:border-white/10 rounded-lg [&_th]:h-9 [&_th]:px-1 sm:[&_th]:px-3.5 [&_td]:px-1 sm:[&_td]:px-3.5 [&_th]:text-[10px]! [&_th]:font-medium! [&_th]:bg-transparent!">
             <thead className="border-b bg-slate-50 dark:bg-white/[0.02] text-muted-foreground uppercase tracking-wider text-[10px]">
               <tr>
-                <th scope="col" className="w-8 text-center">
+                <th scope="col" className="w-10 sm:w-20 text-center">
                   Rank
                 </th>
                 <th scope="col">Short Link</th>
                 <th scope="col" className="hidden sm:table-cell">
                   Target Title
                 </th>
-                <th scope="col" className="w-14 text-right">
+                <th scope="col" className="w-14 sm:w-24 text-right">
                   Clicks
                 </th>
                 <th scope="col" className="hidden sm:table-cell text-center">
                   Relative clicks
                 </th>
-                <th scope="col" className="w-12 sm:w-24 text-right">
+                <th scope="col" className="w-14 sm:w-32 text-right">
                   Action
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-800 dark:text-slate-200">
               {ranked.map((l, i) => {
                 const href = (demo ? "/demo" : "") + "/links/" + encodeURIComponent(l.short_code);
                 const bar = (
