@@ -5,7 +5,8 @@ import { useDemoMode } from "../../lib/auth/demo-route";
 import { apiClient, type Analytics, type URLEntry } from "../../lib/api";
 import { designFont } from "../../lib/design-font";
 import { analyticsPrivacy } from "../../components/AnalyticsResults";
-import { Activity } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Activity } from "lucide-react";
 import { analyticsSeries, type DayClicks } from "../../lib/analytics-series";
 import { formatDate } from "../../lib/link-dates";
 import { StatCard } from "../../components/ui/stat-card";
@@ -38,12 +39,16 @@ export default function AnalyticsPage() {
       if (id === flight.current.generation) setLoading(false);
     }
   }, []);
+  const [listing,setListing]=useState(true);
   async function loadList() {
+    setListing(true);
     try {
       setRows(await apiClient.listUrls(100));
       setListError("");
     } catch (error) {
       setListError(error instanceof Error ? error.message : "Links unavailable");
+    } finally {
+      setListing(false);
     }
   }
   useEffect(() => {
@@ -148,6 +153,7 @@ export default function AnalyticsPage() {
         ) : (
           <p className="text-sm text-muted-foreground">{analyticsPrivacy}</p>
         )}
+        <Ranking rows={rows} loading={listing} unavailable={!!listError} demo={demo} />
       </div>
     </main>
   );
@@ -334,5 +340,102 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
         </p>
       )}
     </section>
+  );
+}
+
+function Ranking({
+  rows,
+  loading,
+  unavailable,
+  demo,
+}: {
+  rows: URLEntry[];
+  loading: boolean;
+  unavailable: boolean;
+  demo: boolean;
+}) {
+  const ranked = [...rows].sort((a, b) => b.click_count - a.click_count).slice(0, 5);
+  const maximum = ranked[0]?.click_count || 1;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          <h2>Top Performing Short Links</h2>
+        </CardTitle>
+        <CardDescription>
+          {demo && "Sample · "}All-time clicks across {rows.length} loaded links (up to 100), independent of the chart
+          window.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="min-w-0">
+        {loading ? (
+          <p>Loading ranking…</p>
+        ) : unavailable ? (
+          <p>Ranking unavailable.</p>
+        ) : !ranked.length ? (
+          <EmptyState title="No links to rank" description="The ranking appears once links are available." />
+        ) : (
+          <table aria-label="Top performing links" className="w-full text-left table-fixed text-xs border rounded-lg">
+            <thead className="border-b bg-slate-50 dark:bg-white/[0.02] text-muted-foreground uppercase tracking-wider text-[10px]">
+              <tr>
+                <th scope="col" className="w-8 text-center">
+                  Rank
+                </th>
+                <th scope="col">Short Link</th>
+                <th scope="col" className="hidden sm:table-cell">
+                  Target Title
+                </th>
+                <th scope="col" className="w-14 text-right">
+                  Clicks
+                </th>
+                <th scope="col" className="hidden sm:table-cell text-center">
+                  Relative clicks
+                </th>
+                <th scope="col" className="w-12 sm:w-24 text-right">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {ranked.map((l, i) => {
+                const href = (demo ? "/demo" : "") + "/links/" + encodeURIComponent(l.short_code);
+                const bar = (
+                  <div className="bg-muted h-1.5 rounded-full" aria-hidden>
+                    <div
+                      className="bg-blue-600 h-full rounded-full"
+                      style={{ width: (100 * l.click_count) / maximum + "%" }}
+                    />
+                  </div>
+                );
+                return (
+                  <tr key={l.short_code} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
+                    <td className="text-center">{i + 1}</td>
+                    <td className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 break-all py-3.5">
+                      <Link prefetch={false} href={href} className="hover:underline">
+                        {l.short_code}
+                      </Link>
+                      <div className="sm:hidden">{bar}</div>
+                    </td>
+                    <td className="hidden sm:table-cell px-3.5 text-xs text-slate-700 dark:text-slate-300 truncate">
+                      {l.title || l.long_url}
+                    </td>
+                    <td className="font-mono font-semibold text-right break-all">{l.click_count.toLocaleString()}</td>
+                    <td className="hidden sm:table-cell px-3.5">{bar}</td>
+                    <td className="text-right">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link prefetch={false} aria-label={`Inspect ${l.short_code}`} href={href}>
+                          <span className="hidden sm:inline">Inspect</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+    </Card>
   );
 }

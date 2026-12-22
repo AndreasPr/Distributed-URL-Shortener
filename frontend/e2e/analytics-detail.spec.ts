@@ -18,9 +18,9 @@ async function fixture(page:Page,status='active',rows:typeof link[]=[link]) {
 }
 test('analytics selector, query, manual search, table, empty and retry',async({page})=>{
  await fixture(page);await login(page);await page.goto('/analytics?code=one');await expect(page.getByRole('region',{name:'Click analytics'})).toBeVisible();
- await page.getByRole('button',{name:'Show as table'}).click();await expect(page.getByRole('table')).toBeVisible();await expect(page.getByRole('row')).toHaveCount(31);
- await page.getByRole('button',{name:'7 Days',exact:true}).click();await expect(page.locator('main svg circle[stroke-width="2"]')).toHaveCount(7);await expect(page.getByRole('row')).toHaveCount(8);
- await page.getByRole('button',{name:'90 Days',exact:true}).click();await expect(page.getByRole('row')).toHaveCount(91);
+ await page.getByRole('button',{name:'Show as table'}).click();await expect(page.locator('#click-table')).toBeVisible();await expect(page.locator('#click-table').getByRole('row')).toHaveCount(31);
+ await page.getByRole('button',{name:'7 Days',exact:true}).click();await expect(page.locator('main svg circle[stroke-width="2"]')).toHaveCount(7);await expect(page.locator('#click-table').getByRole('row')).toHaveCount(8);
+ await page.getByRole('button',{name:'90 Days',exact:true}).click();await expect(page.locator('#click-table').getByRole('row')).toHaveCount(91);
  await page.getByLabel('Latest links').selectOption('one');await expect(page.getByText('Time zone:',{exact:false})).toBeVisible();
  let fail=true;await page.route(`${origin}/analytics/empty`,route=>route.fulfill(fail?{status:503,json:{detail:'offline'}}:{json:{short_code:'empty',total_clicks:0,timestamps:[]}}));
  await page.getByRole('textbox',{name:'Short code'}).fill('empty');await page.getByRole('button',{name:'Search',exact:true}).click();await expect(page.locator('main [role="alert"]')).toContainText('temporarily unavailable');fail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('No clicks recorded',{exact:true})).toBeVisible();
@@ -151,4 +151,18 @@ for(const theme of ['light','dark']) test('historical demo traffic stays visible
   await expectCurve(page);
   await page.setViewportSize({width:390,height:844});
   await expectCurve(page);
+});
+
+test('top performing links sort the loaded subset without changing its selector order',async({page})=>{
+ await fixture(page,'active',[link,{...link,short_code:'most',click_count:31}]);
+ await login(page);
+ await page.goto('/analytics');
+ const ranking=page.getByRole('table',{name:'Top performing links'});
+ await expect(ranking.getByRole('row').nth(1)).toContainText('most');
+ await expect(ranking.getByRole('row').nth(2)).toContainText('one');
+ await expect(page.getByText(/across 2 loaded links/)).toBeVisible();
+ await expect(page.getByLabel('Latest links').locator('option').nth(1)).toHaveText('one');
+ await page.route(origin+'/urls?limit=100',r=>r.fulfill({json:[]}));
+ await page.reload();
+ await expect(page.getByText('No links to rank')).toBeVisible();
 });
