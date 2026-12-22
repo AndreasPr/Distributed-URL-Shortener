@@ -35,7 +35,7 @@ test('loading, list failure, retry and empty state', async ({page}) => {
 });
 for (const theme of ['light','dark']) test(`dashboard and delete dialog axe, phone layout: ${theme}`,async ({page}) => {
   await page.addInitScript(theme => localStorage.setItem('relaymark-theme',theme),theme);
-  await page.route('http://127.0.0.1:3199/urls',route => route.fulfill({json:[row,{...row,short_code:'expired',expires_at:'2000-01-01T00:00:00Z'}]}));
+  await page.route('http://127.0.0.1:3199/urls',route => route.fulfill({json:[{...row,created_via:'api',created_at:new Date().toISOString()},{...row,short_code:'expired',expires_at:'2000-01-01T00:00:00Z'}]}));
   await login(page); await expect(page.getByRole('button',{name:'Delete one',exact:true})).toBeVisible(); await expect(page.locator('main[data-design="v2"]')).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   await page.setViewportSize({width:320,height:900}); expect(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
