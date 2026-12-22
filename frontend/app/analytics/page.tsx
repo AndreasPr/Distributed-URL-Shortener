@@ -5,7 +5,8 @@ import { useDemoMode } from "../../lib/auth/demo-route";
 import { apiClient, type Analytics, type URLEntry } from "../../lib/api";
 import { designFont } from "../../lib/design-font";
 import { analyticsPrivacy } from "../../components/AnalyticsResults";
-import { Activity } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Activity } from "lucide-react";
 import { analyticsSeries, type DayClicks } from "../../lib/analytics-series";
 import { formatDate } from "../../lib/link-dates";
 import { StatCard } from "../../components/ui/stat-card";
@@ -38,12 +39,16 @@ export default function AnalyticsPage() {
       if (id === flight.current.generation) setLoading(false);
     }
   }, []);
+  const [listing,setListing]=useState(true);
   async function loadList() {
+    setListing(true);
     try {
       setRows(await apiClient.listUrls(100));
       setListError("");
     } catch (error) {
       setListError(error instanceof Error ? error.message : "Links unavailable");
+    } finally {
+      setListing(false);
     }
   }
   useEffect(() => {
@@ -148,6 +153,7 @@ export default function AnalyticsPage() {
         ) : (
           <p className="text-sm text-muted-foreground">{analyticsPrivacy}</p>
         )}
+        <Ranking rows={rows} loading={listing} unavailable={!!listError} demo={demo} />
       </div>
     </main>
   );
@@ -157,7 +163,10 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
   const [now] = useState(() => new Date());
   const [hoveredPoint, setHoveredPoint] = useState<DayClicks | null>(null);
   const result = analyticsSeries(data.timestamps, days, now);
-  const timeSeries = result.series;
+  // Keep rolling statistics anchored to today when showing older activity.
+  const historical = !result.peak && result.last !== null && new Date(result.last) < now;
+  const windowData = historical && result.last ? analyticsSeries(data.timestamps, days, new Date(result.last)) : result;
+  const timeSeries = windowData.series;
   const maxClicks = Math.max(...timeSeries.map((d) => d.clicks)) * 1.15 || 1;
   const chartWidth = 720;
   const chartHeight = 180;
@@ -200,14 +209,19 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
             <EmptyState title="No clicks recorded" description="Click timestamps will appear here after processing." />
           ) : (
             <>
-              {!timeSeries.some((d) => d.clicks) && <p>No clicks in this window.</p>}
+              {historical ? (
+                <p className="text-xs text-muted-foreground">
+                  No clicks in the last {days} days. Showing {days} days ending on the last recorded click.
+                </p>
+              ) : !result.peak && <p>No clicks in this window.</p>}
               <div className="space-y-3">
                 <div className="relative w-full overflow-hidden">
                   <svg
                     role="img"
                     aria-label="Daily clicks, values available in the table"
                     viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                    className="w-full h-48 sm:h-56 select-none"
+                    preserveAspectRatio="none"
+                    className="block w-full h-48 sm:h-56 select-none"
                   >
                     {/* Grid Lines */}
                     {[0.25, 0.5, 0.75, 1.0].map((ratio) => {
@@ -272,7 +286,7 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
               </Button>
               {table && (
                 <table id="click-table" className="w-full">
-                  <caption>Daily clicks in the selected window</caption>
+                  <caption>Daily clicks in the displayed window</caption>
                   <thead>
                     <tr>
                       <th scope="col">Local day</th>
@@ -280,7 +294,7 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {result.series.map((day) => (
+                    {timeSeries.map((day) => (
                       <tr key={day.day}>
                         <th scope="row" className="p-2 font-normal">
                           {day.day}
@@ -315,8 +329,8 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
         />
         <StatCard
           title="Peak day"
-          value={result.peak ? `${result.peak.day} (${result.peak.clicks})` : "None"}
-          description="Within the selected window; earliest day wins ties"
+          value={windowData.peak ? `${windowData.peak.day} (${windowData.peak.clicks})` : "None"}
+          description="Within the displayed window; earliest day wins ties"
         />
       </div>
       <p className="text-sm text-muted-foreground">{analyticsPrivacy}</p>
@@ -326,5 +340,102 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
         </p>
       )}
     </section>
+  );
+}
+
+function Ranking({
+  rows,
+  loading,
+  unavailable,
+  demo,
+}: {
+  rows: URLEntry[];
+  loading: boolean;
+  unavailable: boolean;
+  demo: boolean;
+}) {
+  const ranked = [...rows].sort((a, b) => b.click_count - a.click_count).slice(0, 5);
+  const maximum = ranked[0]?.click_count || 1;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          <h2>Top Performing Short Links</h2>
+        </CardTitle>
+        <CardDescription>
+          {demo && "Sample · "}All-time clicks across {rows.length} loaded links (up to 100), independent of the chart
+          window.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="min-w-0">
+        {loading ? (
+          <p>Loading ranking…</p>
+        ) : unavailable ? (
+          <p>Ranking unavailable.</p>
+        ) : !ranked.length ? (
+          <EmptyState title="No links to rank" description="The ranking appears once links are available." />
+        ) : (
+          <table aria-label="Top performing links" className="w-full text-left table-fixed text-xs border border-slate-200 dark:border-white/10 rounded-lg [&_th]:h-9 [&_th]:px-1 sm:[&_th]:px-3.5 [&_td]:px-1 sm:[&_td]:px-3.5 [&_th]:text-[10px]! [&_th]:font-medium! [&_th]:bg-transparent!">
+            <thead className="border-b bg-slate-50 dark:bg-white/[0.02] text-muted-foreground uppercase tracking-wider text-[10px]">
+              <tr>
+                <th scope="col" className="w-10 sm:w-20 text-center">
+                  Rank
+                </th>
+                <th scope="col">Short Link</th>
+                <th scope="col" className="hidden sm:table-cell">
+                  Target Title
+                </th>
+                <th scope="col" className="w-14 sm:w-24 text-right">
+                  Clicks
+                </th>
+                <th scope="col" className="hidden sm:table-cell text-center">
+                  Relative clicks
+                </th>
+                <th scope="col" className="w-14 sm:w-32 text-right">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-800 dark:text-slate-200">
+              {ranked.map((l, i) => {
+                const href = (demo ? "/demo" : "") + "/links/" + encodeURIComponent(l.short_code);
+                const bar = (
+                  <div className="bg-muted h-1.5 rounded-full" aria-hidden>
+                    <div
+                      className="bg-blue-600 h-full rounded-full"
+                      style={{ width: (100 * l.click_count) / maximum + "%" }}
+                    />
+                  </div>
+                );
+                return (
+                  <tr key={l.short_code} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
+                    <td className="text-center">{i + 1}</td>
+                    <td className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 break-all py-3.5">
+                      <Link prefetch={false} href={href} className="hover:underline">
+                        {l.short_code}
+                      </Link>
+                      <div className="sm:hidden">{bar}</div>
+                    </td>
+                    <td className="hidden sm:table-cell px-3.5 text-xs text-slate-700 dark:text-slate-300 truncate">
+                      {l.title || l.long_url}
+                    </td>
+                    <td className="font-mono font-semibold text-right break-all">{l.click_count.toLocaleString()}</td>
+                    <td className="hidden sm:table-cell px-3.5">{bar}</td>
+                    <td className="text-right">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link prefetch={false} aria-label={`Inspect ${l.short_code}`} href={href}>
+                          <span className="hidden sm:inline">Inspect</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -48,7 +48,6 @@ const screens = [
   ["MCP", "/app/mcp", "/demo/app/mcp"],
   ["Settings", null, "/demo/settings"],
   ["Usage", "/app/settings/usage", "/demo/settings#usage"],
-  ["Onboarding", "/onboarding", "/demo/dashboard"],
   ["Account", "/app/settings/account", "/account"],
   ["Keys", "/app/settings/keys", "/app/keys"],
   ["Members", "/app/settings/members", "/app/settings/members"],
@@ -147,9 +146,7 @@ async function measure(origin, path, theme, state, screen) {
             const root =
               local && screen === "Usage"
                 ? document.querySelector("#usage")
-                : local && screen === "Onboarding"
-                  ? document.querySelector('[aria-label="First-run checklist"]')
-                  : document;
+                : document;
             if (!root) throw Error("Missing section " + screen);
             const elements = [
               ...root.querySelectorAll(

@@ -1,4 +1,6 @@
 "use client";
+import { CreationChart } from "./CreationChart";
+import {useConsoleUsage} from "./SidebarUsage";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { readLinkFilters } from "../lib/link-management";
@@ -9,9 +11,10 @@ import { useDemoMode } from "../lib/auth/demo-route";
 import { apiClient, type URLEntry } from "../lib/api";
 import { designFont } from "../lib/design-font";
 import { linkStats } from "../lib/link-dates";
-import { Card } from "./ui/card";
+import { Card, CardTitle, CardHeader, CardContent, CardDescription } from "./ui/card";
 import {
-  Activity,
+  ArrowRight,
+
   BarChart3,
   Bot,
   SlidersHorizontal,
@@ -20,7 +23,6 @@ import {
   Zap,
 } from "lucide-react";
 import ShortenForm from "./ShortenForm";
-import { Onboarding } from "./Onboarding";
 import { useWorkspaceIdentity } from "./WorkspaceIdentity";
 import { useLinkActions } from "./LinkActions";
 import URLTable, { ImportAction } from "./URLTable";
@@ -29,6 +31,7 @@ export default function LinkWorkspace({
 }: {
   overview?: boolean;
 }) {
+  const used = useConsoleUsage().data?.meters.find(m => m.name === "workspace_links")?.used;
   const shared = useWorkspaceIdentity();
   const { setCodes, create, openUtm, workspaceName, plan } = useLinkActions();
   const demo = useDemoMode();
@@ -181,7 +184,9 @@ export default function LinkWorkspace({
                 <Button asChild variant="outline" size="sm">
                   <Link prefetch={false} href={linkPath}>
                     <Link2 aria-hidden size={14} />
-                    Browse All Links
+                    Browse All Links{used != null && Number.isSafeInteger(used) && used >= 0
+                      ? <span title="Workspace usage at last load, including archived links"> ({used})</span>
+                      : !loading && !error && <span> ({urls.length} loaded)</span>}
                   </Link>
                 </Button>
               )}
@@ -269,88 +274,11 @@ export default function LinkWorkspace({
                 </Card>
               ))}
             </section>
-            <section
-              className="traffic-panel rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] shadow-xs"
-              aria-label="Redirect traffic and agent attribution"
-            >
-              <div className="p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Activity className="size-4 text-primary" aria-hidden />
-                  Redirect Traffic &amp; Agent Attribution
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Monthly workspace traffic and agent invocation history are
-                  unavailable.
-                </p>
-              </div>
-              <div className="p-5 md:p-6">
-                <div className="grid gap-5 min-h-48 sm:min-h-56 items-center md:grid-cols-3">
-                  <div className="md:col-span-2">
-                    <p className="text-xs text-muted-foreground mb-3">
-                      Creation source ·{" "}
-                      {loading || error ? "Loaded links" : subset}
-                    </p>
-                    <ul className="space-y-2 text-xs">
-                      {(["human", "api", "agent", "unknown"] as const).map(
-                        (origin, index) => {
-                          const count = urls.filter(
-                            (row) => (row.created_via ?? "unknown") === origin,
-                          ).length;
-                          const color = [
-                            "bg-blue-600",
-                            "bg-emerald-600",
-                            "bg-indigo-500",
-                            "bg-slate-500",
-                          ][index];
-                          return (
-                            <li
-                              key={origin}
-                              className="grid grid-cols-[8rem_1fr_auto] items-center gap-3"
-                            >
-                              <span className="flex items-center gap-2">
-                                <span
-                                  className={"size-2 rounded-full " + color}
-                                />
-                                {
-                                  [
-                                    "Human",
-                                    "API",
-                                    "Agent (reported)",
-                                    "Unknown",
-                                  ][index]
-                                }
-                              </span>
-                              <span className="rounded-full h-2 bg-muted overflow-hidden">
-                                <span
-                                  className={"block h-full " + color}
-                                  style={{
-                                    width:
-                                      loading || error || !urls.length
-                                        ? "0%"
-                                        : (100 * count) / urls.length + "%",
-                                  }}
-                                />
-                              </span>
-                              <span className="font-mono">
-                                {loading || error ? "—" : count}
-                              </span>
-                            </li>
-                          );
-                        },
-                      )}
-                    </ul>
-                  </div>
-                  <div className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground flex items-center">
-                    Open an individual link for its click history. Agent labels
-                    are self-reported.
-                  </div>
-                </div>
-              </div>
-            </section>
-            <div className="grid gap-6 lg:grid-cols-3">
+            <CreationChart entries={urls} now={now} loading={loading} error={!!error} demo={demo} />
+            <div className="min-w-0">
               <section
                 aria-label="Top links by clicks"
-                className="min-w-0 rounded-xl border bg-card p-5 lg:col-span-2"
+                className="min-w-0 rounded-xl border bg-card p-5"
               >
                 <h2>Top links by clicks</h2>
                 <p className="mb-4 text-xs text-muted-foreground">
@@ -393,23 +321,10 @@ export default function LinkWorkspace({
                   </ol>
                 )}
               </section>
-              <Onboarding />
             </div>
           </>
         )}
         <div className="min-w-0 space-y-6">
-          {overview && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Recent Short Links</h2>
-              <Link
-                className="inline-flex min-h-11 items-center text-sm font-medium underline"
-                prefetch={false}
-                href={linkPath}
-              >
-                View all links
-              </Link>
-            </div>
-          )}
           <div className="link-filters rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f111a] shadow-xs p-4 grid gap-3 text-xs font-medium sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr] [&_input]:mt-1 [&_select]:mt-1">
             <label htmlFor="link-search">
               Search links
@@ -488,6 +403,17 @@ export default function LinkWorkspace({
               </Button>
             </div>
           )}
+          <Card className="min-w-0">
+            {overview && <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base"><h2>Recent Short Links</h2></CardTitle>
+                <CardDescription>Recently created short links and their destinations</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link prefetch={false} href={linkPath}>View all links <ArrowRight className="w-3.5 h-3.5" /></Link>
+              </Button>
+            </CardHeader>}
+            <CardContent className="min-w-0">
           <URLTable
             showImport={overview}
             entries={preview ? urls.slice(0, 5) : urls}
@@ -500,6 +426,8 @@ export default function LinkWorkspace({
             filtered={filtered}
             clearFilters={clearFilters}
           />
+            </CardContent>
+          </Card>
           {!preview && hasMore && !error && (
             <Button
               className="mt-4 min-h-11"

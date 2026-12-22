@@ -1,3 +1,45 @@
+# Console reports, 15.14i
+
+Baseline `462018f`, PR #128. References below are under `docs/design-reference/src/pages/app/`. The numbers identify the standing exceptions in AGENTS.md. This is a local comparison of fixture states.
+
+| Item and reference | Port and live bindings | Verdict and deviations |
+| --- | --- | --- |
+| 1. DashboardPage.tsx, Recent Short Links, 452–596 | Card header, title, description slot, View all links with ArrowRight, six ordered columns, creator, clicks, badges and icon actions. Uses the recent loaded rows. | Partial. Preserve filters, import, click and expiry data, tags and existing mutations (4). Open through the short URL to preserve warning and password checks (3). No invented active verdict or customer name (1). The reference has no separate pagination footer. |
+| 2. DashboardPage.tsx, overview | Removed the checklist mount and expanded the retained top-links card into the free space. | Matches the requested removal. No frontend /onboarding route exists. The unused Onboarding source and existing event producers stay because only the dashboard mount was in scope (4). |
+| 3. DashboardPage.tsx, Browse All Links, 151 | Parenthesized count from the existing shell workspace_links usage meter. | Matches when usage is available. The meter counts non-deleted workspace links including archived rows at last load. Without it the count says loaded, since search returns pages of 20 and no total (1). Omit unavailable counts during loading and errors (1). |
+| 4. DashboardPage.tsx, traffic panel, 290–450 | Activity header, 700 × 180 SVG coordinates, dashed grid, blue gradient, total line, circles, tooltip and legend. Group loaded creation dates into 14 local calendar days. | Partial. Analytics is per code, so no workspace traffic or invocation claims and no request per link (2). Fixed 14-day window replaces the period controls (4). People, API keys, self-reported agents and unknown sources replace fictitious visitor data and sync status (1). Keyboard focus exposes daily values (3). The old sample creation dates can leave the demo window empty. |
+| 5. LinksPage.tsx, management table, 335–529 and design-system/Table.tsx | Selection column, six ordered data/action columns, row hover, alias metadata, tags, origin and status, icon actions. Native checkboxes select loaded links for clipboard copying. Search, CSV import and UTM remain in their existing slots. | Partial. Preserve server paging via Load more and real detail, analytics, edit, password, QR, expiry, archive, restore and deletion flows (4). No new bulk deletion contract (2). Native checks, named controls, wrapping actions, touch targets, contrast and stacked narrow cells can change row heights and widths (3). No live open action for sample codes (1). |
+| 6. BioPage.tsx, Profile Buttons, 203–280 | Count, title/URL form in a 5/5/2 grid, Plus button and compact title, URL, clicks and Trash2 rows. The separate page Save operation persists changes. | Partial. The reference has no drag or edit controls. Added drag, arrow buttons, inline edit and an empty state per the editor contract (4). Keep keyboard reordering (3). The saved model supplies a short code, so show /s/ and the code. A destination change still requires replacement (2). No real-time claim (1). |
+| 7. AnalyticsPage.tsx, SVG, 220–309 | Retained the reference line, point, tooltip and legend treatment with the existing time zone, table, privacy text and empty state. | Matches the chart treatment with a dated fallback (4). On master the demo SVG was 990 × 224 px, with one distinct point height and zero line height. A fresh click produced a 926 × 224 px SVG with a 151.5 px line height. January sample timestamps fell outside the current window. In that case the plot and table now end on the last recorded date and explain the shift. Rolling statistics still end today. |
+| 8. AnalyticsPage.tsx, Top Performing Short Links, 430–482 | Card header, table, link, title, monospace clicks and Inspect action. Stable descending sort of a copy of the up-to-100 loaded links, limited to five. | Partial. Unique visitors and period-specific totals are unavailable (2). State the loaded scope and all-time basis (1). Add the requested rank and relative bar, absent in the actual reference file (4). Collapse secondary columns on narrow screens (3). |
+
+## Test changes
+
+Under `frontend/e2e/`, links.spec.ts covers the real short URL, clipboard and keyboard traversal, selection, axe and 320 px. members-audit.spec.ts replaces checklist progress with absence and viewer permissions after switching. entitlements.spec.ts checks the usage count. console-visual.spec.ts checks the truthful chart heading. app-fidelity.spec.ts uses current creation dates and checks sources, marks, empty state and request counts. bio.spec.ts uses the add form and checks edit, reorder and removal. analytics-detail.spec.ts scopes row counts to the original daily table and checks populated and historical paths, ranking, ordering and empty results.
+
+## Gallery
+
+The ignored `fidelity-gallery/i-before/` and `fidelity-gallery/i-after/` contain reference/application pairs at 1440 × 900 and 390 × 844 in both themes, with raw visual.json. Items 1–4 share Dashboard captures and 7–8 share Analytics. The existing harness uses demo pages. Captures do not prove every interactive state. Values are before → after. View is the mean masked first-viewport difference. Strip is the mean over matched strips only. A dash means none paired. Box counts sum the four variants. These are diagnostic measurements only.
+
+| Page | View % | Strip % | Matched strips | Unpaired strips | Within | Outside | Unpaired boxes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Dashboard | 39.56 → 39.15 | 46.42 → 41.26 | 16 → 12 | 12 → 20 | 8 → 8 | 52 → 60 | 674 → 762 |
+| Links | 35.20 → 34.13 | 56.31 → 55.23 | 12 → 12 | 4 → 4 | 8 → 8 | 64 → 64 | 1134 → 1782 |
+| Bio | 21.87 → 22.12 | — → — | 0 → 0 | 20 → 20 | 8 → 8 | 76 → 72 | 320 → 364 |
+| Analytics | 40.79 → 40.33 | — → 49.99 | 0 → 4 | 32 → 28 | 8 → 8 | 52 → 56 | 340 → 408 |
+
+The Onboarding pair was removed by owner decision because the dashboard checklist was removed. The prototype route /onboarding is no longer paired with an application screen. Only the pair and its selector changed in `scripts/fidelity/measure.mjs`. The original 36 pairs became 35, with all other pairs, probes, thresholds and tolerances retained. No application onboarding route was deleted.
+
+First-viewport differences fell on Dashboard, Links and Analytics and rose slightly on Bio. No Bio strips matched. The changes in pair counts and additional unmatched elements prevent a conclusion of overall visual parity. The existing 44 px console targets and extra actions make table rows taller than the reference. Screens include the approved Console label, fixed sidebar, Links used meter when available, truthful plan labels and no top-bar account button (4).
+
+## Local verification
+
+The baseline production suite printed `264 passed (1.6m)` and one skipped. The baseline and final lint and TypeScript checks exited 0. Each unit run printed `# pass 109` and `# fail 0`. The first production builds exited 1 on the existing Next.js 16.4.3 SecurityFatalError. The unchanged repeats exited 0. No dependency upgrade or advisory remediation was performed.
+
+The intermediate runs caught an assertion expecting another fixture's edited title and a missing SVG mark role in the populated chart. The revised profile test checks each saved value. The chart now exposes a group of named daily images. All 47 focused tests passed after these fixes. The four fidelity self-tests passed. No snapshot was refreshed. No hosted account, traffic or data was used.
+
+Final Playwright output was `269 passed (1.8m)` and one skipped. The skipped injected-error case passed separately in the disposable error build (`1 passed (3.4s)`). The standard gallery captured 140 final route/theme/viewport combinations. The populated subdirectories in both gallery folders add full-page captures using local fixtures, including the lower cards. Across the four updated pages, both themes and widths 320, 390 and 1440, the populated verification recorded zero horizontal overflow in all 24 cases.
+
 # Console fidelity, Run 3
 
 I used the JSX in `docs/design-reference/src/pages/app/` as the source for the six ports. The file names below are relative to that folder. The comparison is informational. No tolerance or snapshot changed.

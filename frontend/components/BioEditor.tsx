@@ -8,7 +8,7 @@ import {Button} from './ui/button';
 import {Input} from './ui/input';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
 import {designFont} from '../lib/design-font';
-import {Smartphone,Plus,Trash2,Copy,Check,ExternalLink,Palette,Settings} from 'lucide-react';
+import {ArrowUp,ArrowDown,GripVertical,Link2,Pencil,Smartphone,Plus,Trash2,Copy,Check,ExternalLink,Palette,Settings} from 'lucide-react';
 import {Badge} from './ui/badge';
 import {Card,CardHeader,CardTitle,CardContent} from './ui/card';
 
@@ -208,138 +208,7 @@ export default function BioEditor(){
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="rounded-lg">
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <CardTitle className="text-sm">
-                        Profile Buttons ({form.links.length})
-                      </CardTitle>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            links: [
-                              ...form.links,
-                              { title: "", long_url: "", active: true },
-                            ],
-                          })
-                        }
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Add link
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2 pt-1">
-                      {form.links.map((link, i) => (
-                        <fieldset
-                          key={i}
-                          className="min-w-0 space-y-2 p-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] text-xs"
-                        >
-                          <legend>Link {i + 1}</legend>
-                          <label className="block">
-                            Title {i + 1}
-                            <Input
-                              value={link.title}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  links: form.links.map((l, n) =>
-                                    n === i
-                                      ? { ...l, title: e.target.value }
-                                      : l,
-                                  ),
-                                })
-                              }
-                            />
-                          </label>
-                          {link.short_code ? (
-                            <p>
-                              Status:{" "}
-                              {saved?.links.find(
-                                (l) => l.short_code === link.short_code,
-                              )?.status || "active"}{" "}
-                              · Clicks:{" "}
-                              {saved?.links.find(
-                                (l) => l.short_code === link.short_code,
-                              )?.clicks || 0}
-                            </p>
-                          ) : (
-                            <label className="block">
-                              Destination {i + 1}
-                              <Input
-                                type="url"
-                                value={link.long_url || ""}
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    links: form.links.map((l, n) =>
-                                      n === i
-                                        ? { ...l, long_url: e.target.value }
-                                        : l,
-                                    ),
-                                  })
-                                }
-                              />
-                            </label>
-                          )}
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={i === 0}
-                              onClick={() => {
-                                const links = [...form.links];
-                                [links[i - 1], links[i]] = [
-                                  links[i],
-                                  links[i - 1],
-                                ];
-                                setForm({ ...form, links });
-                              }}
-                            >
-                              Move link {i + 1} up
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={i === form.links.length - 1}
-                              onClick={() => {
-                                const links = [...form.links];
-                                [links[i + 1], links[i]] = [
-                                  links[i],
-                                  links[i + 1],
-                                ];
-                                setForm({ ...form, links });
-                              }}
-                            >
-                              Move link {i + 1} down
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() =>
-                                setForm({
-                                  ...form,
-                                  links: form.links.filter((_, n) => n !== i),
-                                })
-                              }
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Remove link {i + 1}
-                            </Button>
-                          </div>
-                        </fieldset>
-                      ))}
-                      <p>
-                        Changing a destination requires removing the old row and
-                        adding a new link. Removed links are archived on save.
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
+                <ProfileButtons key={workspace} form={form} setForm={setForm} saved={saved} editable={canEdit&&!busy}/>
               </fieldset>
               {canEdit && (
                 <div className="flex flex-wrap gap-2">
@@ -419,4 +288,203 @@ export default function BioEditor(){
   <Dialog open={confirm!==null} onOpenChange={open=>{if(!open&&!busy)setConfirm(null)}}><DialogContent data-design="v2" className={designFont.variable}><DialogTitle>{confirm==='delete'?'Delete bio page?':confirm==='publish'?'Publish bio page?':'Unpublish bio page?'}</DialogTitle><DialogDescription>{confirm==='delete'?'The page is removed and its short links are archived.':confirm==='publish'?'Anyone with the handle can view this unverified profile.':'The public page will become unavailable.'}</DialogDescription><Button disabled={busy} onClick={()=>confirm&&void save(confirm)}>Confirm</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirm(null)}>Cancel</Button></DialogContent></Dialog>
  </div></main>
  );
+}
+
+function ProfileButtons({
+  form,
+  setForm,
+  saved,
+  editable,
+}: {
+  form: BioInput;
+  setForm: (value: BioInput) => void;
+  saved: BioPage | null;
+  editable: boolean;
+}) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const drag = useRef<number | null>(null);
+  function move(from: number, to: number) {
+    if (!editable || from === to || !form.links[from] || !form.links[to]) return;
+    const links = [...form.links];
+    links.splice(to, 0, ...links.splice(from, 1));
+    setForm({ ...form, links });
+    setEditing(null);
+  }
+  function add(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editable) return;
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get("title")).trim();
+    const long_url = String(data.get("url")).trim();
+    setForm({ ...form, links: [...form.links, { title, long_url, active: true }] });
+    setEditing(null);
+    event.currentTarget.reset();
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm">Profile Buttons ({form.links.length})</CardTitle>
+
+          <span className="text-[11px] text-muted-foreground">Save to apply changes</span>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form onSubmit={add} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <div className="sm:col-span-5">
+            <input
+              type="text"
+              placeholder="Button Title (e.g. Latest Video)"
+              aria-label="Button title"
+              name="title"
+              required
+              maxLength={60}
+              className="w-full h-9 px-3 text-xs rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#0f111a] text-slate-900 dark:text-slate-100 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <div className="sm:col-span-5">
+            <input
+              type="text"
+              placeholder="Target URL (https://...)"
+              aria-label="Target URL"
+              name="url"
+              required
+              pattern="https?://.+"
+              className="w-full h-9 px-3 text-xs rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#0f111a] text-slate-900 dark:text-slate-100 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Button type="submit" aria-label="Add link" size="sm" className="w-full h-9 justify-center">
+              <Plus className="size-3.5" />
+              Add
+            </Button>
+          </div>
+        </form>
+        <div className="space-y-2 pt-1">
+          {!form.links.length && (
+            <p className="rounded-lg border border-dashed p-4 text-muted-foreground">No profile buttons yet.</p>
+          )}
+          {form.links.map((link, i) => {
+            const row = saved?.links.find((item) => item.short_code === link.short_code);
+            function update(change: Partial<typeof link>) {
+              setForm({ ...form, links: form.links.map((item, n) => (i === n ? { ...item, ...change } : item)) });
+            }
+            return (
+              <div
+                key={link.short_code || i}
+                onDragOver={(e) => {
+                  if (editable && drag.current !== null) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (drag.current !== null) move(drag.current, i);
+                  drag.current = null;
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] text-xs gap-3">
+                  <span
+                    draggable={editable}
+                    onDragStart={(e) => {
+                      drag.current = i;
+                      e.dataTransfer.setData("text/plain", String(i));
+                    }}
+                    onDragEnd={() => {
+                      drag.current = null;
+                    }}
+                    className={editable ? "cursor-grab" : ""}
+                    title="Drag to reorder or use the arrow buttons"
+                  >
+                    <GripVertical className="size-4" />
+                  </span>
+                  <Link2 className="size-4" />
+                  <div className="min-w-0 flex-1 basis-24">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{link.title}</p>
+                    <p className="text-[11px] text-muted-foreground truncate font-mono">
+                      {link.short_code ? "/s/" + link.short_code : link.long_url}
+                    </p>
+                    {row && (
+                      <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                        Status: {row.status} · Clicks: {row.clicks}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Move up"
+                      aria-label={`Move link ${i + 1} up`}
+                      disabled={!i}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Move down"
+                      aria-label={`Move link ${i + 1} down`}
+                      disabled={i === form.links.length - 1}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Edit link"
+                      aria-expanded={editing === i}
+                      aria-label={`Edit link ${i + 1}`}
+                      onClick={() => setEditing(editing === i ? null : i)}
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Delete link"
+                      className="p-1 rounded text-muted-foreground hover:text-rose-600 transition-colors"
+                      aria-label={`Remove link ${i + 1}`}
+                      onClick={() => {
+                        setEditing(null);
+                        setForm({ ...form, links: form.links.filter((_, n) => n !== i) });
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+                {editing === i && (
+                  <div className="space-y-2 py-2">
+                    <label>
+                      Title {i + 1}
+                      <Input value={link.title} onChange={(e) => update({ title: e.target.value })} />
+                    </label>
+                    {!link.short_code && (
+                      <label>
+                        Destination {i + 1}
+                        <Input
+                          type="url"
+                          value={link.long_url || ""}
+                          onChange={(e) => update({ long_url: e.target.value })}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <p>
+            Changing a saved destination requires removing the old row and adding a new link. Removed links are archived
+            on save.
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

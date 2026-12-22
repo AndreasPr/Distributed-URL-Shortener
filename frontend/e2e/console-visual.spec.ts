@@ -37,7 +37,7 @@ test("workspace list supplies the plan without fabricating redirect quota", asyn
   for (const name of [
     "Active Short Links",
     "Recent Short Links",
-    "Redirect Traffic & Agent Attribution",
+    "Links created per day by source",
   ])
     await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.route(api + "/shorten", (route) =>

@@ -47,6 +47,7 @@ for (const theme of ["light", "dark"]) test(`sidebar reuses the workspace link m
   await login(page);
   const bar = page.getByRole("progressbar",{name:"Links used"});
   await expect(bar).toBeVisible();
+  await expect(page.getByRole("link",{name:"Browse All Links (19)"})).toBeVisible();
   await page.getByRole("link",{name:"View all links"}).click();
   await expect(page).toHaveURL(/\/links$/);
   await expect(bar).toBeVisible();
