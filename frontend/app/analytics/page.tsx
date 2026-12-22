@@ -157,7 +157,10 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
   const [now] = useState(() => new Date());
   const [hoveredPoint, setHoveredPoint] = useState<DayClicks | null>(null);
   const result = analyticsSeries(data.timestamps, days, now);
-  const timeSeries = result.series;
+  // Keep rolling statistics anchored to today when showing older activity.
+  const historical = !result.peak && result.last !== null && new Date(result.last) < now;
+  const windowData = historical && result.last ? analyticsSeries(data.timestamps, days, new Date(result.last)) : result;
+  const timeSeries = windowData.series;
   const maxClicks = Math.max(...timeSeries.map((d) => d.clicks)) * 1.15 || 1;
   const chartWidth = 720;
   const chartHeight = 180;
@@ -200,14 +203,19 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
             <EmptyState title="No clicks recorded" description="Click timestamps will appear here after processing." />
           ) : (
             <>
-              {!timeSeries.some((d) => d.clicks) && <p>No clicks in this window.</p>}
+              {historical ? (
+                <p className="text-xs text-muted-foreground">
+                  No clicks in the last {days} days. Showing {days} days ending on the last recorded click.
+                </p>
+              ) : !result.peak && <p>No clicks in this window.</p>}
               <div className="space-y-3">
                 <div className="relative w-full overflow-hidden">
                   <svg
                     role="img"
                     aria-label="Daily clicks, values available in the table"
                     viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                    className="w-full h-48 sm:h-56 select-none"
+                    preserveAspectRatio="none"
+                    className="block w-full h-48 sm:h-56 select-none"
                   >
                     {/* Grid Lines */}
                     {[0.25, 0.5, 0.75, 1.0].map((ratio) => {
@@ -272,7 +280,7 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
               </Button>
               {table && (
                 <table id="click-table" className="w-full">
-                  <caption>Daily clicks in the selected window</caption>
+                  <caption>Daily clicks in the displayed window</caption>
                   <thead>
                     <tr>
                       <th scope="col">Local day</th>
@@ -280,7 +288,7 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {result.series.map((day) => (
+                    {timeSeries.map((day) => (
                       <tr key={day.day}>
                         <th scope="row" className="p-2 font-normal">
                           {day.day}
@@ -315,8 +323,8 @@ function Traffic({ data, days }: { data: Analytics; days: 7 | 30 | 90 }) {
         />
         <StatCard
           title="Peak day"
-          value={result.peak ? `${result.peak.day} (${result.peak.clicks})` : "None"}
-          description="Within the selected window; earliest day wins ties"
+          value={windowData.peak ? `${windowData.peak.day} (${windowData.peak.clicks})` : "None"}
+          description="Within the displayed window; earliest day wins ties"
         />
       </div>
       <p className="text-sm text-muted-foreground">{analyticsPrivacy}</p>
