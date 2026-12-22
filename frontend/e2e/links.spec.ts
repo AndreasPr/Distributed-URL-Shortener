@@ -60,9 +60,10 @@ for(const theme of ['light','dark']) test('link row keyboard actions and selecti
    await expect(page.locator(':focus')).toHaveAccessibleName(name);
  }
  await select.check();
- await table.getByRole('button',{name:'Copy selected (1)'}).click();
- expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('http://127.0.0.1:3199/one');
  await page.setViewportSize({width:320,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+ await table.getByRole('button',{name:'Copy selected (1)'}).click();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('http://127.0.0.1:3199/one');
+
 });
