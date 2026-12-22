@@ -441,3 +441,11 @@ link-creation command and is unchanged. Other non-request creation retains NULL.
 | 503 | Challenge, limiter or creation unavailable. Retry-After is 30 seconds. |
 
 Optional environment settings are `ANONYMOUS_SHORTEN_ENABLED` (default false), `ANON_ATTEMPTS_PER_MINUTE` (60), `ANON_CREATES_PER_MINUTE` (10) and `ANON_DAILY_CAP` (200). See [operations](runbook.md#anonymous-shortening). Only anonymous rows in the platform moderation queue include `created_via`, always "anonymous".
+
+## Workspace billing
+
+The [workspace API](billing.md#workspace-api) adds POST checkout and portal
+and GET summary and invoices beneath `/workspaces/{workspace_id}/billing`.
+Human sessions only. Billing-specific failures use `detail.code` and
+`detail.message`. Existing authentication and quota errors keep their
+original shapes. See [ADR 0072](adr/0072-billing-api.md).

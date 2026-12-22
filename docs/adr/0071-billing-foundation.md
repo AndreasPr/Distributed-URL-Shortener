@@ -66,8 +66,8 @@ face the lower limits. Migration 0014 enforces one bio page per workspace on
 every tier. Multiple pages require a future schema and API change. The
 512 KiB body ceiling can bind before a paid bulk row allowance.
 
-No route or reserved metrics slot is consumed. The follow-up sequence is
-checkout, portal and billing reads (12.2), authenticated and idempotent
+The foundation consumed no routes. [ADR 0072](0072-billing-api.md) adds
+checkout, portal and billing reads (12.2). Next are authenticated and idempotent
 webhook processing (12.3), then customer-facing billing and rollout
 verification (12.4–12.5, proposed scope). Disable billing before downgrading
 0017. Downgrade drops billing history. Reconcile any stored paid assignments

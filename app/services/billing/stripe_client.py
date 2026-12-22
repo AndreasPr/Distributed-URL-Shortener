@@ -24,6 +24,10 @@ class BillingError(RuntimeError):
     """Report a sanitized configuration or provider refusal."""
 
 
+class BillingMisconfigured(BillingError):
+    """Signal invalid credentials or local configuration."""
+
+
 class BillingUnavailable(BillingError):
     """Signal a transient provider failure after SDK retries."""
 
@@ -31,7 +35,14 @@ class BillingUnavailable(BillingError):
 class BillingClient(Protocol):
     """Define the provider operations that offline fakes can implement."""
 
-    def create_customer(self, workspace_id: str, key: str) -> Payload:
+    def create_customer(
+        self,
+        workspace_id: str,
+        key: str,
+        *,
+        email: str | None = None,
+        workspace_name: str | None = None,
+    ) -> Payload:
         """Create the workspace customer once per idempotency key."""
         ...
 
@@ -71,12 +82,18 @@ def _request(operation: Callable[P, Payload]) -> Callable[P, Payload]:
         if not config.settings.BILLING_ENABLED:
             raise BillingError("Billing disabled")
         if stripe.log or _util.STRIPE_LOG or os.getenv("STRIPE_LOG"):
-            raise BillingError("Disable Stripe console logging")
+            raise BillingMisconfigured("Disable Stripe console logging")
         logging.getLogger("stripe").disabled = True
         error: BillingError
         try:
             return operation(*args, **kwargs)
+        except (stripe.AuthenticationError, stripe.PermissionError):
+            error = BillingMisconfigured("Billing configuration rejected")
+        except stripe.InvalidRequestError:
+            error = BillingError("Billing request rejected")
         except (
+            TimeoutError,
+            ConnectionError,
             stripe.APIConnectionError,
             stripe.RateLimitError,
             stripe.APIError,
@@ -111,10 +128,20 @@ class StripeGateway:
         ).v1
 
     @_request
-    def create_customer(self, workspace_id: str, key: str) -> Payload:
-        """Attach only the workspace reference to a new customer."""
+    def create_customer(
+        self,
+        workspace_id: str,
+        key: str,
+        *,
+        email: str | None = None,
+        workspace_name: str | None = None,
+    ) -> Payload:
+        """Send the verified invoice address and workspace metadata."""
+        metadata = {"workspace_id": workspace_id}
+        if workspace_name is not None:
+            metadata["workspace_name"] = workspace_name
         return self._api.customers.create(
-            {"metadata": {"workspace_id": workspace_id}},
+            {"metadata": metadata, **({"email": email} if email else {})},
             options={"idempotency_key": _key(key)},
         ).to_dict()
 
@@ -137,7 +164,7 @@ class StripeGateway:
             BillingError: Invalid price, disabled deployment or SDK failure.
         """
         if price not in {p.price_id for p in entitlements.prices()}:
-            raise BillingError("Unconfigured price")
+            raise BillingMisconfigured("Unconfigured price")
         metadata = {"workspace_id": workspace_id}
         return self._api.checkout.sessions.create(
             {

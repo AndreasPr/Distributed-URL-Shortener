@@ -1,7 +1,8 @@
 # Stripe test-mode owner checklist
 
-Leave billing disabled until the backend environment is complete. This
-foundation provides no checkout endpoint, webhook receiver or payment UI.
+Leave billing disabled until the backend environment is complete. The
+workspace API supports checkout. Webhook processing and payment UI remain
+future work. Keep billing off until reconciliation is ready.
 
 1. Create or sign into the Stripe Dashboard. Select a sandbox or test mode
    and confirm the test environment indicator before creating any objects.
@@ -69,3 +70,47 @@ Use plan set only for operator comps on workspaces without subscription
 history. Never delete a subscription row to grant a comp. To turn off paid
 access, disable BILLING_ENABLED and restart. This leaves stored state intact
 and does not cancel subscriptions at Stripe. See [ADR 0071](adr/0071-billing-foundation.md).
+
+## Workspace API
+
+Use a human bearer session for the selected workspace. Substitute the
+workspace UUID and session privately. Never save headers or session links
+in logs. Each example shows a separate HTTP request.
+
+```http
+GET /workspaces/{workspace_id}/billing/summary
+Authorization: Bearer <session>
+X-Workspace-ID: <workspace_id>
+
+POST /workspaces/{workspace_id}/billing/checkout
+Authorization: Bearer <session>
+X-Workspace-ID: <workspace_id>
+Content-Type: application/json
+
+{"plan":"pro","interval":"month"}
+
+POST /workspaces/{workspace_id}/billing/portal
+Authorization: Bearer <session>
+X-Workspace-ID: <workspace_id>
+
+GET /workspaces/{workspace_id}/billing/invoices?limit=12&starting_after=<invoice_cursor>
+Authorization: Bearer <session>
+X-Workspace-ID: <workspace_id>
+```
+
+Owners and admins can read summary. Disabled deployments return only
+`enabled: false`, stored `plan` and `effective_plan`. Enabled deployments
+include mode, status, interval, period end, cancellation and grace fields,
+customer presence and the paid plan limits and prices in USD cents.
+Summary never contacts Stripe.
+
+The remaining operations require a verified owner and return 503 when
+disabled. Choose pro or team and month or year. Checkout and portal return
+only `url`. Send no body to portal. Open the returned session with Stripe.
+Never infer a plan change from the browser redirect. Use portal for an
+existing active, trialing or past-due subscription.
+
+Omit starting_after on the first page. Limit defaults to 12 and accepts
+1 through 24. Read items and use next_cursor as starting_after while
+has_more is true. Without a customer, invoices returns an empty page.
+See [ADR 0072](adr/0072-billing-api.md) for errors and limits.

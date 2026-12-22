@@ -53,6 +53,7 @@ def test_middleware_and_metrics(client):
         "BodyLimitMiddleware",
         "ReliabilityControls",
         "CloudRequestMetrics",
+        "BillingNoStore",
     }
     cors = next(m for m in middleware if m.cls is CORSMiddleware)
     assert cors.kwargs == dict(
@@ -398,3 +399,12 @@ def test_bio_put_cors_preflight(client, allowed):
             assert header in headers
     else:
         assert "access-control-allow-origin" not in response.headers
+
+
+def test_billing_denies_real_key_without_caching(client):
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+
+    path = f"/workspaces/{DEFAULT_WORKSPACE_ID}/billing/summary"
+    response = client.get(path)
+    assert response.status_code == 403
+    assert response.headers["cache-control"] == "no-store"

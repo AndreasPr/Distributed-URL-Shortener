@@ -231,9 +231,10 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
     monkeypatch.setattr(cm, "_request_latency", latency)
     monkeypatch.setattr(cm, "record_error", Mock())
     # Synthetic routes fill even the slots normally excluded for probes.
-    routes = tuple(f"/route-{i}/{{id}}" for i in range(cm.MAX_ROUTES))
+    routes = tuple(f"/route-{i}/{{id}}" for i in range(48))
     # Exercise tomorrow's registration without enabling any handler today.
-    routes += cm.RESERVED_BILLING_TEMPLATES
+    routes += cm.BILLING_TEMPLATES + cm.RESERVED_BILLING_TEMPLATES
+    routes += tuple(f"/future-{i}" for i in range(cm.UNASSIGNED_BILLING_SLOTS))
     monkeypatch.setattr(cm, "MAX_ROUTES", len(routes))
 
     async def respond(scope, receive, send):
@@ -246,7 +247,7 @@ def test_cardinality_budget_with_real_sdk_and_adversarial_paths(monkeypatch):
         middleware = cm.CloudRequestMetrics(respond, routes)
         for template in (*routes, "/unknown/{id}"):
             path = template.replace("{id}", "private").replace(
-                "{invoice_id}", "private"
+                "{workspace_id}", "private"
             )
             for status in range(100, 600, 100):
                 scope = {"type": "http", "path": path, "status": status}
@@ -599,9 +600,13 @@ def test_all_registered_templates_fit_before_sorted_truncation():
 
 def _check_allowance(templates):
     reserved = set(cm.RESERVED_BILLING_TEMPLATES)
-    assert len(reserved) == len(cm.RESERVED_BILLING_TEMPLATES) == 10
+    # Checkout, portal, summary and invoices consume four of ten slots.
+    assert len(set(cm.BILLING_TEMPLATES)) == 4
+    assert set(cm.BILLING_TEMPLATES) <= templates
+    assert reserved == {"/webhooks/stripe"}
+    assert 4 + len(reserved) + cm.UNASSIGNED_BILLING_SLOTS == 10
     assert not templates & reserved, "Remove implemented reservations"
-    assert len(templates) == cm.MAX_ROUTES == 48, (
+    assert len(templates) == cm.MAX_ROUTES == 52, (
         "Unreserved route change: consume a reservation and update the "
         f"allowance test (registered={len(templates)}, limit={cm.MAX_ROUTES})"
     )

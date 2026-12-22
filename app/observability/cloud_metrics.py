@@ -28,22 +28,18 @@ from starlette.types import Send
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
 
-# Budget reservations only. These templates have no handlers and are never
-# added to the runtime matcher until the application registers them.
-RESERVED_BILLING_TEMPLATES = (
-    "/billing/checkout",
-    "/billing/portal",
-    "/billing/summary",
-    "/billing/invoices",
-    "/billing/invoices/{invoice_id}",
-    "/billing/subscription",
-    "/billing/subscription/cancel",
-    "/billing/subscription/resume",
-    "/billing/payment-method",
-    "/webhooks/stripe",
+# Four of ten billing slots are now registered. Only the webhook has a
+# known future path. Unassigned slots never become runtime labels.
+BILLING_TEMPLATES = tuple(
+    "/workspaces/{workspace_id}/billing/" + name
+    for name in ("checkout", "portal", "summary", "invoices")
 )
-MAX_ROUTES = 48
-_ROUTE_VALUES = MAX_ROUTES + len(RESERVED_BILLING_TEMPLATES) + 1  # other
+RESERVED_BILLING_TEMPLATES = ("/webhooks/stripe",)
+UNASSIGNED_BILLING_SLOTS = 5
+MAX_ROUTES = 52
+_ROUTE_VALUES = (
+    MAX_ROUTES + len(RESERVED_BILLING_TEMPLATES) + UNASSIGNED_BILLING_SLOTS + 1
+)
 BOUNDS = (0.025, 0.1, 0.5, 2.0)
 # Five status counters per route. Latency shares five buckets (including
 # +Inf), sum and count across statuses. 59*5 + 59*5 + 59 + 59 + 32 = 740.
@@ -194,7 +190,7 @@ class CloudRequestMetrics:
     """Measure HTTP outcomes even when routing or handling fails.
 
     Keep timing and status local to each ASGI invocation. The budget allows
-    48 registered templates, ten reservations and other. The bound includes
+    52 registered templates, six reservations and other. The bound includes
     32 fixed series and totals 740 per resource.
 
     Attributes:
