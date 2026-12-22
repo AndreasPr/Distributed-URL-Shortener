@@ -83,7 +83,7 @@ for (const origins of [
       if (rows.length) {
         const plot=page.getByRole("img",{name:"Daily link creations by source"});
         await expect(plot.locator("circle")).toHaveCount(14);
-        await expect(plot.locator("circle").last()).toHaveAttribute("aria-label",new RegExp("Links "+rows.length+" People 1 API keys 1 Agents .reported. "+origins.filter(x=>x==="agent").length));
+        await expect(plot.locator("circle").last()).toHaveAttribute("aria-label",new RegExp("Links "+rows.length+", People 1, API keys 1, Agents .reported. "+origins.filter(x=>x==="agent").length));
       } else await expect(page.getByText("No links created in this window")).toBeVisible();
       expect(requests.filter((p) => p === "/urls")).toHaveLength(1);
       expect(speculative).toEqual([]);
