@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from prometheus_client import start_http_server
 from starlette.middleware.cors import CORSMiddleware
 
+from app.api import billing
 from app.api.dev_auth import router as dev_auth_router
 from app.api.routes import router
 from app.api.trust import router as trust_router
@@ -165,6 +166,8 @@ async def _on_startup() -> None:
 
 app.include_router(dev_auth_router)
 app.include_router(workspaces_router)
+app.include_router(billing.router)
+app.add_middleware(billing.BillingNoStore)
 app.include_router(trust_router)
 app.include_router(router)
 app.add_middleware(

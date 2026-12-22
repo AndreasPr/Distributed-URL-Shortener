@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 import pytest
 
 from app.main import app
+from scripts import openapi_diff
 from scripts.openapi_diff import compare
 from scripts.openapi_diff import compare_operations
 from scripts.verify_ast_equal import annotation_imports
@@ -40,7 +41,17 @@ def response_contract():
 
 def test_response_contract():
     # Baseline from master 4b71939. Review field-level changes before updating.
-    data = json.dumps(response_contract(), sort_keys=True).encode()
+    # Preserve the original pin and review billing responses independently.
+    contract = response_contract()
+    added = {
+        m.upper() + " " + path: contract.pop(m.upper() + " " + path)
+        for path, m in openapi_diff.BILLING_PATHS.items()
+    }
+    payload = json.dumps(added, sort_keys=True).encode()
+    assert hashlib.sha256(payload).hexdigest() == (
+        "e4d75f50e6e7380cc3dc104180eb71603327120f215328eb0affb6e52a489a21"
+    )
+    data = json.dumps(contract, sort_keys=True).encode()
     assert hashlib.sha256(data).hexdigest() == (
         "f1111068e7d58926dff5b9e7d44d6b94d8b5dda8c8d48ca03f4de6831f59facd"
     )
@@ -157,3 +168,23 @@ def test_decorator_exception(decorator, keyword, allowed):
     source = f"@{decorator}('/x')\ndef read(): pass".encode()
     after = source.replace(b"'/x'", f"'/x', {keyword}".encode())
     assert annotation_imports(source, after, "example", options) is allowed
+
+
+def test_billing_only_additions():
+    after = copy.deepcopy(app.openapi())
+    before = copy.deepcopy(after)
+    for path in openapi_diff.BILLING_PATHS:
+        del before["paths"][path]
+    for name in openapi_diff.BILLING_MODELS:
+        del before["components"]["schemas"][name]
+    openapi_diff.compare_billing(before, after)
+    for change in ("extra", "schema", "existing"):
+        altered = copy.deepcopy(after)
+        if change == "extra":
+            altered["paths"]["/extra"] = {}
+        elif change == "schema":
+            altered["components"]["schemas"]["Invoice"] = {}
+        else:
+            altered["info"]["title"] = "changed"
+        with pytest.raises(ValueError):
+            openapi_diff.compare_billing(before, altered)

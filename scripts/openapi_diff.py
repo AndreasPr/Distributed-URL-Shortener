@@ -7,6 +7,7 @@ request and response descriptions still participate in the comparison.
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -101,16 +102,79 @@ def compare(before: dict, after: dict) -> list[str]:
     return changes
 
 
+# Four routes consume the first four cloud reservations. Pin their complete
+# ordered contracts so this opt-in cannot mask additional API changes.
+BILLING_PATHS = {
+    "/workspaces/{workspace_id}/billing/" + name: method
+    for name, method in (
+        ("checkout", "post"),
+        ("portal", "post"),
+        ("summary", "get"),
+        ("invoices", "get"),
+    )
+}
+BILLING_MODELS = (
+    "BillingSummary",
+    "BillingURL",
+    "CheckoutRequest",
+    "DisplayPrice",
+    "Invoice",
+    "InvoicePage",
+    "PaidPlan",
+)
+
+
+def compare_billing(before: dict, after: dict) -> None:
+    """Require exactly the reviewed billing additions and no other drift.
+
+    Args:
+        before: Ordered export without billing.
+        after: Ordered candidate with all four operations.
+
+    Raises:
+        ValueError: Existing contract changed or additions differ from the pin.
+    """
+    candidate = json.loads(json.dumps(after))
+    additions = []
+    for path, method in BILLING_PATHS.items():
+        item = candidate["paths"].pop(path)
+        if list(item) != [method]:
+            raise ValueError("Unexpected billing method")
+        additions.append(item)
+    additions.extend(
+        candidate["components"]["schemas"].pop(name) for name in BILLING_MODELS
+    )
+    if json.dumps(candidate) != json.dumps(before):
+        raise ValueError("Existing contract changed")
+    digest = hashlib.sha256(json.dumps(additions).encode()).hexdigest()
+    if (
+        digest
+        != "b0d44472f81179648fb3deb926944722c3a7a9fc8defccb540a4b2128253e3cc"
+    ):
+        raise ValueError("Unexpected billing contract")
+
+
 def main() -> int:
     """Print the allowed changes or fail without dumping either document."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--allow-operation-descriptions", action="store_true")
+    parser.add_argument(
+        "--allow-billing-api",
+        action="store_true",
+        help="Permit only the pinned billing API additions",
+    )
     args = parser.parse_args()
     try:
         before = json.loads(args.before.read_bytes())
         after = json.loads(args.after.read_bytes())
+        if args.allow_billing_api:
+            compare_billing(before, after)
+            print(
+                "PASS: four billing operations, seven schemas, no other changes"
+            )
+            return 0
         if args.allow_operation_descriptions:
             changes, routes = compare_operations(before, after)
         else:

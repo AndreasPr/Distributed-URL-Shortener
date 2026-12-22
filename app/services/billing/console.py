@@ -1,0 +1,278 @@
+"""Project local workspace entitlements and Stripe invoices for the console.
+
+The API authorizes the workspace before calling these operations. Only the
+two session creators commit audit rows. No operation activates a paid tier.
+"""
+
+from dataclasses import asdict
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
+import hashlib
+import re
+import time
+from uuid import uuid4
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from app.core import config
+from app.models import billing
+from app.models import identity
+from app.models import trust
+from app.schemas import billing as schema
+from app.services import entitlements
+from app.services.billing import stripe_client as provider
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    """Mark naive UTC database timestamps for unambiguous JSON output."""
+    return value.replace(tzinfo=timezone.utc) if value else None
+
+
+def _catalog() -> list[schema.PaidPlan]:
+    """Project active offers without sending Stripe identifiers."""
+    offers = []
+    for plan in entitlements.plans().values():
+        if plan.id not in ("pro", "team") or plan.status != "active":
+            continue
+        fields = asdict(plan)
+        fields.pop("status")
+        fields["prices"] = [
+            {"interval": p.interval, "currency": p.currency, "amount": p.amount}
+            for p in entitlements.prices()
+            if p.plan == plan.id
+        ]
+        offers.append(schema.PaidPlan.model_validate(fields))
+    return offers
+
+
+def summary(
+    db: Session, workspace: identity.Workspace, *, now: datetime | None = None
+) -> schema.BillingSummary:
+    """Read local access without a provider round trip.
+
+    Args:
+        db: Request session scoped by the caller.
+        workspace: Tenant visible to an owner or administrator.
+        now: Optional UTC clock for evaluating grace eligibility.
+
+    Returns:
+        Stored and effective plans, plus billing details only when enabled.
+    """
+    effective = entitlements.effective_plan(db, workspace, now=now)
+    if not config.settings.BILLING_ENABLED:
+        return schema.BillingSummary(
+            enabled=False, plan=workspace.plan, effective_plan=effective.id
+        )
+    sub = db.get(billing.BillingSubscription, workspace.id)
+    since = (
+        _utc(sub.past_due_since) if sub and sub.status == "past_due" else None
+    )
+    grace = timedelta(days=config.settings.BILLING_PAST_DUE_GRACE_DAYS)
+    return schema.BillingSummary.model_validate(
+        dict(
+            enabled=True,
+            plan=workspace.plan,
+            effective_plan=effective.id,
+            mode=config.settings.STRIPE_MODE,
+            status=sub.status if sub else None,
+            interval=sub.billing_interval if sub else None,
+            current_period_end=_utc(sub.current_period_end) if sub else None,
+            cancel_at_period_end=sub.cancel_at_period_end if sub else False,
+            past_due_since=since,
+            grace_ends_at=since + grace if since else None,
+            plans=_catalog(),
+            has_customer=db.get(billing.BillingCustomer, workspace.id)
+            is not None,
+        )
+    )
+
+
+def _conflict(code: str, message: str) -> HTTPException:
+    """Return a stable business error without provider identifiers."""
+    return HTTPException(409, detail={"code": code, "message": message})
+
+
+def _session_url(result: provider.Payload, host: str) -> schema.BillingURL:
+    """Reject unexpected session destinations before auditing success."""
+    url = result.get("url")
+    if not isinstance(url, str) or not url.startswith("https://" + host + "/"):
+        raise provider.BillingError("Invalid session")
+    return schema.BillingURL(url=url)
+
+
+def checkout(
+    db: Session,
+    workspace: identity.Workspace,
+    owner: identity.User,
+    choice: schema.CheckoutRequest,
+    client: provider.BillingClient,
+) -> schema.BillingURL:
+    """Start a single-item checkout for a locked workspace.
+
+    Args:
+        db: Session holding the workspace lock until commit or rollback.
+        workspace: Owner's tenant, locked before customer lookup.
+        owner: Verified recipient of future invoices.
+        choice: Validated tier and interval without client price data.
+        client: Stripe adapter or test double.
+
+    Returns:
+        Temporary hosted checkout URL after mapping and audit commit.
+
+    Raises:
+        HTTPException: A managed subscription already exists.
+        BillingError: Provider refusal or invalid configuration.
+        SQLAlchemyError: Persistence failed. Retry with the same logical key.
+    """
+    sub = db.get(billing.BillingSubscription, workspace.id)
+    if sub and sub.status in {"active", "trialing", "past_due"}:
+        raise _conflict(
+            "billing_already_subscribed",
+            "Use the billing portal to change your subscription.",
+        )
+    price = next(
+        (
+            p
+            for p in entitlements.prices()
+            if (p.plan, p.interval) == (choice.plan, choice.interval)
+        ),
+        None,
+    )
+    if price is None:
+        raise provider.BillingMisconfigured("Missing offer")
+    window = int(time.time()) // 600
+    key = hashlib.sha256(
+        f"{workspace.id}:{price.price_id}:{window}".encode()
+    ).hexdigest()
+    customer = db.get(billing.BillingCustomer, workspace.id)
+    if customer is None:
+        result = client.create_customer(
+            workspace.id,
+            "customer:" + workspace.id,
+            email=owner.email,
+            workspace_name=workspace.name,
+        )
+        identifier = result.get("id")
+        if not isinstance(identifier, str) or not identifier:
+            raise provider.BillingError("Invalid customer")
+        customer = billing.BillingCustomer(
+            workspace_id=workspace.id, stripe_customer_id=identifier
+        )
+        db.add(customer)
+        db.flush()
+    session = _session_url(
+        client.create_checkout(
+            workspace.id, customer.stripe_customer_id, price.price_id, key
+        ),
+        "checkout.stripe.com",
+    )
+    db.add(
+        trust.AuditLog(
+            workspace_id=workspace.id,
+            actor_id=owner.id,
+            action="billing.checkout_started",
+            details=choice.model_dump(),
+        )
+    )
+    db.commit()
+    return session
+
+
+def portal(
+    db: Session, workspace_id: str, actor: str, client: provider.BillingClient
+) -> schema.BillingURL:
+    """Create a fresh portal session and commit an identifier-free audit.
+
+    Args:
+        db: Request session for the authorized tenant.
+        workspace_id: Tenant owning the customer mapping.
+        actor: Verified owner opening the portal.
+        client: Provider transport.
+
+    Returns:
+        The temporary portal URL.
+
+    Raises:
+        HTTPException: The tenant has no customer mapping.
+        BillingError: Provider could not open the session.
+    """
+    customer = db.get(billing.BillingCustomer, workspace_id)
+    if customer is None:
+        raise _conflict("billing_no_customer", "No billing customer exists.")
+    session = _session_url(
+        client.create_portal(customer.stripe_customer_id, str(uuid4())),
+        "billing.stripe.com",
+    )
+    db.add(
+        trust.AuditLog(
+            workspace_id=workspace_id,
+            actor_id=actor,
+            action="billing.portal_opened",
+            details={},
+        )
+    )
+    db.commit()
+    return session
+
+
+def invoices(
+    db: Session,
+    workspace_id: str,
+    client: provider.BillingClient,
+    limit: int,
+    starting_after: str | None,
+) -> schema.InvoicePage:
+    """Fetch one customer-scoped page and discard private invoice fields.
+
+    Args:
+        db: Authorized request session.
+        workspace_id: Tenant selected from the session.
+        client: Provider transport.
+        limit: Maximum number of records, validated by the API.
+        starting_after: Optional invoice cursor.
+
+    Returns:
+        A minimal invoice list with the last ID only when another page exists.
+
+    Raises:
+        BillingError: Invalid provider shape or failed request.
+    """
+    customer = db.get(billing.BillingCustomer, workspace_id)
+    if customer is None:
+        return schema.InvoicePage(items=[], has_more=False, next_cursor=None)
+    response = client.list_invoices(
+        customer.stripe_customer_id, limit, starting_after
+    )
+    data = response.get("data")
+    more = response.get("has_more")
+    if (
+        not isinstance(data, list)
+        or type(more) is not bool
+        or len(data) > limit
+        or (more and not data)
+    ):
+        raise provider.BillingError("Invalid invoice page")
+    items = []
+    for row in data:
+        if not isinstance(row, dict):
+            raise provider.BillingError("Invalid invoice")
+        try:
+            invoice = schema.Invoice.model_validate(
+                {k: row.get(k) for k in schema.Invoice.model_fields}
+            )
+        except ValidationError:
+            raise provider.BillingError("Invalid invoice") from None
+        if not re.fullmatch(r"in_[A-Za-z0-9]{1,100}", invoice.id):
+            raise provider.BillingError("Invalid invoice")
+        for url in (invoice.hosted_invoice_url, invoice.invoice_pdf):
+            if url and not url.startswith(
+                ("https://invoice.stripe.com/", "https://pay.stripe.com/")
+            ):
+                raise provider.BillingError("Invalid invoice URL")
+        items.append(invoice)
+    return schema.InvoicePage(
+        items=items, has_more=more, next_cursor=items[-1].id if more else None
+    )
