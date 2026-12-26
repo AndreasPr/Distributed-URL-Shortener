@@ -15,6 +15,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import config
@@ -113,7 +115,7 @@ def checkout(
     """Start a single-item checkout for a locked workspace.
 
     Args:
-        db: Session holding the workspace lock until commit or rollback.
+        db: Session releasing the workspace lock before both remote calls.
         workspace: Owner's tenant, locked before customer lookup.
         owner: Verified recipient of future invoices.
         choice: Validated tier and interval without client price data.
@@ -148,31 +150,56 @@ def checkout(
         f"{workspace.id}:{price.price_id}:{window}".encode()
     ).hexdigest()
     customer = db.get(billing.BillingCustomer, workspace.id)
-    if customer is None:
+    # Commit expires ORM attributes. Snapshot every input before releasing
+    # the caller's workspace lock, including the audit actor.
+    tenant, name, actor, email = (
+        workspace.id,
+        workspace.name,
+        owner.id,
+        owner.email,
+    )
+    identifier = customer.stripe_customer_id if customer else None
+    db.commit()
+    if identifier is None:
         result = client.create_customer(
-            workspace.id,
-            "customer:" + workspace.id,
-            email=owner.email,
-            workspace_name=workspace.name,
+            tenant, "customer:" + tenant, email=email, workspace_name=name
         )
-        identifier = result.get("id")
-        if not isinstance(identifier, str) or not identifier:
+        value = result.get("id")
+        if not isinstance(value, str) or not value:
             raise provider.BillingError("Invalid customer")
-        customer = billing.BillingCustomer(
-            workspace_id=workspace.id, stripe_customer_id=identifier
-        )
-        db.add(customer)
-        db.flush()
+        identifier = value
     session = _session_url(
-        client.create_checkout(
-            workspace.id, customer.stripe_customer_id, price.price_id, key
-        ),
+        client.create_checkout(tenant, identifier, price.price_id, key),
         "checkout.stripe.com",
     )
+    db.execute(
+        select(identity.Workspace.id)
+        .where(identity.Workspace.id == tenant)
+        .with_for_update()
+    ).scalar_one()
+    stored = db.get(billing.BillingCustomer, tenant, populate_existing=True)
+    if stored is None:
+        try:
+            with db.begin_nested():
+                db.add(
+                    billing.BillingCustomer(
+                        workspace_id=tenant, stripe_customer_id=identifier
+                    )
+                )
+                db.flush()
+        except IntegrityError:
+            stored = db.get(
+                billing.BillingCustomer, tenant, populate_existing=True
+            )
+            if stored is None:
+                raise
+    # Never hand out a session belonging to a different customer.
+    if stored and stored.stripe_customer_id != identifier:
+        raise provider.BillingUnavailable("Customer mapping changed")
     db.add(
         trust.AuditLog(
-            workspace_id=workspace.id,
-            actor_id=owner.id,
+            workspace_id=tenant,
+            actor_id=actor,
             action="billing.checkout_started",
             details=choice.model_dump(),
         )

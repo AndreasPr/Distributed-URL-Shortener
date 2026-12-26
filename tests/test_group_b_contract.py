@@ -43,6 +43,12 @@ def test_response_contract():
     # Baseline from master 4b71939. Review field-level changes before updating.
     # Preserve the original pin and review billing responses independently.
     contract = response_contract()
+    # Pin the fifth billing route separately to preserve both prior hashes.
+    delivery = contract.pop("POST /webhooks/stripe")
+    digest = hashlib.sha256(json.dumps(delivery, sort_keys=True).encode())
+    assert digest.hexdigest() == (
+        "977dc055b270c5da31242c3e9386c7143511bcb59e68a7777cde54bf32b94f47"
+    )
     added = {
         m.upper() + " " + path: contract.pop(m.upper() + " " + path)
         for path, m in openapi_diff.BILLING_PATHS.items()
@@ -188,3 +194,13 @@ def test_billing_only_additions():
             altered["info"]["title"] = "changed"
         with pytest.raises(ValueError):
             openapi_diff.compare_billing(before, altered)
+
+
+def test_webhook_contract():
+    before = copy.deepcopy(app.openapi())
+    del before["paths"]["/webhooks/stripe"]
+    after = copy.deepcopy(app.openapi())
+    openapi_diff.compare_webhook(before, after)
+    after["paths"]["/webhooks/stripe"]["post"]["security"] = []
+    with pytest.raises(ValueError):
+        openapi_diff.compare_webhook(before, after)

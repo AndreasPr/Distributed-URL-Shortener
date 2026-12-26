@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 import pytest
 from redis.exceptions import ConnectionError
 from redis.exceptions import TimeoutError
-from starlette.middleware.cors import CORSMiddleware
 
 import app.api.routes as routes
+from app.api.stripe_webhook import BrowserCORS
 import app.cache.redis_client as cache
 from app.core.config import settings
 from app.db.database import get_db
@@ -47,7 +47,7 @@ def test_middleware_and_metrics(client):
     assert main.app._is_instrumented_by_opentelemetry
     middleware = main.app.user_middleware
     assert {m.cls.__name__ for m in middleware} == {
-        "CORSMiddleware",
+        "BrowserCORS",
         "PrometheusInstrumentatorMiddleware",
         "BaseHTTPMiddleware",
         "BodyLimitMiddleware",
@@ -55,7 +55,7 @@ def test_middleware_and_metrics(client):
         "CloudRequestMetrics",
         "BillingNoStore",
     }
-    cors = next(m for m in middleware if m.cls is CORSMiddleware)
+    cors = next(m for m in middleware if m.cls is BrowserCORS)
     assert cors.kwargs == dict(
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,

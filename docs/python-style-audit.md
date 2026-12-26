@@ -965,6 +965,7 @@ local counter sites. No cloud labels or alert rules changed.
 
 | File | Line | Protected operation and rationale | Decision | Availability risk | Related test |
 | --- | ---: | --- | --- | --- | --- |
+| `app/api/stripe_webhook.py` | 141 | Roll back a failed delivery and suppress provider and SQL exception contents at the public boundary. | Fixed error log, local error counter and HTTP 500 | Retry | `tests/test_stripe_webhook.py` |
 | `app/api/routes.py` | 198 | Keep failed screening closed and count the redacted refusal. | KEEP | Contract | `tests/test_anonymous.py` |
 | `app/api/routes.py` | 313 | Keep the analytics 503 contract on unexpected read failures. | KEEP | Yes | `tests/test_routes.py` |
 | `app/api/routes.py` | 376 | Keep listing failures distinct from an empty workspace. | KEEP | Yes | `tests/test_routes.py` |
