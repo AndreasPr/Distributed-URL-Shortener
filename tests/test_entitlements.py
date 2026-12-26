@@ -262,10 +262,16 @@ def test_free_catalog_artifact_matches_module(monkeypatch):
         "PASSWORD_LINKS_ENABLED": True,
     }.items():
         monkeypatch.setattr(settings, name, value)
-    assert (
-        json.loads(Path("frontend/lib/plan-catalog.json").read_text())
-        == e.catalog()
-    )
+    from app.services.billing.console import _catalog
+    from scripts.generate_plan_catalog import generate
+
+    fixture = Path("frontend/lib/plan-catalog.json").read_text()
+    assert json.loads(fixture) == json.loads(generate())
+    catalog = json.loads(fixture)
+    paid = catalog.pop("paid")
+    assert catalog == e.catalog()
+    monkeypatch.setattr(settings, "BILLING_ENABLED", True)
+    assert paid == [plan.model_dump() for plan in _catalog()]
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "100001", "secret-not-a-number"])

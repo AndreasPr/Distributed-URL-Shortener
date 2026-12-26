@@ -91,7 +91,6 @@ const pages = [
     href: "/app/settings/billing",
     label: "Billing & Invoices",
     icon: CreditCard,
-    soon: true,
   },
   { href: "/app/settings/audit", label: "Workspace audit", icon: ScrollText },
   { href: "/account", label: "Account", icon: UserRound },

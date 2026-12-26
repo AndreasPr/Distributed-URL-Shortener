@@ -87,7 +87,13 @@ def test_configuration(prefix, allow, broken, valid):
             assert loaded.STRIPE_MODE == mode
             assert (
                 loaded.BILLING_SUCCESS_URL
-                == loaded.PUBLIC_WEB_URL + "/settings#usage"
+                == loaded.PUBLIC_WEB_URL
+                + "/app/settings/billing?checkout=success"
+            )
+            assert (
+                loaded.BILLING_CANCEL_URL
+                == loaded.PUBLIC_WEB_URL
+                + "/app/settings/billing?checkout=cancel"
             )
         else:
             with pytest.raises(ValueError) as failure:

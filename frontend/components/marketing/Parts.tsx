@@ -141,7 +141,9 @@ export function FAQ({ pricing = false }: { pricing?: boolean }) {
         </h2>
         <p className="text-xs text-muted-foreground">
           {pricing
-            ? "Free is available today. Paid plans are still being planned."
+            ? process.env.NEXT_PUBLIC_BILLING_ENABLED === "true"
+              ? "Pro and Team offer monthly and yearly billing per workspace through Stripe Checkout."
+              : "Free is available today. Paid plans are still being planned."
             : "Common questions about link expiration, QR codes and API limits."}
         </p>
       </div>
@@ -151,7 +153,9 @@ export function FAQ({ pricing = false }: { pricing?: boolean }) {
             ? [
                 [
                   "Can I upgrade today?",
-                  "No. There is no checkout, subscription or annual billing. Planned tiers have no announced price.",
+                  process.env.NEXT_PUBLIC_BILLING_ENABLED === "true"
+                    ? "Yes. The workspace owner can check out through Stripe for Pro or Team and manage or cancel the subscription from Billing and Invoices. Stripe handles payment details. Relaymark never stores them."
+                    : "No. There is no checkout, subscription or annual billing. Planned tiers have no announced price.",
                 ],
                 ...items,
               ]

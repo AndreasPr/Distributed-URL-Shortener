@@ -79,5 +79,55 @@
       "enforced": false,
       "status": "planned"
     }
+  ],
+  "paid": [
+    {
+      "id": "pro",
+      "daily": 200,
+      "total": 5000,
+      "members": 10,
+      "api_keys": 10,
+      "bulk_rows": 1000,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 25,
+      "prices": [
+        {
+          "interval": "month",
+          "amount": 900,
+          "currency": "usd"
+        },
+        {
+          "interval": "year",
+          "amount": 9000,
+          "currency": "usd"
+        }
+      ]
+    },
+    {
+      "id": "team",
+      "daily": 1000,
+      "total": 50000,
+      "members": 50,
+      "api_keys": 50,
+      "bulk_rows": 5000,
+      "bulk_enabled": true,
+      "password_enabled": true,
+      "bio_pages": 1,
+      "bio_links": 50,
+      "prices": [
+        {
+          "interval": "month",
+          "amount": 2900,
+          "currency": "usd"
+        },
+        {
+          "interval": "year",
+          "amount": 29000,
+          "currency": "usd"
+        }
+      ]
+    }
   ]
 }

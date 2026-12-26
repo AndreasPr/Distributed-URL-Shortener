@@ -1,10 +1,13 @@
 'use client';
+import Link from "next/link";
+import {useWorkspaceIdentity} from './WorkspaceIdentity';
 import {useConsoleUsage} from './SidebarUsage';
 import {useDemoMode} from '../lib/auth/demo-route';
 import {meterPercent,resetText,declarationLabel} from '../lib/entitlements';
 import {originLabel} from '../lib/link-attribution';
 import {Button} from './ui/button';
 export function WorkspaceUsage(){
+ const owner=useWorkspaceIdentity()?.identity?.role==='owner';
  const demo=useDemoMode();
  const {data,failed,retry}=useConsoleUsage();
  const error=failed?'Workspace usage unavailable.':'';
@@ -12,6 +15,7 @@ export function WorkspaceUsage(){
  <h2 className="text-xl font-semibold">Workspace usage {demo&&<span>— Sample</span>}</h2>
  {error?<div role="alert">{error}<Button variant="outline" onClick={retry}>Retry usage</Button></div>:!data?<p className="screen-loading" role="status">Loading usage…</p>:<>
  <p>Plan: {data.plan.id} ({data.plan.status}). Daily limits apply to the caller across workspaces; keys use their owner’s allowance.</p>
+ {!demo&&owner&&process.env.NEXT_PUBLIC_BILLING_ENABLED==="true"&&<Link className="underline" href="/app/settings/billing">Upgrade</Link>}
  <div className="grid gap-4 sm:grid-cols-2">{data.meters.map(m=><article key={m.name} className="min-w-0 space-y-2 rounded-xl border bg-card p-4">
  <h3 className="font-semibold">{m.name.replaceAll('_',' ')}</h3><p>{m.used??'Unavailable'} / {m.limit} {m.unit}</p>
  {m.used!==null&&<div role="progressbar" aria-label={m.name.replaceAll('_',' ')} aria-valuemin={0} aria-valuemax={m.limit} aria-valuenow={Math.min(m.used,m.limit)} aria-valuetext={`${m.used} of ${m.limit}`} className="h-3 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{width:`${meterPercent(m.used,m.limit)}%`}} /></div>}
@@ -21,7 +25,7 @@ export function WorkspaceUsage(){
  <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
  {(['human','api','agent','unknown'] as const).map(via=><div className="rounded-lg bg-muted p-4" key={via}><dt>{originLabel(via)}</dt><dd className="text-2xl font-semibold tabular-nums">{data.attribution?.[via]}</dd></div>)}
  </dl></>}
- <h3 className="font-semibold">Future plans and limits</h3><div className="flex flex-wrap gap-3">{data.plans.filter(p=>p.status==='planned').map(p=><div key={p.id} className="rounded border p-3"><p className="capitalize">{p.id} — Planned</p><Button disabled>Billing is not available yet</Button></div>)}</div>
+ <h3 className="font-semibold">Future plans and limits</h3><div className="flex flex-wrap gap-3">{data.plans.filter(p=>p.status==='planned').map(p=><div key={p.id} className="rounded border p-3"><p className="capitalize">{p.id} — Planned</p>{(demo||process.env.NEXT_PUBLIC_BILLING_ENABLED!=="true")&&<Button disabled>Billing is not available yet</Button>}</div>)}</div>
  <ul>{data.declared.map(p=><li key={p.name}>{p.name.replaceAll('_',' ')} — {declarationLabel(p)}</li>)}</ul>
  </>}
  </section>;
