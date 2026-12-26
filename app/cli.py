@@ -135,13 +135,38 @@ def main() -> None:
     bio.add_argument("action", choices=["disable", "enable"])
     bio.add_argument("--handle", required=True)
     billing = sub.add_parser("billing")
-    billing.add_argument("action", choices=["verify"])
+    billing.add_argument("action", choices=["verify", "reconcile"])
+    billing.add_argument("--workspace", type=UUID)
     billing.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.command == "billing":
+        from sqlalchemy.exc import SQLAlchemyError
+
         from app.services.billing.stripe_client import BillingError
         from app.services.billing.stripe_client import verify
+        from app.services.billing.webhook import reconcile
 
+        if args.action == "reconcile":
+            if SessionLocal is None:
+                parser.error("Database not configured")
+            try:
+                with SessionLocal() as db:
+                    reconcile(
+                        db,
+                        str(args.workspace) if args.workspace else None,
+                        dry_run=args.dry_run,
+                    )
+            except (
+                BillingError,
+                SQLAlchemyError,
+                ValueError,
+                ConnectionError,
+                TimeoutError,
+            ):
+                parser.error("Billing reconciliation failed")
+            return
+        if args.workspace:
+            parser.error("Workspace applies to reconcile only")
         try:
             if not verify(dry_run=args.dry_run):
                 parser.error("Price verification failed")

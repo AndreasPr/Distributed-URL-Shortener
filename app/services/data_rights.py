@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.cache.redis_client import invalidate_cache
 from app.models.analytics import Analytics
 from app.models.api_key import APIKey
+from app.models.billing import StripeEvent
 from app.models.identity import ANONYMOUS_WORKSPACE_ID
 from app.models.identity import User
 from app.models.identity import Workspace
@@ -294,6 +295,17 @@ def purge_due(db: Session) -> int:
             AuditLog.created_at < utcnow() - timedelta(days=90)
         )
     )
+    # Keep pending receipts recoverable regardless of their age.
+    receipts = (
+        select(StripeEvent.event_id)
+        .where(
+            StripeEvent.received_at < utcnow() - timedelta(days=90),
+            StripeEvent.processed_at.is_not(None),
+        )
+        .order_by(StripeEvent.received_at, StripeEvent.event_id)
+        .limit(100)
+    )
+    db.execute(delete(StripeEvent).where(StripeEvent.event_id.in_(receipts)))
     # Same existing 90-day audit cutoff, above the immutable 30-day DB floor.
     # A bounded batch excludes every flag's latest event, including old ones.
     latest = select(func.max(FeatureFlagEvent.id)).group_by(

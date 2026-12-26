@@ -245,3 +245,42 @@ redirect_limits_errors = _suppressed_errors.labels("redirect_limits")
 activity_signals_errors = _suppressed_errors.labels("activity_signals")
 bio_views_errors = _suppressed_errors.labels("bio_views")
 redis_usage_errors = _suppressed_errors.labels("redis_usage")
+
+
+WEBHOOK_TYPES = (
+    "checkout.session.completed",
+    "customer.subscription.created",
+    "customer.subscription.updated",
+    "customer.subscription.deleted",
+    "invoice.paid",
+    "invoice.payment_failed",
+)
+WEBHOOK_OUTCOMES = (
+    "changed",
+    "unchanged",
+    "duplicate",
+    "ignored",
+    "mode_mismatch",
+    "unknown_customer",
+    "rejected_mismatch",
+    "rejected_unknown_price",
+    "invalid",
+    "disabled",
+    "unavailable",
+    "error",
+)
+_webhook_events = Counter(
+    "billing_webhook_events_total",
+    "Stripe deliveries by supported event category and processing outcome.",
+    ("event_type", "outcome"),
+)
+_webhook_counts = {
+    (kind, result): _webhook_events.labels(kind, result)
+    for kind in (*WEBHOOK_TYPES, "other")
+    for result in WEBHOOK_OUTCOMES
+}
+
+
+def count_webhook(kind: str, result: str) -> None:
+    """Increment only prebound local series, even for unknown event types."""
+    _webhook_counts[kind if kind in WEBHOOK_TYPES else "other", result].inc()

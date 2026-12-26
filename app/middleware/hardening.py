@@ -82,6 +82,11 @@ class BodyLimitMiddleware:
             in {"/urls/bulk", "/urls/bulk/validate"}
             else self.limit
         )
+        if (
+            scope.get("path") == "/webhooks/stripe"
+            and scope.get("method") == "POST"
+        ):
+            limit = 256 * 1024
         # Check actual bytes too: Content-Length is untrusted and can be absent.
         body = bytearray()
         try:

@@ -13,9 +13,9 @@ import time
 
 from fastapi import FastAPI
 from prometheus_client import start_http_server
-from starlette.middleware.cors import CORSMiddleware
 
 from app.api import billing
+from app.api import stripe_webhook
 from app.api.dev_auth import router as dev_auth_router
 from app.api.routes import router
 from app.api.trust import router as trust_router
@@ -101,7 +101,7 @@ app.add_middleware(BodyLimitMiddleware, limit=settings.MAX_REQUEST_BODY_BYTES)
 app.add_middleware(ReliabilityControls)
 
 app.add_middleware(
-    CORSMiddleware,
+    stripe_webhook.BrowserCORS,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -167,6 +167,7 @@ async def _on_startup() -> None:
 app.include_router(dev_auth_router)
 app.include_router(workspaces_router)
 app.include_router(billing.router)
+app.include_router(stripe_webhook.router)
 app.add_middleware(billing.BillingNoStore)
 app.include_router(trust_router)
 app.include_router(router)

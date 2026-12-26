@@ -154,6 +154,18 @@ def compare_billing(before: dict, after: dict) -> None:
         raise ValueError("Unexpected billing contract")
 
 
+# The signed receiver consumes a reserved path without adding schemas.
+def compare_webhook(before: dict, after: dict) -> None:
+    """Accept the pinned Stripe operation alone."""
+    current = json.loads(json.dumps(after))
+    operation = current["paths"].pop("/webhooks/stripe")
+    digest = hashlib.sha256(json.dumps(operation).encode()).hexdigest()
+    if digest != (
+        "fe1f2664b432546c899ec2673ba242af8eb1a7179733ee1deb9d72efbe7d700b"
+    ) or json.dumps(current) != json.dumps(before):
+        raise ValueError("Unexpected webhook contract")
+
+
 def main() -> int:
     """Print the allowed changes or fail without dumping either document."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -165,10 +177,15 @@ def main() -> int:
         action="store_true",
         help="Permit only the pinned billing API additions",
     )
+    parser.add_argument("--allow-stripe-webhook", action="store_true")
     args = parser.parse_args()
     try:
         before = json.loads(args.before.read_bytes())
         after = json.loads(args.after.read_bytes())
+        if args.allow_stripe_webhook:
+            compare_webhook(before, after)
+            print("PASS: POST /webhooks/stripe only, no schema changes")
+            return 0
         if args.allow_billing_api:
             compare_billing(before, after)
             print(

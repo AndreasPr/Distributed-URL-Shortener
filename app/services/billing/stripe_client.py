@@ -24,6 +24,10 @@ class BillingError(RuntimeError):
     """Report a sanitized configuration or provider refusal."""
 
 
+class SubscriptionMissing(BillingError):
+    """Distinguish a deleted subscription from other request failures."""
+
+
 class BillingMisconfigured(BillingError):
     """Signal invalid credentials or local configuration."""
 
@@ -89,8 +93,11 @@ def _request(operation: Callable[P, Payload]) -> Callable[P, Payload]:
             return operation(*args, **kwargs)
         except (stripe.AuthenticationError, stripe.PermissionError):
             error = BillingMisconfigured("Billing configuration rejected")
-        except stripe.InvalidRequestError:
-            error = BillingError("Billing request rejected")
+        except stripe.InvalidRequestError as exc:
+            if exc.code == "resource_missing" and exc.http_status == 404:
+                error = SubscriptionMissing("Missing resource")
+            else:
+                error = BillingError("Billing request rejected")
         except (
             TimeoutError,
             ConnectionError,

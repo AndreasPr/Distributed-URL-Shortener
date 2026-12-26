@@ -1,8 +1,8 @@
 # Stripe test-mode owner checklist
 
 Leave billing disabled until the backend environment is complete. The
-workspace API supports checkout. Webhook processing and payment UI remain
-future work. Keep billing off until reconciliation is ready.
+workspace API and webhook receiver support test-mode verification. The
+payment UI is still pending. Leave live billing disabled.
 
 1. Create or sign into the Stripe Dashboard. Select a sandbox or test mode
    and confirm the test environment indicator before creating any objects.
@@ -18,10 +18,9 @@ future work. Keep billing off until reconciliation is ready.
 5. In **Developers → API keys**, use a test credential for this environment.
    Keep it in a private secret manager. A restricted credential needs
    price read permission for verification. A signing secret belongs to a
-   specific event destination under **Workbench → Webhooks**. No receiver
-   exists here yet. If there is no matching test signing secret, leave
-   billing disabled until the webhook setup step. Do not invent one or
-   point Stripe at a nonexistent endpoint.
+   specific event destination under **Workbench → Webhooks**. Follow the
+   [webhook instructions](#webhook) to get a real test signing secret
+   before enabling billing.
 6. In **Render → API service → Environment**, add the backend variables
    using [Render's environment editor](https://render.com/docs/configure-environment-variables).
    Set the credential and signing secret privately, add the four price
@@ -114,3 +113,81 @@ Omit starting_after on the first page. Limit defaults to 12 and accepts
 1 through 24. Read items and use next_cursor as starting_after while
 has_more is true. Without a customer, invoices returns an empty page.
 See [ADR 0072](adr/0072-billing-api.md) for errors and limits.
+
+## Webhook
+
+Use a Stripe sandbox or test mode throughout. Replace the placeholder from
+12.1 verification. The API key and webhook signing secret are different.
+Keep the signing secret only in the ignored local root `.env` for a local
+listener or in Render's API environment for a hosted destination. Never put
+either in frontend variables, source, support messages, logs or command
+arguments. The two secrets are specific to their respective destinations.
+
+### Local listener
+
+1. In a private terminal run `stripe login` and confirm the intended test
+   account. Start `stripe listen --forward-to localhost:8000/webhooks/stripe`.
+2. Leave the listener running. Copy its printed signing secret (prefix
+   `whsec_`) privately into `STRIPE_WEBHOOK_SECRET` in the root `.env`.
+3. Complete the test credentials, four prices and return URLs above. Keep
+   `STRIPE_ALLOW_LIVE=false`. Only when ready, set `BILLING_ENABLED=true`
+   in the local test environment. Start the backend with these variables
+   loaded and a disposable migrated local database. The stock Compose API
+   environment does not forward billing variables automatically. For a
+   host-run API with the local database and Redis URLs already configured,
+   use `.venv/bin/python -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8000`.
+   Only one server may bind port 8000. Check that the backend is in test
+   mode with the configuration-only CLI check in the same environment.
+4. In another terminal run `stripe trigger customer.subscription.created`.
+   Expect HTTP 200 in the listener for the signed delivery. The generated
+   customer normally has no Relaymark mapping, so unknown_customer is
+   expected. This smoke test establishes transport and signature handling
+   only. Verify transitions with the offline suite.
+5. When finished, stop forwarding and disable local billing unless needed
+   for continued test-mode verification.
+
+### Hosted test destination
+
+1. Deploy the receiver and confirm the API origin. In Stripe select the
+   intended test environment. Open **Workbench → Webhooks → Create an
+   event destination**. Choose **Your account**, **Snapshot** and the API
+   version used by the backend.
+2. Select exactly these six event types.
+
+   - `checkout.session.completed`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `invoice.paid`
+   - `invoice.payment_failed`
+
+3. Choose **Continue → Webhook endpoint → Continue**. Enter
+   `https://<render-api-host>/webhooks/stripe` and create the destination.
+4. Open that destination's settings and choose **Reveal secret** under
+   **Signing secret**. In Render open **API service → Environment** and
+   privately set `STRIPE_WEBHOOK_SECRET` to that destination's value.
+   Complete the test configuration before enabling test billing and
+   redeploying. Keep live authorization off.
+5. Check **Event deliveries** for the result. Investigate recurring
+   failures using [ADR 0073](adr/0073-stripe-webhook.md). A 200 also
+   acknowledges duplicates, ignored events and rejected associations.
+
+See Stripe's [webhook setup](https://docs.stripe.com/webhooks) and
+[signature troubleshooting](https://docs.stripe.com/webhooks/signature).
+
+### Operator recovery
+
+Only run these commands in a trusted operator environment. Even dry runs
+read Stripe. Start with a preview of one known subscription.
+
+```sh
+python -m app.cli billing reconcile --workspace <workspace-uuid> --dry-run
+python -m app.cli billing reconcile --dry-run
+```
+
+Replace the bracketed argument before running. Review the outcome and
+effective tier, including any expired grace window. Remove `--dry-run`
+only to apply verified changes. Each workspace commits separately. The
+command covers stored subscriptions only. Investigate missing mappings
+before resending missed events. The existing account purge also retires
+old completed receipts. Never run that broader job as a webhook smoke test.
