@@ -28,16 +28,16 @@ from starlette.types import Send
 from app.observability.export_health import sdk_disabled
 from app.observability.sampling import record_error
 
-# Five of ten billing slots are registered, including Stripe delivery.
+# Six of ten billing slots are registered, including owner sync.
 # Unassigned slots never become runtime labels.
 BILLING_TEMPLATES = tuple(
     "/workspaces/{workspace_id}/billing/" + name
-    for name in ("checkout", "portal", "summary", "invoices")
+    for name in ("checkout", "portal", "summary", "invoices", "sync")
 )
 BILLING_TEMPLATES += ("/webhooks/stripe",)
 RESERVED_BILLING_TEMPLATES: tuple[str, ...] = ()
-UNASSIGNED_BILLING_SLOTS = 5
-MAX_ROUTES = 53
+UNASSIGNED_BILLING_SLOTS = 4
+MAX_ROUTES = 54
 _ROUTE_VALUES = (
     MAX_ROUTES + len(RESERVED_BILLING_TEMPLATES) + UNASSIGNED_BILLING_SLOTS + 1
 )
@@ -191,7 +191,7 @@ class CloudRequestMetrics:
     """Measure HTTP outcomes even when routing or handling fails.
 
     Keep timing and status local to each ASGI invocation. The budget allows
-    53 registered templates, five reservations and other. The bound includes
+    54 registered templates, four reservations and other. The bound includes
     32 fixed series and totals 740 per resource.
 
     Attributes:

@@ -43,6 +43,13 @@ def test_response_contract():
     # Baseline from master 4b71939. Review field-level changes before updating.
     # Preserve the original pin and review billing responses independently.
     contract = response_contract()
+    # Owner sync consumes slot six without changing earlier contracts.
+    sync = contract.pop("POST /workspaces/{workspace_id}/billing/sync")
+    assert hashlib.sha256(
+        json.dumps(sync, sort_keys=True).encode()
+    ).hexdigest() == (
+        "4b33fb9748349c061cde74e679911ac2d971f6a4a232a34153993a68d99e386c"
+    )
     # Pin the fifth billing route separately to preserve both prior hashes.
     delivery = contract.pop("POST /webhooks/stripe")
     digest = hashlib.sha256(json.dumps(delivery, sort_keys=True).encode())
@@ -204,3 +211,22 @@ def test_webhook_contract():
     after["paths"]["/webhooks/stripe"]["post"]["security"] = []
     with pytest.raises(ValueError):
         openapi_diff.compare_webhook(before, after)
+
+
+def test_sync_contract():
+    before = copy.deepcopy(app.openapi())
+    path = "/workspaces/{workspace_id}/billing/sync"
+    del before["paths"][path]
+    after = copy.deepcopy(app.openapi())
+    openapi_diff.compare_sync(before, after)
+    op = after["paths"][path]["post"]
+    assert "requestBody" not in op
+    assert (
+        op["responses"]
+        == after["paths"][path.removesuffix("sync") + "summary"]["get"][
+            "responses"
+        ]
+    )
+    op["security"] = []
+    with pytest.raises(ValueError):
+        openapi_diff.compare_sync(before, after)

@@ -28,7 +28,13 @@ from app.services import entitlements
 from app.services.billing import console
 from app.services.billing import stripe_client
 
-LIMITS = {"checkout": 10, "portal": 10, "invoices": 60, "summary": 120}
+LIMITS = {
+    "sync": 10,
+    "checkout": 10,
+    "portal": 10,
+    "invoices": 60,
+    "summary": 120,
+}
 NOW = datetime(2026, 1, 1)
 
 
@@ -127,7 +133,7 @@ def test_access(api, op, role):
     else:
         api.role = role
         if role == "owner":
-            expected = 409 if op == "portal" else 200
+            expected = 409 if op in ("portal", "sync") else 200
         elif role == "admin" and op == "summary":
             expected = 200
     assert api.send(op, target).status_code == expected
@@ -140,7 +146,7 @@ def test_disabled(api, monkeypatch):
     assert api.send("summary").json() == dict(
         enabled=False, plan="free", effective_plan="free"
     )
-    for op in ("checkout", "portal", "invoices"):
+    for op in ("checkout", "portal", "invoices", "sync"):
         response = api.send(op)
         assert response.status_code == 503
         assert response.json()["detail"]["code"] == "billing_not_enabled"
@@ -387,3 +393,168 @@ def test_checkout_rejects_overrides(api):
 def test_bearer_only_contract(api):
     for path in api.app.openapi()["paths"].values():
         assert next(iter(path.values()))["security"] == [{"HTTPBearer": []}]
+
+
+@pytest.fixture
+def mapped(api):
+    customer = uuid4().hex
+    api.db.add(BillingCustomer(workspace_id=W, stripe_customer_id=customer))
+    api.db.commit()
+    api.customer = customer
+    api.fetch = api.provider.list_subscriptions
+    api.fetch.return_value = {"data": []}
+    return api
+
+
+def subscription(api, status="active", created=100, **extra):
+    return dict(
+        dict(
+            customer=api.customer,
+            id="sub_" + uuid4().hex,
+            created=created,
+            status=status,
+            livemode=False,
+            current_period_end=1900000000,
+            items={"data": [{"price": settings.STRIPE_PRICE_PRO_MONTHLY}]},
+        ),
+        **extra,
+    )
+
+
+def test_sync_without_customer(api):
+    r = api.send("sync")
+    assert (
+        r.status_code == 409
+        and r.json()["detail"]["code"] == "billing_no_customer"
+    )
+    assert not api.provider.mock_calls
+
+
+def test_sync_empty_preserves_plan(mapped):
+    api = mapped
+    api.db.get(Workspace, W).plan = "team"
+    api.db.commit()
+    original = api.send("summary").json()
+    assert api.send("sync").json() == original
+    assert original["effective_plan"] == "team"
+    assert api.db.query(AuditLog).count() == 0
+
+
+@pytest.mark.parametrize(
+    "older,newer,choice",
+    [
+        ("active", "canceled", 0),
+        ("canceled", "past_due", 1),
+        ("trialing", "active", 1),
+        ("active", "past_due", 1),
+        ("past_due", "unpaid", 0),
+        ("canceled", "incomplete_expired", 1),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_sync_priority(mapped, older, newer, choice, reverse):
+    rows = [subscription(mapped, older, 100), subscription(mapped, newer, 200)]
+    mapped.fetch.return_value = {"data": rows[::-1] if reverse else rows}
+    r = mapped.send("sync")
+    assert r.status_code == 200
+    assert r.json() == mapped.send("summary").json()
+    assert (
+        mapped.db.get(BillingSubscription, W).stripe_subscription_id
+        == rows[choice]["id"]
+    )
+
+
+def test_sync_missed_checkout_and_replay(mapped, caplog):
+    api = mapped
+    caplog.set_level(logging.DEBUG)
+    private = uuid4().hex
+    row = subscription(api, metadata={"secret": private})
+    assert api.db.get(BillingSubscription, W) is None
+    api.fetch.return_value = {"data": [row]}
+    response = api.send("sync")
+    api.fetch.assert_called_once_with(api.customer, 100)
+    assert response.status_code == 200
+    assert response.json()["effective_plan"] == "pro"
+    assert (
+        response.json() == api.send("summary").json() == api.send("sync").json()
+    )
+    audits = api.db.query(AuditLog).all()
+    assert sorted(a.action for a in audits) == [
+        "billing.subscription_changed",
+        "billing.sync_requested",
+    ]
+    request = next(a for a in audits if a.action == "billing.sync_requested")
+    assert (request.actor_id, request.workspace_id) == (api.actor, W)
+    assert request.details == {} and request.target is None
+    for value in (
+        private,
+        row["id"],
+        api.customer,
+        settings.STRIPE_PRICE_PRO_MONTHLY,
+        api.actor,
+        W,
+    ):
+        assert value not in caplog.text + response.text
+
+
+def test_sync_unknown_price(mapped):
+    mapped.fetch.return_value = {
+        "data": [subscription(mapped, items={"data": [{"price": uuid4().hex}]})]
+    }
+    original = mapped.send("summary").json()
+    assert mapped.send("sync").json() == original
+    assert mapped.db.get(BillingSubscription, W) is None
+    assert mapped.db.query(AuditLog).one().action == "billing.unknown_price"
+
+
+def test_sync_racing_update_wins(mapped):
+    from app.services.billing import state
+
+    def fetch(customer, limit):
+        assert not mapped.db.in_transaction()
+        state.apply_subscription(mapped.db, W, subscription(mapped, "trialing"))
+        mapped.db.commit()
+        return {"data": [subscription(mapped, "canceled")]}
+
+    mapped.fetch.side_effect = fetch
+    assert mapped.send("sync").json()["status"] == "trialing"
+    assert (
+        mapped.db.query(AuditLog).one().action == "billing.subscription_changed"
+    )
+
+
+@pytest.mark.parametrize(
+    "reason", ["foreign", "malformed", "partial", "timeout"]
+)
+def test_sync_provider_failure(mapped, reason, caplog):
+    marker = uuid4().hex
+    if reason == "timeout":
+        mapped.fetch.side_effect = TimeoutError(marker)
+    elif reason == "partial":
+        mapped.fetch.return_value = {"data": [], "has_more": True}
+    else:
+        field = "customer" if reason == "foreign" else "status"
+        mapped.fetch.return_value = {
+            "data": [subscription(mapped, **{field: marker})]
+        }
+    r = mapped.send("sync")
+    assert r.status_code == (503 if reason == "timeout" else 502)
+    assert marker not in caplog.text + r.text
+    assert mapped.db.query(AuditLog).count() == 0
+
+
+def test_sync_sdk_lists_every_status(mapped, monkeypatch):
+    sdk = Mock()
+    monkeypatch.setattr(stripe, "StripeClient", sdk)
+    listing = sdk.return_value.v1.subscriptions.list
+    row = subscription(mapped)
+    item = Mock()
+    item.to_dict.return_value = row
+    listing.return_value.auto_paging_iter.return_value = iter([item])
+    result = stripe_client.StripeGateway().list_subscriptions(
+        mapped.customer, 100
+    )
+    assert result == {"data": [row]}
+    listing.assert_called_once_with(
+        {"customer": mapped.customer, "status": "all", "limit": 100}
+    )

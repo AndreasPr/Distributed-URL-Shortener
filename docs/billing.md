@@ -191,3 +191,30 @@ only to apply verified changes. Each workspace commits separately. The
 command covers stored subscriptions only. Investigate missing mappings
 before resending missed events. The existing account purge also retires
 old completed receipts. Never run that broader job as a webhook smoke test.
+
+## Owner subscription sync
+
+After checkout, a verified workspace owner can refresh a delayed or missed
+payment update. Send a human session and the selected workspace. Omit the
+body, including plan, customer, subscription and price identifiers.
+
+```http
+POST /workspaces/{workspace_id}/billing/sync
+Authorization: Bearer <session>
+X-Workspace-ID: <workspace_id>
+```
+
+A 200 response has the same fields as GET summary and uses no-store.
+Read effective_plan to decide current access. A successful refresh can
+still show Free if Stripe has no subscription or the price is unknown.
+Use GET summary for routine reads. Sync has independent limits of ten
+requests per hour per user and per workspace. Respect Retry-After on 429.
+
+**Operator note.** For a mapped customer with a missing first subscription,
+ask the verified owner to sync once. A 409 billing_no_customer requires
+checking the original checkout and customer association. For a 200 with
+unexpected access, inspect the latest subscription status, grace window,
+and billing.unknown_price audit before checking the configured price
+mapping. A 503 billing_not_enabled means billing is switched off.
+Use reconcile for existing subscription records. Never grant an operator
+comp as a substitute for verifying a purchase. See [ADR 0074](adr/0074-billing-sync.md).

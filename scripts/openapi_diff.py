@@ -4,6 +4,8 @@ Export app.openapi() as JSON in each checkout. Pass the original export
 first and the candidate second. Field and array order remain significant.
 Use --allow-operation-descriptions for handler documentation. Nested
 request and response descriptions still participate in the comparison.
+Use --allow-billing-sync for POST /workspaces/{workspace_id}/billing/sync
+alone. It reuses BillingSummary and adds no component.
 """
 
 import argparse
@@ -166,6 +168,17 @@ def compare_webhook(before: dict, after: dict) -> None:
         raise ValueError("Unexpected webhook contract")
 
 
+def compare_sync(before: dict, after: dict) -> None:
+    """Allow only the pinned owner sync operation on the previous contract."""
+    current = json.loads(json.dumps(after))
+    operation = current["paths"].pop("/workspaces/{workspace_id}/billing/sync")
+    digest = hashlib.sha256(json.dumps(operation).encode()).hexdigest()
+    if digest != (
+        "a1c447f7a37731493f6360c205e9b4fe86f377f7d8644cced6739b003946eb24"
+    ) or json.dumps(current) != json.dumps(before):
+        raise ValueError("Unexpected sync contract")
+
+
 def main() -> int:
     """Print the allowed changes or fail without dumping either document."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -178,10 +191,18 @@ def main() -> int:
         help="Permit only the pinned billing API additions",
     )
     parser.add_argument("--allow-stripe-webhook", action="store_true")
+    parser.add_argument("--allow-billing-sync", action="store_true")
     args = parser.parse_args()
     try:
         before = json.loads(args.before.read_bytes())
         after = json.loads(args.after.read_bytes())
+        if args.allow_billing_sync:
+            compare_sync(before, after)
+            print(
+                "PASS: POST /workspaces/{workspace_id}/billing/sync only, "
+                "no schema changes"
+            )
+            return 0
         if args.allow_stripe_webhook:
             compare_webhook(before, after)
             print("PASS: POST /webhooks/stripe only, no schema changes")

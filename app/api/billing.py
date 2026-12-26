@@ -188,9 +188,13 @@ def access(
         request,
         user.user_id,
         user.workspace_id,
-        {"summary": 120, "invoices": 60, "checkout": 10, "portal": 10}[
-            operation
-        ],
+        {
+            "summary": 120,
+            "invoices": 60,
+            "checkout": 10,
+            "sync": 10,
+            "portal": 10,
+        }[operation],
     )
     tenant = workspaces.workspace_for(
         db, user, workspace_id, lock=operation == "checkout"
@@ -226,6 +230,12 @@ def checkout(
     Returns:
         Hosted checkout destination.
     """
+    owner = _verified_owner(db, scope)
+    return console.checkout(db, scope.workspace, owner, body, client)
+
+
+def _verified_owner(db: Session, scope: Access) -> identity.User:
+    """Check that the session owner is still active and verified."""
     owner = db.get(identity.User, scope.actor)
     if (
         owner is None
@@ -234,7 +244,36 @@ def checkout(
         or owner.suspended_at
     ):
         raise HTTPException(403, "Verified owner required")
-    return console.checkout(db, scope.workspace, owner, body, client)
+    return owner
+
+
+@router.post(
+    "/sync",
+    response_model=schema.BillingSummary,
+    response_model_exclude_unset=True,
+)
+def sync(
+    scope: Access = Depends(access),
+    db: Session = Depends(database.get_db),
+    client: stripe_client.BillingClient = Depends(gateway),
+) -> schema.BillingSummary:
+    """Refresh the workspace subscription and return its billing summary.
+
+    A verified owner can request a refresh after checkout if payment
+    changes have not yet appeared.
+
+    \f
+
+    Args:
+        scope: Selected workspace and authorized owner.
+        db: Request session for the two short transactions.
+        client: Provider adapter.
+
+    Returns:
+        The same plan and access fields as the summary endpoint.
+    """
+    _verified_owner(db, scope)
+    return console.sync(db, scope.workspace.id, scope.actor, client)
 
 
 @router.post("/portal", response_model=schema.BillingURL)
