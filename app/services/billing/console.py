@@ -1,7 +1,7 @@
 """Project local workspace entitlements and Stripe invoices for the console.
 
-The API authorizes the workspace before calling these operations. Only the
-two session creators commit audit rows. No operation activates a paid tier.
+The API authorizes the workspace before calling these operations. Sync
+uses the same verified subscription transition as webhook delivery.
 """
 
 from dataclasses import asdict
@@ -25,6 +25,7 @@ from app.models import identity
 from app.models import trust
 from app.schemas import billing as schema
 from app.services import entitlements
+from app.services.billing import state
 from app.services.billing import stripe_client as provider
 
 
@@ -303,3 +304,92 @@ def invoices(
     return schema.InvoicePage(
         items=items, has_more=more, next_cursor=items[-1].id if more else None
     )
+
+
+def _choose(page: provider.Payload, customer: str) -> provider.Payload | None:
+    """Rank eligible contracts first, preserving provider order on ties."""
+    rows = page.get("data")
+    if not isinstance(rows, list) or page.get("has_more"):
+        raise provider.BillingError("Incomplete subscription list")
+    best = None
+    rank = (False, -1)
+    for row in rows:
+        if not isinstance(row, dict) or row.get("customer") != customer:
+            raise provider.BillingError("Invalid subscription association")
+        created = row.get("created")
+        status = row.get("status")
+        if (
+            type(created) is not int
+            or created < 0
+            or not isinstance(status, str)
+        ):
+            raise provider.BillingError("Invalid subscription data")
+        priority = (status in {"active", "trialing", "past_due"}, created)
+        if priority > rank:
+            rank = priority
+            best = row
+    return best
+
+
+def sync(
+    db: Session, workspace_id: str, actor: str, client: provider.BillingClient
+) -> schema.BillingSummary:
+    """Repair a missed delivery without holding a transaction across Stripe.
+
+    Args:
+        db: Owner request session. Commits the read phase before network I/O.
+        workspace_id: Authorized tenant with a customer mapping.
+        actor: Verified human requesting the refresh.
+        client: Provider transport or offline test double.
+
+    Returns:
+        Local summary after applying current terms. A racing local update
+        wins over the in-flight snapshot.
+
+    Raises:
+        HTTPException: Checkout has not yet created a customer.
+        BillingError: Provider failure, malformed terms or mapping change.
+    """
+    mapping = db.get(billing.BillingCustomer, workspace_id)
+    if mapping is None:
+        raise _conflict("billing_no_customer", "No billing customer exists.")
+    customer = mapping.stripe_customer_id
+    version = select(billing.BillingSubscription.updated_at).where(
+        billing.BillingSubscription.workspace_id == workspace_id
+    )
+    before = db.scalar(version)
+    db.commit()
+
+    selected = _choose(client.list_subscriptions(customer, 100), customer)
+
+    tenant = db.execute(
+        select(identity.Workspace)
+        .where(identity.Workspace.id == workspace_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
+    current = db.get(
+        billing.BillingCustomer, workspace_id, populate_existing=True
+    )
+    if current is None or current.stripe_customer_id != customer:
+        raise provider.BillingUnavailable("Customer mapping changed")
+    # A webhook or a second sync may have committed during pagination.
+    if selected is not None and before == db.scalar(version):
+        try:
+            outcome = state.apply_subscription(db, workspace_id, selected)
+        except ValueError:
+            raise provider.BillingError(
+                "Invalid subscription snapshot"
+            ) from None
+        if outcome == "changed":
+            db.add(
+                trust.AuditLog(
+                    workspace_id=workspace_id,
+                    actor_id=actor,
+                    action="billing.sync_requested",
+                    details={},
+                )
+            )
+    result = summary(db, tenant)
+    db.commit()
+    return result

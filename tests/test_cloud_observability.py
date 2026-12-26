@@ -600,14 +600,15 @@ def test_all_registered_templates_fit_before_sorted_truncation():
 
 def _check_allowance(templates):
     reserved = set(cm.RESERVED_BILLING_TEMPLATES)
-    # Stripe delivery consumes the fifth slot. Five stay unnamed.
-    assert len(set(cm.BILLING_TEMPLATES)) == 5
+    # Owner sync consumes slot six. Four stay unnamed, preserving 740.
+    assert len(set(cm.BILLING_TEMPLATES)) == 6
+    assert "/workspaces/{workspace_id}/billing/sync" in cm.BILLING_TEMPLATES
     assert set(cm.BILLING_TEMPLATES) <= templates
     assert "/webhooks/stripe" in templates
     assert not reserved
-    assert 5 + len(reserved) + cm.UNASSIGNED_BILLING_SLOTS == 10
+    assert 6 + len(reserved) + cm.UNASSIGNED_BILLING_SLOTS == 10
     assert not templates & reserved, "Remove implemented reservations"
-    assert len(templates) == cm.MAX_ROUTES == 53, (
+    assert len(templates) == cm.MAX_ROUTES == 54, (
         "Unreserved route change: consume a reservation and update the "
         f"allowance test (registered={len(templates)}, limit={cm.MAX_ROUTES})"
     )

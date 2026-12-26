@@ -64,6 +64,10 @@ class BillingClient(Protocol):
         """Fetch the current subscription for reconciliation."""
         ...
 
+    def list_subscriptions(self, customer: str, limit: int) -> Payload:
+        """Read every customer subscription in pages of at most limit rows."""
+        ...
+
     def list_invoices(
         self, customer: str, limit: int, starting_after: str | None = None
     ) -> Payload:
@@ -203,6 +207,22 @@ class StripeGateway:
     def retrieve_subscription(self, identifier: str) -> Payload:
         """Fetch current state without caching the provider response."""
         return self._api.subscriptions.retrieve(identifier).to_dict()
+
+    @_request
+    def list_subscriptions(self, customer: str, limit: int) -> Payload:
+        """Include canceled contracts and follow pages before returning.
+
+        Args:
+            customer: Server-side mapping for the selected workspace.
+            limit: Page size. An older active plan may be on another page.
+
+        Returns:
+            Complete subscription list for selection by the billing service.
+        """
+        page = self._api.subscriptions.list(
+            {"customer": customer, "status": "all", "limit": limit}
+        )
+        return {"data": [item.to_dict() for item in page.auto_paging_iter()]}
 
     @_request
     def list_invoices(
