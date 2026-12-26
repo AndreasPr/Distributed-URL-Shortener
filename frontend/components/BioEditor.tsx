@@ -1,4 +1,5 @@
 'use client';
+import {UpgradePrompt} from './PlanLimitHint';
 import {useEffect,useState,useRef} from 'react';
 import {apiClient,isDemoRoute} from '../lib/api';
 import {type BioInput,type BioPage,bioThemes,validBioText,validBioHandle} from '../lib/bio';
@@ -96,7 +97,7 @@ export default function BioEditor(){
         )}
         {error && (
           <p role="alert">
-            {error}{" "}
+            {error}{" "}<UpgradePrompt message={error}/>
             <a
               href={demo ? "/demo/settings" : "/settings"}
               className="underline"

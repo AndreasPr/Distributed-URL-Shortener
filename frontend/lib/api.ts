@@ -129,6 +129,60 @@ export interface ProgrammaticKey {
   scopes: string[];
   revoked_at: string | null;
 }
+export type BillingInterval = "month" | "year";
+export type Tier = "pro" | "team";
+export interface PaidPlan {
+  id: Tier;
+  daily: number;
+  total: number;
+  members: number;
+  api_keys: number;
+  bulk_rows: number;
+  bulk_enabled: boolean;
+  password_enabled: boolean;
+  bio_pages: number;
+  bio_links: number;
+  prices: { interval: BillingInterval; amount: number; currency: "usd" }[];
+}
+export interface BillingSummary {
+  enabled: boolean;
+  plan: string;
+  effective_plan: string;
+  mode?: "test" | "live" | null;
+  status?: string | null;
+  interval?: BillingInterval | null;
+  current_period_end?: string | null;
+  cancel_at_period_end?: boolean | null;
+  past_due_since?: string | null;
+  grace_ends_at?: string | null;
+  plans?: PaidPlan[] | null;
+  has_customer?: boolean | null;
+}
+export interface InvoicePage {
+  items: {
+    id: string;
+    number: string | null;
+    status: string | null;
+    created: number;
+    currency: string;
+    amount_due: number;
+    amount_paid: number;
+    hosted_invoice_url: string | null;
+    invoice_pdf: string | null;
+  }[];
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+const billingErrors = new Map([
+  ["billing_not_enabled", "Billing is not enabled on this deployment."],
+  ["billing_already_subscribed", "Already subscribed. Manage your plan in Stripe."],
+  ["billing_no_customer", "No billing account yet. Start checkout first."],
+  ["billing_unavailable", "Billing is temporarily unavailable. Try again later."],
+  ["billing_misconfigured", "Billing setup is incomplete. Contact support."],
+  ["billing_request_failed", "Billing request failed. Try again."],
+]);
+
 export class APIClient {
   private apiKey = "";
   private bearerToken = "";
@@ -219,6 +273,12 @@ export class APIClient {
         throw new Error("Your session expired. Please sign in again.");
       }
       const body = await response.json().catch(() => null);
+      if (path.includes("/billing/")) {
+        const message = response.status === 429
+          ? "Too many billing requests. Try again later."
+          : billingErrors.get(body?.detail?.code);
+        if (message) throw new APIError(message, response.status);
+      }
       if (path === '/urls/bulk' || path === '/urls/bulk/validate') {
         if(response.status===413)throw new Error('Import is too large; reduce the batch.');
         if(response.status===422||response.status===409)throw new APIError('Import rejected. Check every row with the server again; no links were created.',response.status);
@@ -341,6 +401,28 @@ export class APIClient {
   }
   me(): Promise<Identity> {
     return this.request("/me");
+  }
+  private billingPath(operation: string) {
+    return `/workspaces/${encodeURIComponent(this.workspace)}/billing/${operation}`;
+  }
+  getBillingSummary(): Promise<BillingSummary> {
+    return this.request(this.billingPath("summary"));
+  }
+  startCheckout(plan: Tier, interval: BillingInterval): Promise<{url: string}> {
+    return this.request(this.billingPath("checkout"), {
+      method: "POST", body: JSON.stringify({ plan, interval }),
+    });
+  }
+  openPortal(): Promise<{url: string}> {
+    return this.request(this.billingPath("portal"), {method: "POST"});
+  }
+  listInvoices(limit = 12, startingAfter?: string): Promise<InvoicePage> {
+    const query = new URLSearchParams({limit: String(limit)});
+    if (startingAfter) query.set("starting_after", startingAfter);
+    return this.request(this.billingPath("invoices") + "?" + query);
+  }
+  syncBilling(): Promise<BillingSummary> {
+    return this.request(this.billingPath("sync"), {method: "POST"});
   }
   workspaces(): Promise<Workspace[]> {
     return this.request("/workspaces");

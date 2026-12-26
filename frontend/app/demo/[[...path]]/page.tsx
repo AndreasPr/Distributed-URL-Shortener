@@ -1,3 +1,4 @@
+import BillingPage from "../../../components/BillingPage";
 import Links from "../../links/page";
 import QuickShorten from "../../../components/QuickShorten";
 import McpPage from "../../app/mcp/page";
@@ -27,6 +28,7 @@ export default async function Demo({
     );
   if (path === "links") return <Links />;
   if (path.startsWith("links/") && path.split("/").length === 2) return <LinkDetail code={path.split("/")[1]} />;
+  if (path === "app/settings/billing") return <BillingPage />;
   if (path === "app/mcp") return <McpPage />;
   if (path === "app/bio") return <BioEditor />;
   if (path === "dashboard") return <><Dashboard /><div className="mx-auto max-w-3xl px-4"><QuickShorten sample nonce="" /></div></>;

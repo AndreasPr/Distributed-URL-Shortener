@@ -2,7 +2,8 @@
 
 Leave billing disabled until the backend environment is complete. The
 workspace API and webhook receiver support test-mode verification. The
-payment UI is still pending. Leave live billing disabled.
+console now uses Stripe-hosted checkout and the customer portal.
+Leave live billing disabled.
 
 1. Create or sign into the Stripe Dashboard. Select a sandbox or test mode
    and confirm the test environment indicator before creating any objects.
@@ -69,6 +70,77 @@ Use plan set only for operator comps on workspaces without subscription
 history. Never delete a subscription row to grant a comp. To turn off paid
 access, disable BILLING_ENABLED and restart. This leaves stored state intact
 and does not cancel subscriptions at Stripe. See [ADR 0071](adr/0071-billing-foundation.md).
+
+## Billing and Invoices
+
+Open `/app/settings/billing` in the selected workspace. The server summary
+controls availability. Owners can choose a plan and billing interval.
+Only owners fetch invoices. Admins see a read-only summary. Members and
+viewers get a notice without a billing request. The sample at
+`/demo/app/settings/billing` runs in memory.
+
+The defaults for `BILLING_SUCCESS_URL` and `BILLING_CANCEL_URL` are
+`/app/settings/billing?checkout=success` and
+`/app/settings/billing?checkout=cancel` under `PUBLIC_WEB_URL`.
+Explicit environment values take precedence when billing is enabled.
+Check any overrides before testing. The portal shares the cancel return URL.
+The browser removes the checkout parameter. On success it requests one
+owner sync and checks the summary every two seconds for up to 30 seconds
+while pending. Only the backend can confirm paid access. Refresh if
+processing continues. Returning to the page cannot cancel a subscription.
+
+Build with `NEXT_PUBLIC_BILLING_ENABLED=true` only when the server is
+configured and the public catalog matches the deployment. It enables
+pricing and upgrade prompts. Leave it unset to retain the unannounced
+pricing copy. Run `python -m scripts.generate_plan_catalog` from the
+repository root with the intended public settings, review the generated
+`frontend/lib/plan-catalog.json` and rebuild. Check the USD amounts and
+limits against the workspace summary. The public catalog contains no
+Stripe price identifiers. Keep the frontend flag consistent for the
+production build and its browser tests.
+
+### Design reference adaptations
+
+The reference is `docs/design-reference/src/pages/app/settings/BillingPage.tsx`.
+The console retains the subscription and payment grid, inset plan panel,
+two meter slots, tier cards, and invoice table in that order.
+
+| Difference | Reason |
+| --- | --- |
+| Use the Settings navigation and workspace role boundaries | 4. Existing console identity and permissions apply. |
+| Replace simulated states, plan changes and downloads with API results and hosted links | 4. The API owns state and invoice pagination. |
+| Substitute workspace links and members for monthly activity | 2. The usage endpoint supplies stock limits. |
+| Omit card details, billing contact and tax information | 2. The summary supplies none of these fields. |
+| Omit recommended plans, invented benefits and timing claims | 1. The catalog only describes actual offers and limits. |
+| Show test mode, grace, scheduled end, interval selection and checkout return notices | 4. These follow the billing contract. |
+| Replace the simulated portal and proration dialog with hosted navigation | 4. Stripe manages payment changes. |
+| Validate Stripe destinations and isolate new tabs | 3. An unexpected URL must not control navigation. |
+| Wrap narrow controls, use theme contrast tokens and announce status | 3. Phone and assistive technology access. |
+| Use fixed sample content only in demo | 4. Demo must stay isolated from billing. |
+
+### Local billing comparison
+
+The gallery used the Billing pair from `scripts/fidelity/measure.mjs` in
+a scratch copy with the job list filtered to Billing and local responses
+for a Pro owner in test mode, usage and empty invoices. The reference
+shows a sample Team workspace. The scoring code and tolerances are
+unchanged. Screenshots and raw measurements are in the ignored
+`fidelity-gallery/billing-console/` directory.
+
+| View | Viewport difference | Pixel difference | Box probes within / paired |
+| --- | ---: | ---: | ---: |
+| 1440 light | 21.92% | 46.96% | 3 / 29 |
+| 1440 dark | 24.12% | 48.02% | 7 / 29 |
+| 390 light | 32.49% | 51.82% | 0 / 16 |
+| 390 dark | 32.72% | 52.20% | 0 / 16 |
+
+The text probe paired 28 elements. Of these, 24 differed in text or had
+empty text and all four comparable elements passed. Another 26 elements
+were unpaired. These results do not establish visual parity. The real
+shell keeps its health strip and wrapping Settings navigation (4). The
+test-mode notice replaces the prototype's state simulator in this view
+(4). The shorter payment card and empty invoice history change full-page
+height (2 and 4). Shared controls retain accessible touch targets (3).
 
 ## Workspace API
 

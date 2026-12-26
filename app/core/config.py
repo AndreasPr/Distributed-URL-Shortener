@@ -246,7 +246,10 @@ class BillingSettings:
 
 def billing_url(origin: str, name: str, enabled: bool) -> str:
     """Restrict checkout returns to the configured web origin."""
-    value = (os.getenv(name) if enabled else None) or "/settings#usage"
+    outcome = "success" if name == "BILLING_SUCCESS_URL" else "cancel"
+    value = (os.getenv(name) if enabled else None) or (
+        f"/app/settings/billing?checkout={outcome}"
+    )
     if value.startswith("/"):
         value = origin + value
     if (

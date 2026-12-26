@@ -3,7 +3,6 @@ import AxeBuilder from "@axe-core/playwright";
 
 const destinations = [
   ["/app/settings/webhooks", "Webhooks & Events", "/app/keys"],
-  ["/app/settings/billing", "Billing & Invoices", "/settings#usage"],
   ["/app/admin/overview", "Admin overview", "/health"],
   ["/app/admin/customers", "Customers", "/flagged"],
 ] as const;

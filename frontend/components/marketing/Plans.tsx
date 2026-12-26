@@ -1,3 +1,8 @@
+"use client";
+import { useState, useEffect } from "react";
+import { realClient } from "../../lib/api";
+import { accessToken } from "../../lib/auth/browser";
+import { planCatalog } from "../../lib/entitlements";
 import { AlertTriangle, Check } from "lucide-react";
 import { freeDefaults as free } from "../../lib/entitlements";
 import { Card } from "../ui/card";
@@ -12,22 +17,57 @@ import {
 import { Action, Label, FAQ, SectionHeader } from "./Parts";
 import { Panels } from "./Interactions";
 
-const limits = [
-  ["Links per user per day", free.daily],
-  ["Links per workspace", free.total],
-  ["Workspace members", free.members],
-  ["API keys per workspace", free.api_keys],
-  ["Bio pages per workspace", free.bio_pages],
-  ["Links per bio page", free.bio_links],
-  ["Rows per CSV import", free.bulk_rows],
-  ["QR code downloads", "PNG and SVG"],
-  ["Custom aliases", true],
-  ["UTM builder", true],
-  ["Click analytics", true],
-  ["Password protection", free.password_enabled],
-  ["Audit history", true],
-  ["MCP server", "Self-hosted"],
-] as const;
+const enabled = process.env.NEXT_PUBLIC_BILLING_ENABLED === "true";
+function paidOffer(name: string) {
+  return enabled
+    ? planCatalog.paid.find((plan) => plan.id === name.toLowerCase())
+    : undefined;
+}
+function useAudience() {
+  const [role, setRole] = useState("");
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    async function resolve() {
+      if (
+        process.env.NEXT_PUBLIC_LOCAL_AUTH !== "true" &&
+        (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(await accessToken()))
+      )
+        return "visitor";
+      return (await realClient.me()).role;
+    }
+    resolve()
+      .catch(() => "unknown")
+      .then((role) => {
+        if (live) setRole(role);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return role;
+}
+function limitsFor(
+  free: (typeof planCatalog.plans)[number] | (typeof planCatalog.paid)[number],
+) {
+  return [
+    ["Links per user per day", free.daily],
+    ["Links per workspace", free.total],
+    ["Workspace members", free.members],
+    ["API keys per workspace", free.api_keys],
+    ["Bio pages per workspace", free.bio_pages],
+    ["Links per bio page", free.bio_links],
+    ["Rows per CSV import", free.bulk_rows],
+    ["QR code downloads", "PNG and SVG"],
+    ["Custom aliases", true],
+    ["UTM builder", true],
+    ["Click analytics", true],
+    ["Password protection", free.password_enabled],
+    ["Audit history", true],
+    ["MCP server", "Self-hosted"],
+  ] as const;
+}
+const limits = limitsFor(free);
 const plans = {
   Free: ["Individuals & small teams", "Share links and track clicks."],
   Pro: ["Creators & publishers", "For growing link collections."],
@@ -37,11 +77,20 @@ const plans = {
 function PricingCard({
   name,
   compact,
+  year,
+  role,
 }: {
   name: keyof typeof plans;
   compact: boolean;
+  year: boolean;
+  role: string;
 }) {
-  const active = name === "Free";
+  const offer = paidOffer(name);
+  const active = name === "Free" || !!offer;
+  const interval = year ? "year" : "month";
+  const price = offer?.prices.find((p) => p.interval === interval);
+  const destination =
+    "/app/settings/billing?plan=" + offer?.id + "&interval=" + interval;
   return (
     <Card
       data-plan={name}
@@ -70,7 +119,11 @@ function PricingCard({
           {plans[name][1]}
         </p>
         <p className="mt-5 pb-5 border-b min-h-20 font-extrabold font-mono flex items-center">
-          {active ? (
+          {price ? (
+            <span className="text-lg leading-tight">
+              USD {(price.amount / 100).toFixed(2)} / {interval}
+            </span>
+          ) : active ? (
             <span className="text-3xl">Free</span>
           ) : (
             <span className="text-lg leading-tight">Price to be announced</span>
@@ -81,7 +134,7 @@ function PricingCard({
         </p>
         <ul className="mt-2.5 space-y-2 text-xs leading-snug">
           {(active
-            ? limits
+            ? limitsFor(offer ?? free)
                 .slice(0, compact ? 5 : 9)
                 .map(([label, value]) =>
                   typeof value === "number"
@@ -108,7 +161,17 @@ function PricingCard({
         </ul>
       </div>
       <div className="mt-8 pt-4 min-h-16 flex items-center justify-center text-center text-xs text-muted-foreground">
-        {active ? (
+        {offer && (role === "owner" || role === "visitor") ? (
+          <Action
+            href={
+              role === "owner"
+                ? destination
+                : "/signup?next=" + encodeURIComponent(destination)
+            }
+          >
+            Choose {name}
+          </Action>
+        ) : name === "Free" ? (
           <Action href="/signup">Start Free</Action>
         ) : (
           <Action href="/contact" outline arrow={false}>
@@ -119,7 +182,14 @@ function PricingCard({
     </Card>
   );
 }
-export function Plans({ group }: { group?: "personal" | "developer" }) {
+export function Plans({
+  group,
+  year = false,
+}: {
+  group?: "personal" | "developer";
+  year?: boolean;
+}) {
+  const role = useAudience();
   const visible = (["Free", "Pro", "Team", "Developer"] as const).filter(
     (name) => !group || name !== (group === "personal" ? "Developer" : "Pro"),
   );
@@ -132,20 +202,29 @@ export function Plans({ group }: { group?: "personal" | "developer" }) {
       }
     >
       {visible.map((name) => (
-        <PricingCard name={name} compact={!group} key={name} />
+        <PricingCard
+          year={year}
+          role={role}
+          name={name}
+          compact={!group}
+          key={name}
+        />
       ))}
     </div>
   );
 }
 export function Pricing() {
+  const [year, setYear] = useState(false);
   return (
     <div
       data-pricing=""
       className="w-full space-y-16 py-12 px-4 sm:px-6 max-w-7xl mx-auto"
     >
       <SectionHeader path="/pricing" label="PLANS">
-        Free includes link management, QR codes and API access. Compare the
-        current limits with our plans for the future.
+        Free includes link management, QR codes and API access.{" "}
+        {enabled
+          ? "Compare workspace plans and limits."
+          : "Compare the current limits with our plans for the future."}
       </SectionHeader>
       <Panels
         label="Plan audience"
@@ -156,18 +235,24 @@ export function Pricing() {
               Monthly{" "}
               <button
                 aria-label="Annual billing"
-                disabled
+                disabled={!enabled}
+                onClick={() => setYear(!year)}
                 role="switch"
-                aria-checked={false}
+                aria-checked={year}
                 className="w-11 inline-flex items-center justify-center [&>span]:w-full"
               >
                 <span className="block rounded-full bg-border dark:bg-terminal-panel p-0.5">
-                  <span className="block rounded-full bg-paper size-5" />
+                  <span
+                    className={
+                      "block rounded-full bg-paper size-5" +
+                      (year ? " ml-auto" : "")
+                    }
+                  />
                 </span>
               </button>{" "}
-              Annual <Label>Planned</Label>
+              Annual {!enabled && <Label>Planned</Label>}
             </div>
-            <Plans group={group} />
+            <Plans year={year} group={group} />
           </div>
         ))}
       />
@@ -188,7 +273,9 @@ export function Pricing() {
             Side-by-Side Feature Comparison
           </h2>
           <p className="text-xs text-muted-foreground mt-2">
-            Free defaults are shown below. Future limits are undecided.
+            {enabled
+              ? "Default limits per plan."
+              : "Free defaults are shown below. Future limits are undecided."}
           </p>
         </div>
         <div
@@ -212,7 +299,7 @@ export function Pricing() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {limits.map(([label, value]) => (
+              {limits.map(([label, value], index) => (
                 <TableRow key={label}>
                   <TableCell>{label}</TableCell>
                   <TableCell>
@@ -226,7 +313,14 @@ export function Pricing() {
                     )}
                   </TableCell>
                   {["Pro", "Developer", "Team"].map((t) => (
-                    <TableCell key={t}>Planned</TableCell>
+                    <TableCell key={t}>
+                      {paidOffer(t)
+                        ? String(limitsFor(paidOffer(t)!)[index][1]).replace(
+                            /^true$/,
+                            "Included",
+                          )
+                        : "Planned"}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))}
