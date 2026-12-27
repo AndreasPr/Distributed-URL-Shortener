@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { displayName } from "../../lib/auth/display-name";
 import { browserAuth, signOut } from "../../lib/auth/browser";
-import { realClient } from "../../lib/api";
+import Link from "next/link";
+import { APIError, realClient } from "../../lib/api";
 import { designFont } from "../../lib/design-font";
 import { useWorkspaceIdentity } from "../../components/WorkspaceIdentity";
 import { SettingsNav } from "../../components/SettingsNav";
@@ -20,6 +21,7 @@ export default function Account() {
   const [confirmation, setConfirmation] = useState("");
   const [message, setMessage] = useState("");
   const [globalOpen, setGlobalOpen] = useState(false);
+  const [billingError, setBillingError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const local = process.env.NEXT_PUBLIC_LOCAL_AUTH === "true";
@@ -133,7 +135,7 @@ export default function Account() {
         Your profile and links are purged after 30 days when cleanup runs.
         Transfer ownership first if you are the last owner of a shared workspace. Your Supabase identity is not deleted.</p>
         </div>
-        <Dialog open={deleteOpen} onOpenChange={open => {setDeleteOpen(open); setConfirmation("");}}>
+        <Dialog open={deleteOpen} onOpenChange={open => {setDeleteOpen(open); setBillingError(""); setConfirmation("");}}>
           <DialogTrigger asChild><Button variant="destructive"><Trash2 />Delete Account</Button></DialogTrigger>
           <DialogContent data-design="v2" className={designFont.variable}>
               <div className="flex items-center gap-2">
@@ -145,6 +147,7 @@ export default function Account() {
                   <DialogDescription>This disables your Relaymark account, links and keys immediately.</DialogDescription>
                 </div>
               </div>
+      {billingError && <p role="alert">{billingError} <Link className="underline" href="/app/settings/billing">Billing and Invoices</Link></p>}
       <label htmlFor="delete-confirmation">Type DELETE to confirm</label>
       <Input id="delete-confirmation" value={confirmation} onChange={event => setConfirmation(event.target.value)} />
       <Button variant="destructive" disabled={confirmation !== "DELETE"} onClick={async () => {
@@ -152,7 +155,13 @@ export default function Account() {
           await realClient.deleteAccount();
           if (!local) await signOut("global");
           location.assign(new URL("/login", location.origin).href);
-        } catch (error) { setDeleteOpen(false); setConfirmation(""); setMessage((error as Error).message); }
+        } catch (error) {
+          if (error instanceof APIError && error.status === 409 && error.code === "billing_subscription_active") {
+            setBillingError(error.message);
+            return;
+          }
+          setDeleteOpen(false); setConfirmation(""); setMessage((error as Error).message);
+        }
       }}>Delete account</Button>
           </DialogContent>
         </Dialog>

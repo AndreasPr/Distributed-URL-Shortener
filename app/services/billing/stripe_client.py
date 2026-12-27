@@ -60,6 +60,10 @@ class BillingClient(Protocol):
         """Return a short-lived portal session for the verified customer."""
         ...
 
+    def retrieve_customer(self, identifier: str) -> Payload:
+        """Read the customer metadata for a missing workspace mapping."""
+        ...
+
     def retrieve_subscription(self, identifier: str) -> Payload:
         """Fetch the current subscription for reconciliation."""
         ...
@@ -202,6 +206,11 @@ class StripeGateway:
             },
             options={"idempotency_key": _key(key)},
         ).to_dict()
+
+    @_request
+    def retrieve_customer(self, identifier: str) -> Payload:
+        """Read customer identity from Stripe rather than delivery metadata."""
+        return self._api.customers.retrieve(identifier).to_dict()
 
     @_request
     def retrieve_subscription(self, identifier: str) -> Payload:

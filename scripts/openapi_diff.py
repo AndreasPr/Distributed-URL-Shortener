@@ -6,6 +6,8 @@ Use --allow-operation-descriptions for handler documentation. Nested
 request and response descriptions still participate in the comparison.
 Use --allow-billing-sync for POST /workspaces/{workspace_id}/billing/sync
 alone. It reuses BillingSummary and adds no component.
+Checkout pause adds only BillingSummary.properties.checkout_paused
+(boolean, default false). Review it separately without relaxing this gate.
 """
 
 import argparse
@@ -151,7 +153,7 @@ def compare_billing(before: dict, after: dict) -> None:
     digest = hashlib.sha256(json.dumps(additions).encode()).hexdigest()
     if (
         digest
-        != "b0d44472f81179648fb3deb926944722c3a7a9fc8defccb540a4b2128253e3cc"
+        != "f03c9ce433be558cb62af913215f470fe5ecc3e4cf03a0ca8d21fe3543ecfadd"
     ):
         raise ValueError("Unexpected billing contract")
 

@@ -479,6 +479,14 @@ def test_sync_missed_checkout_and_replay(mapped, caplog):
         response.json() == api.send("summary").json() == api.send("sync").json()
     )
     audits = api.db.query(AuditLog).all()
+    for audit in audits:
+        assert audit.target in (None, W)
+        for value in (
+            row["id"],
+            api.customer,
+            settings.STRIPE_PRICE_PRO_MONTHLY,
+        ):
+            assert value not in str(audit.details)
     assert sorted(a.action for a in audits) == [
         "billing.subscription_changed",
         "billing.sync_requested",
@@ -558,3 +566,22 @@ def test_sync_sdk_lists_every_status(mapped, monkeypatch):
     listing.assert_called_once_with(
         {"customer": mapped.customer, "status": "all", "limit": 100}
     )
+
+
+def test_pause_checkout_only(mapped, monkeypatch):
+    api = mapped
+    assert api.send("summary").json()["checkout_paused"] is False
+    monkeypatch.setattr(settings, "BILLING_CHECKOUT_PAUSED", True)
+    response = api.send("checkout")
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "billing_checkout_paused"
+    assert "Retry-After" not in response.headers
+    assert not api.provider.mock_calls
+    api.fetch.return_value = {"data": [subscription(api)]}
+    summary = api.send("sync").json()
+    assert summary["checkout_paused"] is True
+    assert summary["effective_plan"] == "pro"
+    assert summary == api.send("summary").json()
+    api.provider.list_invoices.return_value = {"data": [], "has_more": False}
+    assert api.send("invoices").status_code == 200
+    assert api.send("portal").status_code == 200

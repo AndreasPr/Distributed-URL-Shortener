@@ -181,9 +181,12 @@ def test_associations(env):
         env.outcome(env.event(CHECKOUT, client_reference_id=str(uuid4())))
         == "rejected_mismatch"
     )
-    assert env.outcome(env.event(customer=uuid4().hex)) == "unknown_customer"
+    other = uuid4().hex
+    env.client.retrieve_customer.return_value = {"id": other}
+    assert env.outcome(env.event(customer=other)) == "unknown_customer"
     assert env.db.query(AuditLog).one().action == "billing.rejected_mismatch"
-    assert not env.client.mock_calls
+    env.client.retrieve_customer.assert_called_once_with(other)
+    env.client.retrieve_subscription.assert_not_called()
     assert env.outcome(env.event(CHECKOUT)) == "changed"
     env.snapshot["customer"] = uuid4().hex
     assert env.outcome(env.event()) == "rejected_mismatch"
@@ -348,3 +351,89 @@ def test_sdk_distinguishes_missing_from_invalid(monkeypatch):
             code == "resource_missing"
         )
         assert "private" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "case", ["recover", "missing", "absent", "conflict", "error", "invalid"]
+)
+def test_customer_recovery(env, case, monkeypatch):
+    monkeypatch.setattr(settings, "BILLING_CHECKOUT_PAUSED", True)
+    if case != "conflict":
+        env.db.delete(env.db.get(BillingCustomer, W))
+        env.db.commit()
+    customer = uuid4().hex
+    env.snapshot["customer"] = customer
+    payload = env.event(CHECKOUT, customer=customer)
+
+    def lookup(identifier):
+        assert identifier == customer
+        assert not env.db.in_transaction()
+        if case == "error":
+            raise sc.BillingUnavailable("Unavailable")
+        tenant = {"absent": str(uuid4()), "invalid": "invalid"}.get(case, W)
+        metadata = {} if case == "missing" else {"workspace_id": tenant}
+        return {"id": customer, "metadata": metadata}
+
+    def read(identifier):
+        assert not env.db.in_transaction()
+        return env.snapshot
+
+    env.client.retrieve_customer.side_effect = lookup
+    env.client.retrieve_subscription.side_effect = read
+    if case == "error":
+        assert env.send(payload).status_code == 503
+        assert env.db.get(StripeEvent, payload["id"]).processed_at is None
+        assert env.db.get(BillingCustomer, W) is None
+        return
+    if case != "recover":
+        assert env.outcome(payload) == "unknown_customer"
+        env.client.retrieve_subscription.assert_not_called()
+        mapping = env.db.get(BillingCustomer, W)
+        if case == "conflict":
+            assert mapping.stripe_customer_id == env.customer
+        else:
+            assert mapping is None
+        return
+    assert env.outcome(payload) == "changed"
+    assert env.db.get(BillingCustomer, W).stripe_customer_id == customer
+    assert env.db.get(Workspace, W).plan == "pro"
+    assert env.send(payload).status_code == 200
+    env.client.retrieve_customer.assert_called_once_with(customer)
+    env.client.retrieve_subscription.assert_called_once_with(env.sub)
+    audit = env.db.query(AuditLog).one()
+    assert audit.target == W
+    for value in (customer, env.sub, env.price):
+        assert value not in str(audit.details)
+
+
+def test_webhook_retries_racing_update(env):
+    event = env.event(UPDATED)
+
+    def race(identifier):
+        assert not env.db.in_transaction()
+        with Session(env.db.get_bind()) as other:
+            from app.services.billing.state import apply_subscription
+
+            apply_subscription(other, W, dict(env.snapshot, status="past_due"))
+            other.commit()
+        return env.snapshot
+
+    env.client.retrieve_subscription.side_effect = race
+    assert env.send(event).status_code == 503
+    assert env.db.get(StripeEvent, event["id"]).processed_at is None
+    assert env.db.get(BillingSubscription, W).status == "past_due"
+    env.client.retrieve_subscription.side_effect = None
+    assert env.outcome(event) == "changed"
+
+
+def test_customer_sdk(monkeypatch):
+    import stripe
+
+    monkeypatch.setattr(settings, "BILLING_ENABLED", True)
+    sdk = Mock()
+    monkeypatch.setattr(stripe, "StripeClient", sdk)
+    retrieve = sdk.return_value.v1.customers.retrieve
+    customer = uuid4().hex
+    retrieve.return_value.to_dict.return_value = {"id": customer}
+    assert sc.StripeGateway().retrieve_customer(customer) == {"id": customer}
+    retrieve.assert_called_once_with(customer)

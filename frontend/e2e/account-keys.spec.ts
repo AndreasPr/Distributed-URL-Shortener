@@ -136,3 +136,19 @@ test('profile saves the display name through the identity provider', async ({pag
  expect((await update).postDataJSON().data.display_name).toBe('Updated profile');
  await expect(page.locator('main [role="status"]')).toContainText('Profile saved.');
 });
+
+test('a chargeable subscription keeps deletion open with a billing link', async ({page}) => {
+  await login(page);
+  await page.goto('/account');
+  await expect(page.getByText('Export my data')).toBeVisible();
+  const message = "Cancel the subscription under Billing and Invoices, then delete your account.";
+  await page.route(api + '/me', route => route.request().method() === 'DELETE'
+    ? route.fulfill({status:409,json:{detail:{code:'billing_subscription_active',message}}})
+    : route.continue());
+  await page.getByRole('button',{name:'Delete Account',exact:true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await dialog.getByRole('button',{name:'Delete account',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText(message);
+  await expect(dialog.getByRole('link',{name:'Billing and Invoices'})).toHaveAttribute('href','/app/settings/billing');
+});

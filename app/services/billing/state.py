@@ -117,7 +117,7 @@ def apply_subscription(
             trust.AuditLog(
                 workspace_id=workspace_id,
                 action="billing.unknown_price",
-                target=identifier,
+                target=workspace_id,
             )
         )
         db.flush()
@@ -152,7 +152,7 @@ def apply_subscription(
         trust.AuditLog(
             workspace_id=workspace_id,
             action="billing.subscription_changed",
-            target=identifier,
+            target=workspace_id,
             details={
                 "old_plan": old_plan,
                 "new_plan": plan,

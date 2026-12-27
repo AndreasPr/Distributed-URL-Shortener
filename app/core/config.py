@@ -96,6 +96,7 @@ class BillingSettings:
     Disabled deployments ignore credentials and optional overrides.
     """
 
+    BILLING_CHECKOUT_PAUSED = billing_flag("BILLING_CHECKOUT_PAUSED")
     BILLING_ENABLED = billing_flag("BILLING_ENABLED")
     STRIPE_SECRET_KEY = (
         os.getenv("STRIPE_SECRET_KEY") or "" if BILLING_ENABLED else ""
