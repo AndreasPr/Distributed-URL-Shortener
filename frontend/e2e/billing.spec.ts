@@ -256,13 +256,13 @@ for (const state of ["success", "timeout", "cancel"])
     );
     await expect(
       page.getByText(
-        state === "cancel" ? /Returned from Stripe/ : /Payment received/,
+        state === "cancel" ? /Returned from Stripe/ : /Checking your payment/,
       ),
     ).toBeVisible();
     await expect(page).toHaveURL(path + "?keep=1");
     await shot(page, state);
     if (state === "success")
-      await expect(page.getByText("Your paid plan is active.")).toBeVisible();
+      await expect(page.getByText("Your plan is now active")).toBeVisible();
     if (state === "timeout") {
       await page.clock.fastForward(31000);
       await expect(
@@ -418,3 +418,14 @@ for (const role of ["owner", "admin"])
       ).toBeVisible();
     else await expect(page.getByText("Upgrade plan")).toHaveCount(0);
   });
+
+test("checkout pause preserves management and invoice access", async ({page}) => {
+  const calls = await setup(page, {...free, checkout_paused:true, has_customer:true});
+  await page.goto(path);
+  await expect(page.getByText("New subscriptions are temporarily unavailable")).toBeVisible();
+  for (const name of ["Upgrade to Pro","Upgrade to Team"])
+    await expect(page.getByRole("button",{name})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Manage in Stripe"})).toBeEnabled();
+  await expect.poll(() => calls.some(call => call.startsWith("GET invoices"))).toBe(true);
+  expect(calls).not.toContain("POST checkout");
+});

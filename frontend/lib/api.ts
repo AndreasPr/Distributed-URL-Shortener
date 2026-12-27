@@ -54,7 +54,7 @@ export class UnlockError extends Error {
 }
 
 export class APIError extends Error {
-  constructor(message: string, public readonly status: number) { super(message); }
+  constructor(message: string, public readonly status: number, public readonly code?: string) { super(message); }
 }
 
 export interface UrlStatus {
@@ -156,6 +156,7 @@ export interface BillingSummary {
   past_due_since?: string | null;
   grace_ends_at?: string | null;
   plans?: PaidPlan[] | null;
+  checkout_paused?: boolean;
   has_customer?: boolean | null;
 }
 export interface InvoicePage {
@@ -175,6 +176,7 @@ export interface InvoicePage {
 }
 
 const billingErrors = new Map([
+  ["billing_checkout_paused", "New subscriptions are temporarily unavailable."],
   ["billing_not_enabled", "Billing is not enabled on this deployment."],
   ["billing_already_subscribed", "Already subscribed. Manage your plan in Stripe."],
   ["billing_no_customer", "No billing account yet. Start checkout first."],
@@ -277,7 +279,7 @@ export class APIClient {
         const message = response.status === 429
           ? "Too many billing requests. Try again later."
           : billingErrors.get(body?.detail?.code);
-        if (message) throw new APIError(message, response.status);
+        if (message) throw new APIError(message, response.status, body?.detail?.code);
       }
       if (path === '/urls/bulk' || path === '/urls/bulk/validate') {
         if(response.status===413)throw new Error('Import is too large; reduce the batch.');
@@ -322,6 +324,8 @@ export class APIClient {
         );
       if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 409) throw new APIError("The link changed or conflicts with another request. Refresh and retry.", 409);
       if (options.method === "PATCH" && /^\/urls\/[^/]+$/.test(path) && response.status === 422) throw new APIError("Check the title, tags, future expiry and password length, then retry.", 422);
+      if (typeof body?.detail?.code === "string" && typeof body.detail.message === "string")
+        throw new APIError(body.detail.message, response.status, body.detail.code);
       throw new Error(
         typeof body?.detail === "string"
           ? body.detail

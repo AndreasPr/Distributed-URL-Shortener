@@ -180,6 +180,9 @@ def test_transition_and_replay(db_session, enabled, status):
         )
     assert db.get(Workspace, W).plan == "free"
     assert db.query(AuditLog).count() == 3
+    for audit in db.query(AuditLog):
+        assert audit.target == W
+        assert data["id"] not in str(audit.details)
     assert sub.plan == "team" and sub.billing_interval == "year"
     with pytest.raises(ValueError):
         e.set_workspace_plan(db, W, "pro")
@@ -217,6 +220,7 @@ def test_reject_unknown_without_downgrade(db_session, enabled):
     assert db.scalar(
         select(AuditLog).where(AuditLog.action == "billing.unknown_price")
     )
+    assert all(row.target == W for row in db.query(AuditLog))
     for bad in ({}, snapshot("invalid"), dict(snapshot(), livemode=True)):
         with pytest.raises(ValueError):
             apply_subscription(db, W, bad)
@@ -431,7 +435,7 @@ def test_rollback_retains_paid_state(db_session, enabled, monkeypatch):
     assert e.effective_plan(db_session, workspace).id == "pro"
     monkeypatch.setattr(settings, "BILLING_ENABLED", False)
     assert e.effective_plan(db_session, workspace).id == "free"
-    assert summary(db_session, workspace).model_dump(exclude_none=True) == {
+    assert summary(db_session, workspace).model_dump(exclude_unset=True) == {
         "enabled": False,
         "plan": "pro",
         "effective_plan": "free",
@@ -442,3 +446,14 @@ def test_rollback_retains_paid_state(db_session, enabled, monkeypatch):
     assert workspace.plan == "pro"
     monkeypatch.setattr(settings, "BILLING_ENABLED", True)
     assert e.effective_plan(db_session, workspace).id == "pro"
+
+
+def test_pause_configuration():
+    with patch.dict(os.environ, {}, clear=True):
+        config = "app/core/config.py"
+        assert not runpy.run_path(config)["settings"].BILLING_CHECKOUT_PAUSED
+        os.environ["BILLING_CHECKOUT_PAUSED"] = "true"
+        assert runpy.run_path(config)["settings"].BILLING_CHECKOUT_PAUSED
+        os.environ["BILLING_CHECKOUT_PAUSED"] = "invalid"
+        with pytest.raises(ValueError, match="Invalid BILLING_CHECKOUT_PAUSED"):
+            runpy.run_path(config)

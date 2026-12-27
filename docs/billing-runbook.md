@@ -95,8 +95,15 @@ outcome. A duplicate increments the counter without rewriting the original
 receipt. Invalid signatures and disabled deliveries create no receipt.
 Review billing.subscription_changed, billing.payment_failed,
 billing.payment_recovered, billing.rejected_mismatch, billing.unknown_price
-and billing.sync_requested. Restrict audit access because some targets
-contain subscription identifiers.
+and billing.sync_requested. Restrict audit access because historical targets
+can contain subscription identifiers. New state events target the workspace.
+
+On a missing mapping, the receiver checks Stripe customer metadata before
+applying the event. A provider failure leaves the receipt pending for retry.
+For a completed `unknown_customer`, verify the account, mode, customer and
+workspace in a trusted environment. Investigate conflicting mappings before
+any repair. Resending a completed receipt cannot repair it. After a verified
+mapping exists use owner Sync, then reconcile known subscriptions.
 
 ## Repair and incidents
 
@@ -146,7 +153,20 @@ If billing is disabled, coordinate with the operator for provider-side
 cancellation and controlled synchronization before retrying. Never remove
 rows manually. See the [review](billing-review.md).
 
+## Pause new subscriptions
+
+Prefer `BILLING_CHECKOUT_PAUSED=true` in Render with `BILLING_ENABLED=true`.
+Redeploy the API. Confirm the enabled summary reports `checkout_paused`
+and Upgrade is disabled. Authorized checkout returns 503
+`billing_checkout_paused` without Retry-After. Portal, invoices, webhook,
+sync and paid access continue. Previously issued sessions can complete.
+This does not stop renewals. Clear the pause and redeploy to resume sales.
+
 ## Rollback
+
+Before full rollback, cancel affected subscriptions or arrange necessary
+refunds first. Verify future collection separately. A refund alone does
+not cancel renewal.
 
 Set `BILLING_ENABLED=false` in Render and redeploy. Set
 `NEXT_PUBLIC_BILLING_ENABLED=false` in Vercel and rebuild promptly.

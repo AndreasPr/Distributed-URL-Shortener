@@ -43,6 +43,13 @@ def test_response_contract():
     # Baseline from master 4b71939. Review field-level changes before updating.
     # Preserve the original pin and review billing responses independently.
     contract = response_contract()
+    summary = app.openapi()["components"]["schemas"]["BillingSummary"]
+    assert summary["properties"]["checkout_paused"] == {
+        "type": "boolean",
+        "title": "Checkout Paused",
+        "default": False,
+    }
+    assert "checkout_paused" not in summary["required"]
     # Owner sync consumes slot six without changing earlier contracts.
     sync = contract.pop("POST /workspaces/{workspace_id}/billing/sync")
     assert hashlib.sha256(

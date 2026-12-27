@@ -150,3 +150,15 @@ for(const [code,limit,status] of [['plan_limit_reached','api_keys',402],['daily_
   assert.match(error.message,/Plan limit reached/);assert.doesNotMatch(error.message,/untrusted-secret/);if(status===429)assert.match(error.message,/60 seconds/);return true;
  });
 });
+
+test('account errors carry structured codes and preserve string details', async () => {
+  for (const detail of [{code:'billing_subscription_active', message:'Cancel first.'}, 'Transfer ownership first.']) {
+    const {client} = clientUnderTest({}, {ok:false,status:409,json:async()=>({detail})})
+    await assert.rejects(client.deleteAccount(), error => {
+      assert.equal(error.message, typeof detail === 'string' ? detail : detail.message)
+      assert.equal(error.code, detail.code)
+      if (typeof detail !== 'string') assert.equal(error.status, 409)
+      return true
+    })
+  }
+})

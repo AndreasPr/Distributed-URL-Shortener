@@ -70,6 +70,7 @@ class BillingSummary(StrictModel):
     past_due_since: datetime | None = None
     grace_ends_at: datetime | None = None
     plans: list[PaidPlan] | None = None
+    checkout_paused: bool = False
     has_customer: bool | None = None
 
 

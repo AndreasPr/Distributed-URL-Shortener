@@ -72,3 +72,10 @@ webhook processing (12.3), then customer-facing billing and rollout
 verification (12.4–12.5, proposed scope). Disable billing before downgrading
 0017. Downgrade drops billing history. Reconcile any stored paid assignments
 before re-enabling, since a missing subscription row denotes a comp.
+
+## Audit target amendment
+
+[ADR 0075](0075-billing-hardening.md) changes the target of new subscription
+transitions and unknown-price rejections to the workspace ID. Plan, interval
+and status transitions are unchanged. Historical rows may still include
+subscription identifiers.

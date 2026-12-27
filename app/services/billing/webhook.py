@@ -4,9 +4,12 @@ Only provider reads can supply subscription terms. Receipts never contain
 event bodies and can survive an interrupted delivery.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from datetime import timezone
 import logging
+from threading import Lock
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -25,6 +28,10 @@ from app.services.billing import state
 from app.services.billing import stripe_client as sc
 
 logger = logging.getLogger(__name__)
+
+# Coalesce simultaneous redeliveries locally. The receipt remains the
+# cross-process authority. Never retain a lock for every historical event.
+_DELIVERIES = tuple(Lock() for _ in range(128))
 
 
 def _id(value: object) -> str:
@@ -75,15 +82,36 @@ def _refresh(
     now: datetime | None,
 ) -> str:
     """Read under the customer lock before acquiring the workspace lock."""
+    data = _read_subscription(client, identifier, kind)
+    return _apply(db, customer, identifier, kind, data, now)
+
+
+def _read_subscription(
+    client: sc.BillingClient, identifier: str, kind: str
+) -> sc.Payload | None:
+    """Only a signed deletion may use locally recorded terms on a 404."""
+    try:
+        return client.retrieve_subscription(identifier)
+    except sc.SubscriptionMissing:
+        if kind != "customer.subscription.deleted":
+            raise
+        return None
+
+
+def _apply(
+    db: Session,
+    customer: BillingCustomer,
+    identifier: str,
+    kind: str,
+    data: sc.Payload | None,
+    now: datetime | None,
+) -> str:
+    """Check ownership and ordering before staging the verified transition."""
     tenant = customer.workspace_id
     old = db.get(BillingSubscription, tenant, populate_existing=True)
     previous = old.status if old else None
     deleting = kind == "customer.subscription.deleted"
-    try:
-        data = client.retrieve_subscription(identifier)
-    except sc.SubscriptionMissing:
-        if not deleting:
-            raise
+    if data is None:
         if not old or old.stripe_subscription_id != identifier:
             return "ignored"
         data = _cancelled(old)
@@ -131,41 +159,121 @@ def _refresh(
     return result
 
 
-def _handle(
+def _recover(client: sc.BillingClient, customer_id: str) -> str | None:
+    """Only trust the workspace UUID on the retrieved customer itself."""
+    record = client.retrieve_customer(customer_id)
+    metadata = record.get("metadata")
+    value = metadata.get("workspace_id") if isinstance(metadata, dict) else None
+    if (
+        record.get("id") != customer_id
+        or record.get("deleted")
+        or record.get("livemode", config.settings.STRIPE_MODE == "live")
+        is not (config.settings.STRIPE_MODE == "live")
+        or not isinstance(value, str)
+    ):
+        return None
+    try:
+        tenant = str(UUID(value))
+    except ValueError:
+        return None
+    return None if tenant == identity.ANONYMOUS_WORKSPACE_ID else tenant
+
+
+def _prepare(
     db: Session,
     event: sc.Payload,
     kind: str,
     client: sc.BillingClient | None,
     now: datetime | None,
-) -> str:
-    """Resolve the signed customer before spending a provider request."""
+) -> Callable[[], str]:
+    """Fetch outside transactions and defer writes until receipt recheck."""
     if event["livemode"] is not (config.settings.STRIPE_MODE == "live"):
         logger.warning("Stripe event mode mismatch")
-        return "mode_mismatch"
-    if kind not in metrics.WEBHOOK_TYPES:
-        return "ignored"
+        return lambda: "mode_mismatch"
     data = event.get("data")
     obj = data.get("object") if isinstance(data, dict) else None
-    if not isinstance(obj, dict):
-        return "ignored"
-    customer = db.scalar(
-        select(BillingCustomer)
-        .where(BillingCustomer.stripe_customer_id == _id(obj.get("customer")))
-        .with_for_update()
+    if kind not in metrics.WEBHOOK_TYPES or not isinstance(obj, dict):
+        return lambda: "ignored"
+    customer_id = _id(obj.get("customer"))
+    if not customer_id:
+        return lambda: "unknown_customer"
+    gateway = client or sc.StripeGateway()
+    tenant = db.scalar(
+        select(BillingCustomer.workspace_id).where(
+            BillingCustomer.stripe_customer_id == customer_id
+        )
     )
-    if customer is None:
-        return "unknown_customer"
-    if (
+    recovering = tenant is None
+    if recovering:
+        db.rollback()
+        tenant = _recover(gateway, customer_id)
+        if tenant is None or not db.get(identity.Workspace, tenant):
+            return lambda: "unknown_customer"
+        existing = db.get(BillingCustomer, tenant)
+        if existing and existing.stripe_customer_id != customer_id:
+            return lambda: "unknown_customer"
+    if tenant is None:
+        return lambda: "unknown_customer"
+    workspace_id = tenant
+    mismatch = (
         kind == "checkout.session.completed"
-        and obj.get("client_reference_id") != customer.workspace_id
-    ):
-        return _mismatch(db, customer.workspace_id)
-    identifier = _subscription(kind, obj)
-    if not identifier:
-        return "ignored"
-    return _refresh(
-        db, customer, identifier, kind, client or sc.StripeGateway(), now
+        and obj.get("client_reference_id") != workspace_id
     )
+    identifier = _subscription(kind, obj)
+    version = select(BillingSubscription.updated_at).where(
+        BillingSubscription.workspace_id == workspace_id
+    )
+    before = db.scalar(version)
+    db.rollback()
+    snapshot = (
+        _read_subscription(gateway, identifier, kind)
+        if identifier and not mismatch
+        else None
+    )
+
+    def apply() -> str:
+        """Serialize mapping and state writes with checkout and sync."""
+        # Match reconcile's customer-before-workspace order for known rows.
+        customer = db.get(
+            BillingCustomer,
+            workspace_id,
+            with_for_update=True,
+            populate_existing=True,
+        )
+        if not db.get(
+            identity.Workspace,
+            workspace_id,
+            with_for_update=True,
+            populate_existing=True,
+        ):
+            return "unknown_customer"
+        if recovering and customer is None:
+            insert = (
+                sqlite_insert
+                if db.get_bind().dialect.name == "sqlite"
+                else pg_insert
+            )
+            db.execute(
+                insert(BillingCustomer)
+                .values(
+                    workspace_id=workspace_id, stripe_customer_id=customer_id
+                )
+                .on_conflict_do_nothing()
+            )
+            customer = db.get(
+                BillingCustomer, workspace_id, populate_existing=True
+            )
+        if customer is None or customer.stripe_customer_id != customer_id:
+            return "unknown_customer"
+        if mismatch:
+            return _mismatch(db, workspace_id)
+        if not identifier:
+            return "ignored"
+        if db.scalar(version) != before:
+            raise sc.BillingUnavailable("Subscription changed during lookup")
+        return _apply(db, customer, identifier, kind, snapshot, now)
+
+    return apply
 
 
 def process(
@@ -203,19 +311,28 @@ def process(
         .on_conflict_do_nothing(index_elements=["event_id"])
     )
     db.commit()
-    receipt = db.get(
-        StripeEvent, identifier, with_for_update=True, populate_existing=True
-    )
-    if receipt is None:
-        raise RuntimeError("Missing receipt")
-    if receipt.processed_at is not None:
-        db.rollback()
-        return "duplicate"
-    outcome = _handle(db, event, kind, client, now)
-    receipt.processed_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    receipt.outcome = outcome
-    db.commit()
-    return outcome
+    with _DELIVERIES[hash(identifier) % len(_DELIVERIES)]:
+        current = db.get(StripeEvent, identifier, populate_existing=True)
+        if current and current.processed_at is not None:
+            db.rollback()
+            return "duplicate"
+        apply = _prepare(db, event, kind, client, now)
+        receipt = db.get(
+            StripeEvent,
+            identifier,
+            with_for_update=True,
+            populate_existing=True,
+        )
+        if receipt is None:
+            raise RuntimeError("Missing receipt")
+        if receipt.processed_at is not None:
+            db.rollback()
+            return "duplicate"
+        outcome = apply()
+        receipt.processed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        receipt.outcome = outcome
+        db.commit()
+        return outcome
 
 
 class _Preview(Session):

@@ -77,6 +77,7 @@ def summary(
     return schema.BillingSummary.model_validate(
         dict(
             enabled=True,
+            checkout_paused=config.settings.BILLING_CHECKOUT_PAUSED,
             plan=workspace.plan,
             effective_plan=effective.id,
             mode=config.settings.STRIPE_MODE,
@@ -126,10 +127,18 @@ def checkout(
         Temporary hosted checkout URL after mapping and audit commit.
 
     Raises:
-        HTTPException: A managed subscription already exists.
+        HTTPException: Checkout paused or a managed subscription exists.
         BillingError: Provider refusal or invalid configuration.
         SQLAlchemyError: Persistence failed. Retry with the same logical key.
     """
+    if config.settings.BILLING_CHECKOUT_PAUSED:
+        raise HTTPException(
+            503,
+            detail={
+                "code": "billing_checkout_paused",
+                "message": "New subscriptions are temporarily unavailable.",
+            },
+        )
     sub = db.get(billing.BillingSubscription, workspace.id)
     if sub and sub.status in {"active", "trialing", "past_due"}:
         raise _conflict(

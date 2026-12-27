@@ -153,7 +153,7 @@ function Subscription({ role }: { role: string }) {
       const returning = owner && checkout === "success";
       if (returning) {
         setActivating(true);
-        setNotice("Payment received, activating your plan…");
+        setNotice("Checking your payment");
         deadline = window.setTimeout(() => {
           stop();
           setNotice(pending);
@@ -177,7 +177,7 @@ function Subscription({ role }: { role: string }) {
           ) {
             window.clearTimeout(deadline);
             setActivating(false);
-            setNotice(next.enabled ? "Your paid plan is active." : "");
+            setNotice(next.enabled ? "Your plan is now active" : "");
           } else poll = window.setTimeout(() => request(false), 2000);
         } catch (cause) {
           if (!live) return;
@@ -261,6 +261,7 @@ function Subscription({ role }: { role: string }) {
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
       {messages}
+      {summary.checkout_paused && !demo && <p role="status">New subscriptions are temporarily unavailable</p>}
       {summary.mode === "test" && (
         <Badge variant="outline" className="whitespace-normal">
           Test mode: no real charges, use Stripe test cards
@@ -518,7 +519,7 @@ function Subscription({ role }: { role: string }) {
                     {owner && !isCurrent && !paid && price && (
                       <Button
                         className="w-full justify-center whitespace-normal h-auto min-h-11"
-                        disabled={busy || activating}
+                        disabled={busy || activating || summary.checkout_paused}
                         onClick={() => navigate(plan.id as Tier)}
                       >
                         Upgrade to {label(plan.id)}

@@ -173,7 +173,13 @@ Owners and admins can read summary. Disabled deployments return only
 `enabled: false`, stored `plan` and `effective_plan`. Enabled deployments
 include mode, status, interval, period end, cancellation and grace fields,
 customer presence and the paid plan limits and prices in USD cents.
-Summary never contacts Stripe.
+Summary never contacts Stripe. Enabled summary and Sync responses include
+`checkout_paused` (boolean, default false). The disabled summary omits it.
+With `BILLING_CHECKOUT_PAUSED=true`, authorized checkout returns HTTP 503
+with `detail.code=billing_checkout_paused` and no Retry-After. The console
+disables upgrades. Existing access, invoices and portal remain available.
+The return banner says “Checking your payment” until the server confirms
+an active Pro or Team plan or the existing timeout expires.
 
 The remaining operations require a verified owner and return 503 when
 disabled. Choose pro or team and month or year. Checkout and portal return
@@ -246,6 +252,15 @@ arguments. The two secrets are specific to their respective destinations.
 
 See Stripe's [webhook setup](https://docs.stripe.com/webhooks) and
 [signature troubleshooting](https://docs.stripe.com/webhooks/signature).
+
+### Missing customer mapping
+
+The receiver retrieves the Stripe customer before trusting its workspace
+metadata. A valid unclaimed workspace can recover its mapping under lock.
+Missing, invalid or conflicting associations produce `unknown_customer`
+and HTTP 200. Provider failures return 503 and leave the event pending.
+A completed receipt cannot be reopened by resending it. See
+[ADR 0075](adr/0075-billing-hardening.md).
 
 ### Operator recovery
 
