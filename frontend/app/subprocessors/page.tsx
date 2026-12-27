@@ -41,6 +41,10 @@ export default function Page() {
           </table>,
         ],
         [
+          "Payments and invoicing",
+          "Only when billing is enabled, Stripe, Inc. processes payments and invoices. Relaymark sends the workspace name and ID as metadata and the workspace owner’s verified email address. You enter payment details directly on Stripe-hosted pages. Relaymark never receives or stores those payment details.",
+        ],
+        [
           "Security and monitoring",
           "Cloudflare Turnstile processes challenge data. Grafana Cloud can receive metrics and traces. Hosting providers may record request addresses.",
         ],

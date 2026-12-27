@@ -25,6 +25,10 @@ export default function Page() {
           </p>,
         ],
         [
+          "Workspace billing",
+          "When billing is enabled, Stripe, Inc. processes payments and invoices. We send the workspace name and ID as metadata and the owner’s verified email address. You enter payment details on Stripe-hosted pages. Relaymark never receives or stores card numbers or bank details. We store Stripe customer, subscription and price identifiers, the plan, status, billing interval, period end, scheduled cancellation and past-due information. These workspace records can remain after account deletion. Processed event receipts are eligible for cleanup after 90 days. Pending receipts remain available for recovery.",
+        ],
+        [
           "Purpose",
           "We use these records to manage access, redirect links, process clicks and review abuse. The operator must establish the applicable legal basis.",
         ],

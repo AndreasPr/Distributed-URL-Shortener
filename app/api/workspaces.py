@@ -28,6 +28,7 @@ from app.api.principal import Principal
 from app.api.principal import Role
 from app.db.database import get_db
 from app.models.api_key import APIKey
+from app.models.billing import BillingSubscription
 from app.models.identity import User
 from app.models.identity import Workspace
 from app.models.identity import WorkspaceInvite
@@ -580,7 +581,7 @@ def delete_account(
 
     Raises:
         HTTPException: 403 for key access, 401 if already deleted or unknown,
-            or 409 if other members would be left without an owner.
+            or 409 for stranded members or a chargeable subscription.
     """
     if principal.user_id is None:
         raise HTTPException(403, "User authentication required")
@@ -627,6 +628,33 @@ def delete_account(
                 raise HTTPException(
                     409,
                     "Transfer workspace ownership before deleting your account",
+                )
+            # Rollback disables local entitlements, not Stripe collections.
+            if owners == 1 and db.scalar(
+                select(BillingSubscription.workspace_id).where(
+                    BillingSubscription.workspace_id == membership.workspace_id,
+                    BillingSubscription.cancel_at_period_end.is_(False),
+                    BillingSubscription.status.in_(
+                        (
+                            "active",
+                            "trialing",
+                            "past_due",
+                            "unpaid",
+                            "incomplete",
+                        )
+                    ),
+                )
+            ):
+                db.rollback()
+                raise HTTPException(
+                    409,
+                    {
+                        "code": "billing_subscription_active",
+                        "message": (
+                            "Cancel the subscription under Billing and "
+                            "Invoices, then delete your account."
+                        ),
+                    },
                 )
     user = db.get(User, principal.user_id)
     if user is None or user.deleted_at is not None:

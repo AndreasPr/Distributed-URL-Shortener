@@ -164,8 +164,10 @@ Redirects, health and liveness are public. Link creation/deletion require write 
 
 ## Optional billing environment
 
-The backend [billing foundation](docs/billing.md) defaults to disabled.
-Use test mode only. No checkout or webhook route is available yet.
+Billing is **off by default**. Use Stripe test mode only. Workspace owners
+can use hosted Checkout and the customer portal. Signed webhooks and owner
+sync update access. Read the [billing runbook](docs/billing-runbook.md)
+before configuring the [sandbox](docs/billing.md).
 
 | Backend variable | Default or purpose |
 | --- | --- |
@@ -176,7 +178,7 @@ Use test mode only. No checkout or webhook route is available yet.
 | STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY | Pro test price IDs |
 | STRIPE_PRICE_TEAM_MONTHLY, STRIPE_PRICE_TEAM_YEARLY | Team test price IDs |
 | BILLING_PAST_DUE_GRACE_DAYS | 7 elapsed days |
-| BILLING_SUCCESS_URL, BILLING_CANCEL_URL | Both default to /settings#usage on PUBLIC_WEB_URL |
+| BILLING_SUCCESS_URL, BILLING_CANCEL_URL | /app/settings/billing?checkout=success or ?checkout=cancel on PUBLIC_WEB_URL |
 | PRO_* and TEAM_* | [Editable test limits and USD cent amounts](docs/billing.md) |
 
 ## Record a local demo
