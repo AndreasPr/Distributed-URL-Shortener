@@ -39,7 +39,7 @@ export default function Page() {
           </p>,
         ],
         ["Ownership", "Use only content and names you are entitled to share."],
-        ["Payment", "There is no checkout. Planned tiers cannot be purchased."],
+        ["Payment", "When billing is enabled, workspace owners use Stripe-hosted checkout and manage subscriptions through Stripe."],
         [
           "Suspension",
           "A suspended account cannot sign in. Its links and keys can be disabled.",
@@ -49,7 +49,7 @@ export default function Page() {
           <p key="Review and availability">
             Automated checks are imperfect. Links can be warned about, disabled
             or removed after review. Availability and retention are not
-            guaranteed by this deployment; there is no paid service or uptime
+            guaranteed by this deployment. There is no uptime
             commitment.
           </p>,
         ],

@@ -96,3 +96,12 @@ test('known protected pages retain signed-out redirects and never emit the 404 m
   await page.goto(route);await expect(page).toHaveURL(/\/login(?:\?|$)/);await expect(page.locator('[data-relaymark-not-found]')).toHaveCount(0);
  }
 });
+
+test("billing disclosures distinguish hosted payment details from workspace records", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByText(/Stripe, Inc. processes payments/)).toContainText("never receives or stores card numbers or bank details");
+  await page.goto("/subprocessors");
+  await expect(page.getByText(/Stripe, Inc. processes payments/)).toContainText("workspace owner’s verified email");
+  await page.goto("/terms");
+  await expect(page.getByText(/When billing is enabled/)).toContainText("Stripe-hosted checkout");
+});

@@ -510,3 +510,117 @@ def test_key_revocation_audit_identifies_actor(trust_client, db_session):
     )
     assert record.actor_id == user.id
     assert record.target == str(key.id)
+
+
+@pytest.mark.parametrize(
+    "status,scheduled,enabled,shared,blocked",
+    [
+        ("active", False, True, False, True),
+        ("trialing", False, True, False, True),
+        ("past_due", False, True, False, True),
+        ("unpaid", False, True, False, True),
+        ("incomplete", False, True, False, True),
+        ("active", False, False, False, True),
+        ("active", True, True, False, False),
+        ("canceled", False, True, False, False),
+        ("incomplete_expired", False, True, False, False),
+        ("paused", False, True, False, False),
+        ("active", False, True, True, False),
+        (None, False, True, False, False),
+    ],
+)
+def test_billing_account_lifecycle(
+    trust_client,
+    db_session,
+    monkeypatch,
+    status,
+    scheduled,
+    enabled,
+    shared,
+    blocked,
+):
+    from app.models.billing import BillingCustomer
+    from app.models.billing import BillingSubscription
+    from app.models.billing import StripeEvent
+
+    client, user, principal = trust_client
+    workspace = principal.workspace_id
+    monkeypatch.setattr(settings, "BILLING_ENABLED", enabled)
+    if shared:
+        other = User(
+            id=str(uuid4()), email="other@example.test", email_verified=True
+        )
+        db_session.add(other)
+        db_session.flush()
+        db_session.add(
+            WorkspaceMember(
+                workspace_id=workspace, user_id=other.id, role="owner"
+            )
+        )
+    db_session.add(
+        BillingCustomer(
+            workspace_id=workspace, stripe_customer_id="private-customer"
+        )
+    )
+    db_session.add(
+        StripeEvent(
+            event_id="private-receipt",
+            event_type="invoice.paid",
+            livemode=False,
+            processed_at=utcnow(),
+        )
+    )
+    if status:
+        db_session.add(
+            BillingSubscription(
+                workspace_id=workspace,
+                stripe_subscription_id="private-contract",
+                stripe_price_id="private-price",
+                plan="pro",
+                billing_interval="month",
+                status=status,
+                current_period_end=utcnow() + timedelta(days=7),
+                cancel_at_period_end=scheduled,
+            )
+        )
+    db_session.commit()
+    exported = client.get("/me/export")
+    assert exported.status_code == 200
+    assert "private-" not in exported.text
+    assert {
+        "billing_customers",
+        "billing_subscriptions",
+        "stripe_events",
+    }.isdisjoint(exported.json())
+    response = client.request("DELETE", "/me", json={"confirmation": "DELETE"})
+    if blocked:
+        assert response.status_code == 409
+        assert response.json() == {
+            "detail": {
+                "code": "billing_subscription_active",
+                "message": (
+                    "Cancel the subscription under Billing and "
+                    "Invoices, then delete your account."
+                ),
+            }
+        }
+        assert db_session.get(User, principal.user_id).deleted_at is None
+        assert (
+            db_session.scalar(
+                select(WorkspaceMember).where(
+                    WorkspaceMember.user_id == principal.user_id
+                )
+            )
+            is not None
+        )
+    else:
+        assert response.status_code == 204
+        user.deleted_at = utcnow() - timedelta(days=31)
+        db_session.commit()
+        assert purge_due(db_session) == 1
+        assert db_session.get(User, principal.user_id) is None
+    db_session.expire_all()
+    assert db_session.get(BillingCustomer, workspace) is not None
+    assert db_session.get(StripeEvent, "private-receipt") is not None
+    row = db_session.get(BillingSubscription, workspace)
+    assert (row.status if row else None) == status

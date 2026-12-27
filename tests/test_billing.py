@@ -420,3 +420,25 @@ def test_sdk_transport_is_offline_and_private(enabled, monkeypatch, caplog):
     with pytest.raises(sc.BillingError):
         gateway.retrieve_price("fixture")
     assert transport.call_count == 6
+
+
+def test_rollback_retains_paid_state(db_session, enabled, monkeypatch):
+    from app.services.billing.console import summary
+
+    assert apply_subscription(db_session, W, snapshot()) == "changed"
+    db_session.commit()
+    workspace = db_session.get(Workspace, W)
+    assert e.effective_plan(db_session, workspace).id == "pro"
+    monkeypatch.setattr(settings, "BILLING_ENABLED", False)
+    assert e.effective_plan(db_session, workspace).id == "free"
+    assert summary(db_session, workspace).model_dump(exclude_none=True) == {
+        "enabled": False,
+        "plan": "pro",
+        "effective_plan": "free",
+    }
+    assert apply_subscription(db_session, W, snapshot("canceled")) == "disabled"
+    db_session.expire_all()
+    assert db_session.get(BillingSubscription, W).status == "active"
+    assert workspace.plan == "pro"
+    monkeypatch.setattr(settings, "BILLING_ENABLED", True)
+    assert e.effective_plan(db_session, workspace).id == "pro"
