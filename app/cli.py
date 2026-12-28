@@ -8,20 +8,41 @@ authenticates an HTTP request.
 import argparse
 import base64
 import json
+import logging
+import sys
 import time
 from uuid import UUID
 from uuid import uuid4
 
-from app.core.config import settings
-from app.db.database import SessionLocal
-from app.events import create_event_bus
-from app.events.base import EventBus
-from app.events.models import ClickEvent
-from app.events.models import DeadLetter
-from app.models.identity import DEFAULT_WORKSPACE_ID
-from app.services.api_keys import create_key
-from app.services.api_keys import list_keys
-from app.services.api_keys import revoke_key
+_diagnostic = __name__ == "__main__" and sys.argv[1:3] in (
+    ["billing", "preflight"],
+    ["billing", "health"],
+)
+if _diagnostic:
+    # Import-time engine and SDK diagnostics may contain connection details.
+    logging.disable(logging.CRITICAL)
+
+try:
+    from app.core.config import settings
+    from app.db.database import SessionLocal
+    from app.events import create_event_bus
+    from app.events.base import EventBus
+    from app.events.models import ClickEvent
+    from app.events.models import DeadLetter
+    from app.models.identity import DEFAULT_WORKSPACE_ID
+    from app.services.api_keys import create_key
+    from app.services.api_keys import list_keys
+    from app.services.api_keys import revoke_key
+except (ValueError, RuntimeError):
+    # Settings validate at import, before argparse can redact a failure.
+    if _diagnostic:
+        from app.services.billing import readiness
+
+        if sys.argv[2] == "preflight":
+            readiness.offline()
+        print("FAIL startup configuration")
+        raise SystemExit(1) from None
+    raise
 
 
 def dead_letters(bus: EventBus, action: str, limit: int) -> int:
@@ -135,17 +156,41 @@ def main() -> None:
     bio.add_argument("action", choices=["disable", "enable"])
     bio.add_argument("--handle", required=True)
     billing = sub.add_parser("billing")
-    billing.add_argument("action", choices=["verify", "reconcile"])
+    actions = billing.add_subparsers(dest="action", required=True)
+    actions.add_parser("preflight").add_argument(
+        "--online", action="store_true"
+    )
+    actions.add_parser("health").add_argument("--hours", type=int, default=24)
+    actions.add_parser("verify").add_argument("--dry-run", action="store_true")
+    billing = actions.add_parser("reconcile")
     billing.add_argument("--workspace", type=UUID)
     billing.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.command == "billing":
         from sqlalchemy.exc import SQLAlchemyError
 
+        from app.services.billing import readiness
         from app.services.billing.stripe_client import BillingError
         from app.services.billing.stripe_client import verify
         from app.services.billing.webhook import reconcile
 
+        if args.action == "preflight":
+            if not readiness.preflight(args.online):
+                raise SystemExit(1)
+            return
+        if args.action == "health":
+            if args.hours <= 0:
+                parser.error("Hours must be positive")
+            if SessionLocal is None:
+                parser.error("Database not configured")
+            try:
+                with SessionLocal() as db:
+                    if not readiness.health(db, args.hours):
+                        raise SystemExit(1)
+            except (SQLAlchemyError, OverflowError, ValueError):
+                print("FAIL billing health unavailable")
+                raise SystemExit(1) from None
+            return
         if args.action == "reconcile":
             if SessionLocal is None:
                 parser.error("Database not configured")
@@ -165,8 +210,6 @@ def main() -> None:
             ):
                 parser.error("Billing reconciliation failed")
             return
-        if args.workspace:
-            parser.error("Workspace applies to reconcile only")
         try:
             if not verify(dry_run=args.dry_run):
                 parser.error("Price verification failed")

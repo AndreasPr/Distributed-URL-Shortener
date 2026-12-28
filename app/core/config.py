@@ -494,6 +494,18 @@ class Settings(BillingSettings):
     BILLING_CANCEL_URL = billing_url(
         PUBLIC_WEB_URL, "BILLING_CANCEL_URL", BillingSettings.BILLING_ENABLED
     )
+    if BillingSettings.STRIPE_MODE == "live":
+        try:
+            live_port = parsed_web.port
+        except ValueError:
+            raise ValueError("Invalid live frontend port") from None
+        if (
+            parsed_web.scheme != "https"
+            or live_port == 0
+            or parsed_web.username is not None
+            or any(c.isspace() or c == "\\" for c in PUBLIC_WEB_URL)
+        ):
+            raise ValueError("Live billing requires HTTPS return URLs")
     APP_ROLE = os.getenv("APP_ROLE", "api")
     if APP_ROLE not in {"api", "worker", "all"}:
         raise ValueError("APP_ROLE must be api, worker or all")
