@@ -189,3 +189,81 @@ restore stale local access before repair.
 - [ ] Live webhook destination configured, signatures checked, monitoring and incident coverage assigned.
 - [ ] Run `python -m app.cli billing verify` in the authorized live environment and confirm four matches before publishing.
 - [ ] Owner authorizes the first real payment and a small Dashboard refund. Verify settlement, subscription state and any required cancellation separately.
+
+## Live readiness and first-week checks
+
+Run these commands from the repository root with the intended deployment's
+environment already loaded. Never paste credentials into a command line.
+Use an isolated sandbox for rehearsal. The commands print no provider IDs.
+Health includes internal workspace IDs, so keep the report private.
+
+Before opening live checkout, keep checkout paused and run both checks.
+
+```sh
+python -m app.cli billing preflight
+python -m app.cli billing preflight --online
+```
+
+Offline preflight checks the billing switches, key mode and permission
+flag, signing-secret format, distinct prices, return origins, CORS and
+registration of POST /webhooks/stripe. Live mode requires an HTTPS
+PUBLIC_WEB_URL and matching HTTPS returns. Relative return paths resolve
+against that origin. Expect one startup log line, either
+`billing live mode active` or `billing test mode active`, when enabled.
+
+A FAIL exits nonzero. Keep checkout closed and correct the configuration.
+A WARN alone exits zero. A pause is intentional during staging. Replace a
+full live key with a restricted one. A test key with live permission enabled
+fails preflight. Startup may reject invalid configuration before the router
+can be checked. Re-run after correcting it.
+
+Online preflight runs only after offline success. It reads the four prices
+and checks mode, currency, unit amount and recurring interval/count against
+the display catalog. It cannot establish webhook delivery, validity of the
+signing secret, or permission to create sessions. Complete the release
+checklist and sandbox checkout and portal flows separately.
+
+After the first payments and daily during the first week, run
+
+```sh
+python -m app.cli billing health
+python -m app.cli billing health --hours 24
+```
+
+These equivalent commands issue only SELECT queries. Use a read-only database
+account with visibility across workspaces. A positive number of hours changes
+the event outcome window only. Newest receipt time, subscription counts,
+past-due grace deadlines, paid workspaces without a subscription row (operator
+comps), and pending receipts older than ten minutes cover the whole database.
+Times are UTC. The report includes the count and oldest age in seconds for
+stale receipts. A receipt exactly ten minutes old is still within tolerance.
+
+Exit 1 indicates stale receipts or a past-due workspace at or beyond its
+grace deadline. A missing grace start is treated as outside grace. A FAIL
+line indicates that the report itself could not run. Check webhook delivery
+and retries, compare the provider state with the local summary and investigate
+unexpected comps before authorizing reconciliation. Exit 0 can also mean no
+events have arrived. Confirm the newest time and expected outcomes after a
+payment. Neither diagnostic repairs state.
+
+## Restricted live key
+
+Use a dedicated restricted key. Match these permissions to the calls in
+`app/services/billing/stripe_client.py`. Leave unrelated permissions off.
+The resource names and permission identifiers below follow Stripe's
+[permission names](https://docs.stripe.com/stripe-apps/reference/permissions)
+and [endpoint permissions](https://docs.stripe.com/keys/permissions-reference),
+checked on 2026-12-27. See also [restricted key setup](https://docs.stripe.com/keys/restricted-api-keys).
+
+| Resource and access | Required endpoint permissions | Wrapper calls |
+| --- | --- | --- |
+| Customers — Write including read | `customer_write`, `customer_read` | POST /v1/customers and GET /v1/customers/{id} for recovery |
+| Checkout Sessions — Write | `checkout_session_write` | POST /v1/checkout/sessions |
+| Customer Portal — Write | `customer_portal_write` | POST /v1/billing_portal/sessions |
+| Subscriptions — Read | `subscription_read` | GET /v1/subscriptions and GET /v1/subscriptions/{id} |
+| Invoices — Read | `invoice_read` | GET /v1/invoices |
+| Prices — Read | `plan_read` | GET /v1/prices/{id} |
+
+The webhook signing secret is separate. Test the equivalent sandbox permissions
+before issuing a live key. The permission mapping is a documentation check.
+No live key or Dashboard account was tested.

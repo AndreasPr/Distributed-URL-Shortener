@@ -73,6 +73,7 @@ def test_configuration(prefix, allow, broken, valid):
     env = {
         "BILLING_ENABLED": "true",
         "STRIPE_ALLOW_LIVE": allow,
+        "PUBLIC_WEB_URL": "https://example.test",
         "STRIPE_SECRET_KEY": "_".join((kind, mode, sentinel)),
         "STRIPE_WEBHOOK_SECRET": "whsec_" + sentinel,
         **{name: f"price_fixture{i}" for i, name in enumerate(IDS)},

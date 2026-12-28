@@ -71,6 +71,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "limits and report CAPTCHA remain required."
         )
     await _on_startup()
+    if settings.BILLING_ENABLED:
+        logging.getLogger(__name__).info(
+            "billing %s mode active", settings.STRIPE_MODE
+        )
     if settings.APP_ROLE in {"all", "worker"}:
         from app.workers.supervisor import hosted_supervisor
 
